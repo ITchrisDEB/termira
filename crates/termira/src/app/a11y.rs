@@ -334,6 +334,9 @@ impl App {
     fn a11y_apply_requests(&mut self) {
         use termira_a11y::atspi::Request;
         let reqs = self.a11y.as_ref().map(|h| h.take_requests()).unwrap_or_default();
+        if reqs.is_empty() {
+            return;
+        }
         for r in reqs {
             match r {
                 Request::Focus(id) => self.focus_pane(id),

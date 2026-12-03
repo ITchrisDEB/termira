@@ -279,6 +279,8 @@ pub struct App {
     pub shortcut_action: Option<termira_config::keys::Action>,
     /// Fixed agent sidebar (`toggle-agent-sidebar` action, `agents.sidebar` setting).
     pub sidebar_on: bool,
+    /// Next once-a-second refresh of the agent sidebar.
+    pub agents_sidebar_next: Instant,
     pub sidebar_area: Px,
     /// The first-run wizard waits for a pane to exist before opening.
     pub wizard_pending: bool,
@@ -410,6 +412,7 @@ impl App {
             pref_backup: None,
             shortcut_action: None,
             sidebar_on: cfg_sidebar_on,
+            agents_sidebar_next: Instant::now(),
             sidebar_area: Px::new(0, 0, 0, 0),
             wizard_pending: false,
             smooth: None,

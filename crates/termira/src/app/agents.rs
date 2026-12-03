@@ -184,10 +184,15 @@ impl App {
             }
         }
         self.agents_flush();
-        if self.sidebar_on && !self.agents.agents.is_empty() {
+        if self.agents.agents.is_empty() {
+            return None;
+        }
+        // Refresh the sidebar (elapsed times) once a second, not on every event-loop iteration.
+        if self.sidebar_on && now >= self.agents_sidebar_next {
+            self.agents_sidebar_next = now + Duration::from_millis(1000);
             self.request_redraw();
         }
-        (!self.agents.agents.is_empty()).then(|| now + Duration::from_millis(1000))
+        Some(if self.sidebar_on { self.agents_sidebar_next } else { now + Duration::from_millis(1000) })
     }
 
     /// An agent changed state: badge, mark on the tab, possible notification.
