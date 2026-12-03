@@ -1,0 +1,15 @@
+# My configuration (before versioning)
+default_profile = "default"
+
+[appearance]
+dark_theme = "dracula"
+
+[keybindings]
+copy = "ctrl+shift+c"
+paste = ["ctrl+shift+v", "shift+insert"]
+
+[key_tables.resize]
+resize-left = "h"
+
+[profiles.default]
+font_size = 13.0

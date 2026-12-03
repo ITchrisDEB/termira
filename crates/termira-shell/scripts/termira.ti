@@ -1,0 +1,10 @@
+# terminfo description of termira (source for `tic -x`).
+# Written for the project (MIT): it inherits from xterm-256color, which the termira-term engine emulates, and adds
+# 24-bit color and the user-defined capabilities tmux reads (same strings as xterm-kitty / wezterm): Smulx (4:N styled underline),
+# Setulc (58:2::r:g:b underline colour), Sync (DEC mode 2026 synchronized output). Local installation: termira_shell::install_terminfo(); remote: `termira terminfo install` run on the host.
+termira|termira terminal emulator,
+	RGB, Tc,
+	Smulx=\E[4:%p1%dm,
+	Setulc=\E[58:2::%p1%{65536}%/%d:%p1%{256}%/%{255}%&%d:%p1%{255}%&%d%;m,
+	Sync=\E[?2026%?%p1%{1}%=%th%el%;,
+	use=xterm-256color,

@@ -1,0 +1,2 @@
+%layout-change @1 xxxx,80x24,0,0{40x24,0,0,1,39x24,41,0,2}
+%window-renamed @1 nom

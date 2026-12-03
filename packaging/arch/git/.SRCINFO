@@ -1,0 +1,24 @@
+pkgbase = termira-git
+	pkgdesc = Tiling terminal emulator written in Rust
+	pkgver = 1.1.0.r0.g0000000
+	pkgrel = 1
+	url = https://github.com/ITchrisDEB/termira
+	arch = x86_64
+	arch = aarch64
+	license = MIT
+	makedepends = rust
+	makedepends = cargo
+	makedepends = pkgconf
+	makedepends = git
+	depends = gcc-libs
+	depends = glibc
+	depends = hicolor-icon-theme
+	optdepends = ttf-dejavu: a monospace font (any font matching "monospace" works)
+	optdepends = bash-completion: completions for bash
+	provides = termira
+	conflicts = termira
+	options = !lto
+	source = termira::git+https://github.com/ITchrisDEB/termira.git
+	sha256sums = SKIP
+
+pkgname = termira-git

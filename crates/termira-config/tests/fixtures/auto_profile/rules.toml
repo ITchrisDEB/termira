@@ -1,0 +1,39 @@
+version = 1
+default_profile = "default"
+
+[profiles.default]
+font_size = 12.0
+
+[profiles.prod]
+opacity = 0.9
+bell = "both"
+
+[profiles.dev]
+font_size = 11.0
+cursor_blink = true
+
+[[auto_profile]]
+name = "prod-ssh"
+host = ["prod-*.example.com", "10.0.{1,2}.*"]
+user = "root"
+profile = "prod"
+priority = 10
+
+[[auto_profile]]
+name = "any-ssh-warn"
+command = "ssh *"
+priority = 1
+[auto_profile.override]
+unfocused_dim = 0.4
+
+[[auto_profile]]
+name = "work-tree"
+cwd = ["~/work/**", "!~/work/archive/**"]
+profile = "dev"
+
+[[auto_profile]]
+name = "vim-big"
+command = ["vim *", "nvim *"]
+[auto_profile.override]
+font_size = 15.0
+scrollback_lines = 500

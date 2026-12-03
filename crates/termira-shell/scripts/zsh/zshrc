@@ -1,0 +1,15 @@
+# termira: chain to the real .zshrc, then integration, then restore ZDOTDIR.
+ZDOTDIR=$TERMIRA_ZDOTDIR_USER
+[[ ! -r $ZDOTDIR/.zshrc ]] || builtin source -- $ZDOTDIR/.zshrc
+# powerlevel10k re-assigns PROMPT in its own precmd, which always runs after ours, so our A/B wrapping
+# would be lost on every prompt after the first. Ask it to emit the marks itself (unless the user decided).
+# This is done AFTER the user's .zshrc: a standard ~/.p10k.zsh starts with `unset -m 'POWERLEVEL9K_*'`, which would wipe it.
+# p10k reads the variable at its first precmd, so this is early enough.
+(( $+POWERLEVEL9K_TERM_SHELL_INTEGRATION )) || typeset -g POWERLEVEL9K_TERM_SHELL_INTEGRATION=true
+(( $+__p9k_use_osc133_c_cmdline )) || typeset -g __p9k_use_osc133_c_cmdline=1
+# ZDOTDIR becomes again what the user would have had without us.
+if [[ -n ${TERMIRA_ZDOTDIR_ORIG+x} ]]; then export ZDOTDIR=$TERMIRA_ZDOTDIR_ORIG
+elif [[ $TERMIRA_ZDOTDIR_USER != $HOME ]]; then export ZDOTDIR=$TERMIRA_ZDOTDIR_USER
+else unset ZDOTDIR; fi
+builtin source -- $TERMIRA_ZDOTDIR_TMP/integration.zsh
+unset TERMIRA_ZDOTDIR_ORIG TERMIRA_ZDOTDIR_USER TERMIRA_ZDOTDIR_TMP

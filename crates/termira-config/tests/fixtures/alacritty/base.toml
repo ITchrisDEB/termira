@@ -1,0 +1,12 @@
+# Imported file: values overridden by alacritty.toml for the keys they share.
+[font]
+size = 9.0
+
+[window]
+opacity = 0.5
+
+[scrolling]
+history = 1000
+
+[colors.primary]
+background = "#000000"

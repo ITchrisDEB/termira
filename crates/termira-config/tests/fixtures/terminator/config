@@ -1,0 +1,118 @@
+[global_config]
+  focus = sloppy
+  borderless = True
+  tab_position = hidden
+  handle_size = 4
+  inactive_color_offset = 0.7
+  ask_before_closing = never
+  window_state = maximise
+  disable_mouse_paste = True
+  broadcast_default = off
+  strange_option = 1
+[keybindings]
+  new_tab = <Primary><Shift>t
+  split_horiz = <Primary><Shift>o
+  split_vert = <Primary><Shift>e, <Super>d
+  go_next = <Primary><Shift>n
+  switch_to_tab_2 = <Alt>2
+  toggle_scrollbar = <Primary><Shift>s
+  paste_selection = <Primary><Shift>Insert
+  close_term = None
+  zoom_in = <Primary>plus
+  edit_window_title = <Primary><Alt>w
+  edit_terminal_title = <Primary><Alt>t
+  new_terminator = <Primary><Shift>i
+  unknown_action = <Primary>q
+[profiles]
+  [[default]]
+    font = Fira Code 13
+    use_system_font = False
+    scrollback_lines = 5000
+    cursor_shape = ibeam
+    cursor_blink = False
+    cursor_color_default = False
+    cursor_bg_color = "#ffcc00"
+    foreground_color = "#c0c0c0"
+    background_color = "#101010"
+    palette = "#2e3436:#cc0000:#4e9a06:#c4a000:#3465a4:#75507b:#06989a:#d3d7cf:#555753:#ef2929:#8ae234:#fce94f:#729fcf:#ad7fa8:#34e2e2:#eeeeec"
+    background_type = transparent
+    background_darkness = 0.8
+    exit_action = hold
+    scroll_on_output = True
+    word_chars = "-,./?%&#:_=+@~"
+    visible_bell = True
+    urgent_bell = False
+    audible_bell = False
+    scrollbar_position = hidden
+    show_titlebar = False
+    login_shell = True
+    bold_is_bright = True
+    backspace_binding = ascii-del
+    weird_profile_key = 3
+  [[ops]]
+    use_theme_colors = True
+    use_custom_command = True
+    custom_command = ssh ops
+    exit_action = restart
+    copy_on_selection = True
+[layouts]
+  [[default]]
+    [[[child0]]]
+      type = Window
+      parent = ""
+      size = 1200, 800
+      maximised = True
+    [[[child1]]]
+      type = Notebook
+      parent = child0
+      labels = Edition, Logs
+    [[[child2]]]
+      type = HPaned
+      parent = child1
+      order = 0
+      ratio = 0.6
+    [[[term1]]]
+      type = Terminal
+      parent = child2
+      order = 0
+      command = nvim
+      profile = default
+    [[[term2]]]
+      type = VPaned
+      parent = child2
+      order = 1
+    [[[term3]]]
+      type = Terminal
+      parent = term2
+      order = 0
+      directory = /var/log
+      group = logs
+      title = syslog
+    [[[term4]]]
+      type = Terminal
+      parent = term2
+      order = 1
+    [[[term5]]]
+      type = Terminal
+      parent = child1
+      order = 1
+  [[empty]]
+    [[[w]]]
+      type = Window
+      parent = ""
+  [[two_windows]]
+    [[[w1]]]
+      type = Window
+      parent = ""
+    [[[t1]]]
+      type = Terminal
+      parent = w1
+    [[[w2]]]
+      type = Window
+      parent = ""
+    [[[t2]]]
+      type = Terminal
+      parent = w2
+[plugins]
+  [[CustomCommandsMenu]]
+    enabled = True

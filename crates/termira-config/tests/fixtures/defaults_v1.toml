@@ -1,0 +1,145 @@
+ssh_hosts_in_launcher = true
+launch_menu = []
+domains = []
+plugins = []
+default_profile = "default"
+triggers = []
+
+[key_tables]
+
+[general]
+confirm_close = true
+socket = ""
+single_instance = false
+watch_config = true
+replay_snapshots = 120
+accessibility = "auto"
+file_transfer = true
+persistence = "keeper"
+file_transfer_password = ""
+share = false
+share_max_ttl_secs = 3600
+share_max_guests = 4
+share_history_lines = 0
+predict = "adaptive"
+roam_heartbeat_secs = 3
+roam_timeout_secs = 9
+mux_tls_listen = ""
+mux_tls_allow_clients = []
+
+[appearance]
+color_mode = "auto"
+renderer = "auto"
+text_engine = "fontdue"
+dark_theme = "default-dark"
+light_theme = "default-light"
+tab_bar = "auto"
+pane_titlebars = true
+scrollbar = "auto"
+separator_width = 3.0
+separator_color = ""
+padding = 2.0
+block_gutter = 5.0
+block_timestamps = false
+line_timestamps = false
+horizontal_scroll_columns = 240
+ruler_column = 0
+smooth_scroll = false
+blur = false
+borderless = false
+background_image = ""
+background_layout = "fill"
+background_opacity = 1.0
+background_tint = 0.5
+shader = ""
+ui_font_size = 11.0
+window_width = 1000
+window_height = 640
+
+[broadcast]
+paste_confirm = "multiline"
+indicator = true
+stagger_ms = 0
+dedupe_input = true
+
+[session]
+restore = false
+save_scrollback = true
+autosave_secs = 30
+max_saved_lines = 2000
+
+[hints]
+enabled = true
+open_modifier = "ctrl"
+opener = ""
+rules = []
+
+[quake]
+height = 0.45
+width = 1.0
+animate = false
+
+[scripting]
+enabled = true
+dir = ""
+timeout_ms = 250
+max_operations = 200000
+
+[agents]
+enabled = false
+desktop_notifications = true
+notify_focused_pane = false
+command_done_notify = true
+command_done_min_secs = 30
+scan_interval_ms = 500
+idle_after_ms = 8000
+sidebar = false
+click_move_cursor = true
+patterns_file = ""
+persist = false
+
+[assistant]
+enabled = false
+provider = "ollama"
+endpoint = "http://127.0.0.1:11434"
+model = ""
+api_key_env = ""
+max_lines = 80
+timeout_secs = 60
+
+[profiles.default]
+font_family = "monospace"
+font_size = 10.0
+line_height = 1.0
+cursor_shape = "block"
+cursor_blink = false
+opacity = 1.0
+minimum_contrast = 1.0
+scrollback_lines = 10000
+shell_args = []
+login_shell = false
+cwd = "inherit"
+bell = "visual"
+copy_on_select = false
+copy_rich = false
+paste_on_middle_click = true
+osc52_write = true
+osc52_read = false
+word_chars = "-,./?%&#:_=+@~"
+title_template = "{title}"
+scroll_on_output = false
+scroll_on_keystroke = true
+unfocused_dim = 0.15
+bold_is_bright = false
+close_on_exit = "always"
+persistent = false
+badge = ""
+badge_style = "tag"
+
+[profiles.default.env]
+
+[themes]
+
+[keybindings]
+
+[layouts]

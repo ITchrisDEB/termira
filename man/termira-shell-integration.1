@@ -1,0 +1,40 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-SHELL-INTEGRATION 1 "December 2026" "termira-shell-integration 1.1.0" "User Commands"
+.SH NAME
+termira\-shell\-integration \- Print the shell snippet that enables prompt navigation (OSC 133), copy\-last\-output and directory tracking (OSC 7). Add eval "$(termira shell\-integration bash)" to your shell start\-up file
+.SH SYNOPSIS
+\fBtermira shell\-integration\fR [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fISHELL\fR>
+.SH DESCRIPTION
+Print the shell snippet that enables prompt navigation (OSC 133), \fBcopy\-last\-output\fR and directory tracking (OSC 7). Add \fBeval "$(termira shell\-integration bash)"\fR to your shell start\-up file
+.SH OPTIONS
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.TP
+<\fISHELL\fR>
+Target shell
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+bash
+.IP \(bu 2
+zsh
+.IP \(bu 2
+fish
+.RE
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH VERSION
+v1.1.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

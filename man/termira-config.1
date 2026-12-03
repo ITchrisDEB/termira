@@ -1,0 +1,70 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-CONFIG 1 "December 2026" "termira-config 1.1.0" "User Commands"
+.SH NAME
+termira\-config \- Inspect and edit the configuration file (validate, show, diff, get, set, path, init, import, list\-*)
+.SH SYNOPSIS
+\fBtermira config\fR [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
+.SH DESCRIPTION
+Inspect and edit the configuration file (validate, show, diff, get, set, path, init, import, list\-*)
+.SH OPTIONS
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH SUBCOMMANDS
+.TP
+termira\-config\-validate(1)
+Validate the configuration file (exit status 2 when it is invalid)
+.TP
+termira\-config\-show(1)
+Print the configuration
+.TP
+termira\-config\-diff(1)
+Show how the configuration differs from the defaults
+.TP
+termira\-config\-get(1)
+Print the value of one configuration key
+.TP
+termira\-config\-set(1)
+Set one configuration key, keeping the rest of the file
+.TP
+termira\-config\-path(1)
+Print the configuration file path
+.TP
+termira\-config\-init(1)
+Write a commented starter configuration to the configuration path (never overwrites)
+.TP
+termira\-config\-import(1)
+Convert the configuration of another terminal to TOML on stdout, with a report of what has no equivalent
+.TP
+termira\-config\-list\-profiles(1)
+List the configured profiles
+.TP
+termira\-config\-list\-layouts(1)
+List the configured layouts
+.TP
+termira\-config\-list\-actions(1)
+List every bindable action with its description
+.TP
+termira\-config\-list\-fonts(1)
+List the monospace fonts installed on this system
+.TP
+termira\-config\-list\-themes(1)
+List the built\-in and configured themes
+.TP
+termira\-config\-list\-keys(1)
+List every key binding with the action it triggers
+.SH VERSION
+v1.1.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

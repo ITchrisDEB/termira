@@ -1,0 +1,12 @@
+[package]
+name = "termira-ipc"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+description = "Remote-control protocol (JSON lines over a Unix socket) for termira"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+termira-layout.workspace = true

@@ -1,0 +1,45 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-MSG-BROADCAST 1 "December 2026" "termira-msg-broadcast 1.1.0" "User Commands"
+.SH NAME
+termira\-msg\-broadcast \- Choose where typed input is broadcast
+.SH SYNOPSIS
+\fBtermira msg broadcast\fR [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-\-timeout\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIMODE\fR>
+.SH DESCRIPTION
+Choose where typed input is broadcast
+.SH OPTIONS
+.TP
+\fB\-\-timeout\fR \fI<SECONDS>\fR [default: 5]
+Seconds to wait for the instance to answer
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.TP
+<\fIMODE\fR>
+Broadcast mode
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+all
+.IP \(bu 2
+tab
+.IP \(bu 2
+group
+.IP \(bu 2
+off
+.RE
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH VERSION
+v1.1.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

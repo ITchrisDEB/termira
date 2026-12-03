@@ -1,0 +1,7 @@
+# termira: temporary ZDOTDIR. Load the user's real .zshenv, then take control again.
+typeset -g __termira_zd=$ZDOTDIR
+if [[ -n ${TERMIRA_ZDOTDIR_ORIG+x} ]]; then ZDOTDIR=$TERMIRA_ZDOTDIR_ORIG; else unset ZDOTDIR; fi
+[[ ! -r ${ZDOTDIR:-$HOME}/.zshenv ]] || builtin source -- ${ZDOTDIR:-$HOME}/.zshenv
+export TERMIRA_ZDOTDIR_USER=${ZDOTDIR:-$HOME}
+export ZDOTDIR=$__termira_zd
+unset __termira_zd

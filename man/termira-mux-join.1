@@ -1,0 +1,42 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-MUX-JOIN 1 "December 2026" "termira-mux-join 1.1.0" "User Commands"
+.SH NAME
+termira\-mux\-join \- Join a shared session as a guest, in this terminal (Ctrl+] leaves)
+.SH SYNOPSIS
+\fBtermira mux join\fR [\fB\-\-tls\fR] [\fB\-\-pin\fR] [\fB\-\-accept\-new\fR] [\fB\-\-ssh\fR] [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fITOKEN\fR>
+.SH DESCRIPTION
+Join a shared session as a guest, in this terminal (Ctrl+] leaves)
+.SH OPTIONS
+.TP
+\fB\-\-tls\fR \fI<ADDR>\fR
+Reach a daemon started with \-\-listen\-tls at ADDR (host:port) instead of the local socket
+.TP
+\fB\-\-pin\fR \fI<FINGERPRINT>\fR
+Expected server fingerprint (SHA256:...); without it ~/.local/state/termira/mux/tls/known_hosts decides
+.TP
+\fB\-\-accept\-new\fR
+Trust and record the fingerprint of a server seen for the first time (a changed one is always refused)
+.TP
+\fB\-\-ssh\fR \fI<HOST>\fR
+Reach the daemon through \fBssh HOST termira mux proxy\fR instead of the local socket
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.TP
+<\fITOKEN\fR>
+Invite secret given by the host, or \fB\-\fR to read it from $TERMIRA_JOIN_SECRET or stdin (an argument is visible in \fBps\fR)
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH VERSION
+v1.1.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

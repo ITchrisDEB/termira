@@ -1,0 +1,56 @@
+# Flatpak manifest for termira (prepared, NOT built yet).
+# Application id: org.termira.Termira. The repository ships termira.desktop / icon `termira`; they are renamed at install time
+# (Flatpak requires the files to be named after the application id).
+# Offline build: generate cargo-sources.json from Cargo.lock with flatpak-cargo-generator.py
+# (https://github.com/flatpak/flatpak-builder-tools/tree/master/cargo, MIT) before building:
+#   python3 flatpak-cargo-generator.py Cargo.lock -o packaging/flatpak/cargo-sources.json
+#   flatpak-builder --user --install-deps-from=flathub --force-clean build-dir packaging/flatpak/org.termira.Termira.yml
+# Terminal limitation: the app runs inside the sandbox, so the shell it starts is the sandbox's. To start the host shell,
+# configure the shell program as `flatpak-spawn --host <shell>` (needs the --talk-name=org.freedesktop.Flatpak permission below).
+app-id: org.termira.Termira
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: termira
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=network
+  - --filesystem=home
+  - --talk-name=org.freedesktop.Flatpak
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/termira/cargo
+modules:
+  - name: termira
+    buildsystem: simple
+    build-commands:
+      - cargo --offline fetch --manifest-path Cargo.toml --locked
+      - cargo --offline build --release --locked -p termira
+      - install -Dm755 target/release/termira /app/bin/termira
+      - install -Dm644 data/termira.desktop /app/share/applications/org.termira.Termira.desktop
+      - sed -i 's/^Icon=termira$/Icon=org.termira.Termira/' /app/share/applications/org.termira.Termira.desktop
+      - |
+        for f in data/icons/termira-*.png; do
+          n=${f##*/termira-}; n=${n%.png}
+          install -Dm644 "$f" /app/share/icons/hicolor/${n}x${n}/apps/org.termira.Termira.png
+        done
+      - install -Dm644 data/icons/termira.svg /app/share/icons/hicolor/scalable/apps/org.termira.Termira.svg
+      - for f in man/*.1; do install -Dm644 "$f" /app/share/man/man1/${f##*/}; done
+      - for f in man/*.5; do install -Dm644 "$f" /app/share/man/man5/${f##*/}; done
+      - install -Dm644 completions/termira.bash /app/share/bash-completion/completions/termira
+      - install -Dm644 completions/termira.zsh /app/share/zsh/site-functions/_termira
+      - install -Dm644 completions/termira.fish /app/share/fish/vendor_completions.d/termira.fish
+      - install -d /app/share/terminfo
+      - tic -x -o /app/share/terminfo crates/termira-shell/scripts/termira.ti
+      - install -Dm644 LICENSE /app/share/licenses/org.termira.Termira/LICENSE
+    sources:
+      - type: dir
+        path: ../..
+        skip: [target, dist, .git]
+      - cargo-sources.json

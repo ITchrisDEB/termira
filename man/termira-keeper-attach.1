@@ -1,0 +1,39 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-KEEPER-ATTACH 1 "December 2026" "termira-keeper-attach 1.1.0" "User Commands"
+.SH NAME
+termira\-keeper\-attach \- Attach the current terminal to a persistent session (Ctrl+] detaches). Works over ssh \-t host termira keeper attach \-\-create NAME
+.SH SYNOPSIS
+\fBtermira keeper attach\fR [\fB\-c\fR|\fB\-\-create\fR] [\fB\-\-cwd\fR] [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fINAME\fR> [\fICMD [ARG]...\fR]
+.SH DESCRIPTION
+Attach the current terminal to a persistent session (Ctrl+] detaches). Works over \fBssh \-t host termira keeper attach \-\-create NAME\fR
+.SH OPTIONS
+.TP
+\fB\-c\fR, \fB\-\-create\fR
+Create the session first (running COMMAND or the login shell) when it does not exist
+.TP
+\fB\-\-cwd\fR \fI<DIR>\fR
+Working directory for a newly created session
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.TP
+<\fINAME\fR>
+Session name (letters, digits, \fB.\fR, \fB_\fR, \fB\-\fR)
+.TP
+[\fICMD [ARG]...\fR]
+Program and arguments for a newly created session
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH VERSION
+v1.1.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

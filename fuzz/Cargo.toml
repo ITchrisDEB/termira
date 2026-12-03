@@ -1,0 +1,77 @@
+[package]
+name = "termira-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "MIT"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Tooling dependency only (never shipped with the terminal).
+[dependencies]
+libfuzzer-sys = "0.4"
+termira-conformance = { path = "../crates/termira-conformance" }
+
+# Separate workspace: `fuzz/` is not part of the main workspace.
+[workspace]
+
+[[bin]]
+name = "parseur_vt"
+path = "fuzz_targets/parseur_vt.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "flux_complet"
+path = "fuzz_targets/flux_complet.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "osc_52_8_133"
+path = "fuzz_targets/osc_52_8_133.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "base64"
+path = "fuzz_targets/base64.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "minire"
+path = "fuzz_targets/minire.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "tmux_controle"
+path = "fuzz_targets/tmux_controle.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "transfert"
+path = "fuzz_targets/transfert.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "mux_cadres"
+path = "fuzz_targets/mux_cadres.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "graphiques"
+path = "fuzz_targets/graphiques.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "toml_json"
+path = "fuzz_targets/toml_json.rs"
+test = false
+doc = false

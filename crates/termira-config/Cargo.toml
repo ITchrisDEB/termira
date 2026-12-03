@@ -1,0 +1,11 @@
+[package]
+name = "termira-config"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+description = "Configuration, themes, key bindings and Terminator-config import for termira"
+
+[dependencies]
+termira-toml.workspace = true
+termira-layout.workspace = true

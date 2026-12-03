@@ -1,0 +1,13 @@
+[package]
+name = "termira-toml"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "TOML 1.0 parser, editable document that preserves formatting, serializer, and decoding without serde"
+
+[dependencies]
+
+[dev-dependencies]
+toml.workspace = true

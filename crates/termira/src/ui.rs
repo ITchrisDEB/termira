@@ -1,0 +1,772 @@
+//! Window chrome: tab bar, pane title bars, overlays (menu, palette, prompt, confirm, hints).
+
+use std::time::Instant;
+
+use termira_config::keys::Action;
+use termira_config::theme::Rgb;
+use termira_config::Theme;
+use termira_term::hints::Hint;
+
+use crate::render::{Frame, Painter, Px};
+
+mod agents;
+mod replay;
+mod global_search;
+pub use agents::{draw_sidebar, AgentRow};
+pub use replay::ReplayState;
+pub use global_search::{GlobalHit, GlobalSearchState};
+
+/// Colours derived from the active theme for the chrome.
+#[derive(Clone, Copy)]
+#[allow(dead_code)]
+pub struct Chrome {
+    pub bg: Rgb,
+    pub fg: Rgb,
+    pub bar: Rgb,
+    pub bar_active: Rgb,
+    pub muted: Rgb,
+    pub accent: Rgb,
+    pub border: Rgb,
+    pub warn: Rgb,
+}
+
+impl Chrome {
+    pub fn from_theme(t: &Theme) -> Chrome {
+        let dark = t.background.luminance() < 0.4;
+        let toward = if dark { Rgb(255, 255, 255) } else { Rgb(0, 0, 0) };
+        Chrome {
+            bg: t.background,
+            fg: t.foreground,
+            bar: t.background.mix(toward, 0.07),
+            bar_active: t.background.mix(toward, 0.16),
+            muted: t.foreground.mix(t.background, 0.45),
+            accent: t.indexed(4).mix(t.foreground, 0.15),
+            border: t.background.mix(toward, 0.22),
+            warn: t.indexed(1),
+        }
+    }
+}
+
+pub fn group_color(name: &str) -> Rgb {
+    let mut h: u32 = 2166136261;
+    for b in name.bytes() {
+        h = (h ^ b as u32).wrapping_mul(16777619);
+    }
+    // golden-angle hue, fixed saturation/lightness
+    let hue = (h % 360) as f32;
+    hsl(hue, 0.55, 0.55)
+}
+
+fn hsl(h: f32, s: f32, l: f32) -> Rgb {
+    let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
+    let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
+    let m = l - c / 2.0;
+    let (r, g, b) = match (h / 60.0) as u32 {
+        0 => (c, x, 0.0),
+        1 => (x, c, 0.0),
+        2 => (0.0, c, x),
+        3 => (0.0, x, c),
+        4 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    };
+    Rgb(((r + m) * 255.0) as u8, ((g + m) * 255.0) as u8, ((b + m) * 255.0) as u8)
+}
+
+/// Case-insensitive subsequence match; lower score is better.
+pub fn fuzzy(query: &str, text: &str) -> Option<i32> {
+    if query.is_empty() {
+        return Some(0);
+    }
+    let t: Vec<char> = text.to_lowercase().chars().collect();
+    let mut score = 0;
+    let mut pos = 0;
+    let mut last: Option<usize> = None;
+    for qc in query.to_lowercase().chars() {
+        let found = t[pos..].iter().position(|c| *c == qc)? + pos;
+        score += match last {
+            Some(l) if found == l + 1 => 0,
+            Some(l) => (found - l) as i32,
+            None => found as i32,
+        };
+        last = Some(found);
+        pos = found + 1;
+    }
+    Some(score)
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Cmd {
+    Action(Action),
+    Layout(String),
+    NewTabProfile(String),
+    Theme(String),
+    /// Attach a persistent session in a new tab.
+    Attach(String),
+    /// Run a command in a new tab (launcher entries, SSH hosts).
+    Run { command: String, cwd: Option<String>, profile: Option<String>, persistent: bool },
+    /// Open a remote mux domain (`[[domains]]`) in a new tab.
+    Domain(String),
+    /// Remove a guest (or invite) of a shared session (identifier of the daemon).
+    ShareRevoke(u64),
+    /// Paste text (clipboard history).
+    Paste(String),
+    /// Copy text to the clipboard (captured outputs).
+    CopyText(String),
+    GotoTab(usize),
+    /// Go to a command block of a pane (block filter).
+    GotoBlock(u64, termira_blocks::BlockId),
+    /// Edit a setting in the preferences.
+    EditPref(String),
+    /// Preferences: create a profile.
+    NewProfile,
+    /// Preferences: create a theme (copy of the active theme).
+    NewTheme,
+    /// Preferences: delete a profile.
+    DeleteProfile(String),
+    /// Answer to a first-run wizard question (step, value).
+    Wizard(u8, String),
+    /// Edit the shortcuts of an action.
+    EditShortcut(termira_config::keys::Action),
+    /// Launch a plugin (background command).
+    Plugin(String),
+    /// Open a saved connection (title, what to launch).
+    Connect(String, termira_conn::model::Launch),
+}
+
+#[derive(Debug, Clone)]
+pub struct Item {
+    pub label: String,
+    pub hint: String,
+    pub cmd: Option<Cmd>,
+    /// Entries of the submenu opened by this one (context menu); empty for a plain entry.
+    pub sub: Vec<Item>,
+    /// `Some(on)`: the entry shows a check mark when `on`.
+    pub checked: Option<bool>,
+}
+
+impl Item {
+    pub fn new(label: impl Into<String>, hint: impl Into<String>, cmd: Cmd) -> Item {
+        Item { label: label.into(), hint: hint.into(), cmd: Some(cmd), sub: Vec::new(), checked: None }
+    }
+    pub fn separator() -> Item {
+        Item::heading("")
+    }
+    /// A line that cannot be chosen (section title in lists, separator when the label is empty).
+    pub fn heading(label: impl Into<String>) -> Item {
+        Item { label: label.into(), hint: String::new(), cmd: None, sub: Vec::new(), checked: None }
+    }
+    /// An entry that opens a submenu.
+    pub fn submenu(label: impl Into<String>, sub: Vec<Item>) -> Item {
+        Item { label: label.into(), hint: String::new(), cmd: None, sub, checked: None }
+    }
+    pub fn checked(mut self, on: bool) -> Item {
+        self.checked = Some(on);
+        self
+    }
+    /// Can the selection stop on this entry?
+    pub fn selectable(&self) -> bool {
+        self.cmd.is_some() || !self.sub.is_empty()
+    }
+}
+
+/// Keys that drive the context menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuKey {
+    Escape,
+    Enter,
+    Down,
+    Up,
+    Right,
+    Left,
+}
+
+/// What a key did to the context menu.
+#[derive(Debug, Clone, PartialEq)]
+pub enum MenuOutcome {
+    /// The menu stays open (selection or submenu changed).
+    Keep,
+    /// The menu is closed with nothing to run.
+    Close,
+    /// The menu is closed and the command runs.
+    Run(Cmd),
+}
+
+/// Applies a key to the context menu state (`sel`, `open`, `sub_sel`). Pure, so it is tested without a window.
+pub fn menu_key(items: &[Item], sel: &mut usize, open: &mut Option<usize>, sub_sel: &mut usize, key: MenuKey) -> MenuOutcome {
+    fn step(list: &[Item], from: usize, fwd: bool) -> usize {
+        let n = list.len();
+        let mut s = from;
+        for _ in 0..n {
+            s = if fwd { (s + 1) % n } else { (s + n - 1) % n };
+            if list[s].selectable() {
+                return s;
+            }
+        }
+        from
+    }
+    let first = |list: &[Item]| list.iter().position(|i| i.selectable()).unwrap_or(0);
+    let Some(cur) = items.get(*sel) else { return MenuOutcome::Close };
+    match key {
+        MenuKey::Escape if open.is_some() => *open = None,
+        MenuKey::Escape => return MenuOutcome::Close,
+        MenuKey::Down | MenuKey::Up => {
+            let fwd = key == MenuKey::Down;
+            match open.and_then(|o| items.get(o)) {
+                Some(it) => *sub_sel = step(&it.sub, *sub_sel, fwd),
+                None => *sel = step(items, *sel, fwd),
+            }
+        }
+        MenuKey::Right if open.is_none() && !cur.sub.is_empty() => {
+            *open = Some(*sel);
+            *sub_sel = first(&cur.sub);
+        }
+        MenuKey::Right => {}
+        MenuKey::Left => *open = None,
+        MenuKey::Enter => match open.and_then(|o| items.get(o)) {
+            Some(it) => return it.sub.get(*sub_sel).and_then(|i| i.cmd.clone()).map_or(MenuOutcome::Close, MenuOutcome::Run),
+            None if !cur.sub.is_empty() => {
+                *open = Some(*sel);
+                *sub_sel = first(&cur.sub);
+            }
+            None => return cur.cmd.clone().map_or(MenuOutcome::Close, MenuOutcome::Run),
+        },
+    }
+    MenuOutcome::Keep
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PromptKind {
+    RenameWindow,
+    RenamePane,
+    RenameTab,
+    GroupPane,
+    BlockLabel,
+    BlockNote,
+    /// Name of the tmux session to attach.
+    Tmux,
+    /// Task name of a new git worktree.
+    Worktree,
+    /// Shortcuts of an action (the action is in `App::shortcut_action`).
+    Shortcut,
+    /// Name of a new profile.
+    NewProfile,
+    /// Name of a new theme.
+    NewTheme,
+    /// Name under which to save the current layout.
+    SaveLayout,
+    /// Value of a preference setting (the key is in `App::pref_key`).
+    Pref,
+}
+
+#[derive(Debug, Clone)]
+pub enum Pending {
+    ClosePane(u64),
+    CloseTab(usize),
+    Quit,
+    /// Delete a profile from the configuration file.
+    DeleteProfile(String),
+    Paste(String),
+    /// Static text of a trigger `send` rule, to send to the pane after confirmation.
+    TriggerSend(u64, String),
+    /// Command block to type (without running it) into an agent's pane.
+    SendToAgent(u64, String),
+    /// Approval request for a file transfer (OSC 5113) of the given pane.
+    FileTransfer(u64),
+    /// Create the git worktree of the task (repository, task) after confirmation.
+    WorktreeCreate(std::path::PathBuf, String),
+    /// Remove the git worktree of the task (repository, task) after confirmation.
+    WorktreeRemove(std::path::PathBuf, String),
+    /// Send this (already redacted) context to the assistant after confirmation.
+    AskAssistant(u64, String),
+    /// A guest asks to join a shared session: the answer of the host (daemon that sent the request, request number of that daemon).
+    ShareJoin(HubKey, u64),
+}
+
+/// Which daemon a request or guest id belongs to (those ids are per-daemon counters).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HubKey {
+    Local,
+    Domain(String),
+}
+
+pub enum Overlay {
+    None,
+    /// Context menu; `open` is the entry of `items` whose submenu is shown, `sub_sel` the selection inside it.
+    Menu { items: Vec<Item>, sel: usize, x: i32, y: i32, open: Option<usize>, sub_sel: usize },
+    Palette { title: String, query: String, items: Vec<Item>, filtered: Vec<usize>, sel: usize },
+    Prompt { label: String, text: String, kind: PromptKind },
+    Confirm { message: String, then: Pending },
+    Hints { hints: Vec<(String, Hint)>, typed: String },
+    PaneSelect { labels: Vec<(String, u64)>, typed: String, swap: bool },
+    Message { text: String, until: Instant },
+    /// Search in the scrollback of every pane of every tab.
+    GlobalSearch(Box<GlobalSearchState>),
+    /// Instant Replay: playback of a pane's snapshots.
+    Replay(Box<ReplayState>),
+    /// Read-only answer of the assistant, scrollable.
+    Answer { title: String, lines: Vec<String>, scroll: usize },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Hit {
+    Tab(usize),
+    TabClose(usize),
+    NewTab,
+    PaneTitle(u64),
+    PaneClose(u64),
+    MenuItem(usize),
+    /// Entry of the open submenu of the context menu.
+    SubItem(usize),
+    PaletteItem(usize),
+    Search(u64, SearchBtn),
+    /// Agent sidebar row: go to the pane.
+    AgentRow(u64),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SearchBtn {
+    Prev,
+    Next,
+    Case,
+    Regex,
+    Close,
+}
+
+pub fn tab_bar_height(p: &Painter) -> i32 {
+    p.ui_ch as i32 + 8
+}
+
+pub fn pane_title_height(p: &Painter) -> i32 {
+    p.ui_ch as i32 + 4
+}
+
+pub struct TabInfo {
+    pub label: String,
+    /// Something happened in a background pane (bell, notice, exit).
+    pub activity: bool,
+}
+
+/// Draw the tab bar; registers hit rectangles.
+pub fn draw_tab_bar(f: &mut Frame, p: &mut Painter, c: &Chrome, area: Px, tabs: &[TabInfo], active: usize, label: Option<&str>, hits: &mut Vec<(Px, Hit)>) {
+    f.fill(area, c.bar, 255);
+    let new_w = p.ui_cw as i32 * 3;
+    let right_label = label.map(|b| format!(" {b} ")).unwrap_or_default();
+    let right_w = p.text_width(&right_label);
+    let avail = (area.w - new_w - right_w).max(40);
+    let n = tabs.len().max(1) as i32;
+    let tab_w = (avail / n).clamp(p.ui_cw as i32 * 8, p.ui_cw as i32 * 28);
+    let mut x = area.x;
+    for (i, t) in tabs.iter().enumerate() {
+        let r = Px::new(x, area.y, tab_w.min(area.x + avail - x).max(10), area.h);
+        let is_active = i == active;
+        f.fill(r, if is_active { c.bar_active } else { c.bar }, 255);
+        if is_active {
+            f.fill(Px::new(r.x, r.y + r.h - 2, r.w, 2), c.accent, 255);
+        }
+        let close_w = p.ui_cw as i32 * 2;
+        let label = p.fit(&format!("{} {}", i + 1, t.label), r.w - close_w - 8);
+        let col = if is_active { c.fg } else { c.muted };
+        p.text(f, r.x + 6, r.y + 4, &label, col, r);
+        if t.activity && !is_active {
+            p.text(f, r.x + r.w - close_w - p.ui_cw as i32, r.y + 4, "●", c.accent, r);
+        }
+        p.text(f, r.x + r.w - close_w, r.y + 4, "×", c.muted, r);
+        hits.push((Px::new(r.x + r.w - close_w - 2, r.y, close_w + 2, r.h), Hit::TabClose(i)));
+        hits.push((r, Hit::Tab(i)));
+        f.fill(Px::new(r.x + r.w - 1, r.y + 4, 1, r.h - 8), c.border, 255);
+        x += r.w;
+    }
+    let nb = Px::new(x, area.y, new_w, area.h);
+    p.text(f, nb.x + p.ui_cw as i32, nb.y + 4, "+", c.muted, nb);
+    hits.push((nb, Hit::NewTab));
+    if !right_label.is_empty() {
+        let rr = Px::new(area.x + area.w - right_w, area.y + 2, right_w, area.h - 4);
+        f.fill(rr, c.warn, 255);
+        p.text(f, rr.x, rr.y + 2, &right_label, Rgb(255, 255, 255), rr);
+    }
+}
+
+pub struct TitleInfo<'a> {
+    pub title: &'a str,
+    pub group: Option<&'a str>,
+    pub readonly: bool,
+    pub broadcasting: bool,
+    pub exited: Option<Option<i32>>,
+    pub focused: bool,
+    pub zoomed: bool,
+    /// State of the agent running in this pane.
+    pub agent: Option<termira_agent::AgentState>,
+    /// Remote mux pane: link state text and whether it is healthy.
+    pub link: Option<(&'a str, bool)>,
+    /// Guests attached to the shared session of this pane ("2 guests, 1 rw").
+    pub shared: Option<&'a str>,
+}
+
+pub fn draw_pane_title(f: &mut Frame, p: &mut Painter, c: &Chrome, area: Px, id: u64, t: &TitleInfo<'_>, hits: &mut Vec<(Px, Hit)>) {
+    let bg = if t.focused { c.bar_active } else { c.bar };
+    f.fill(area, bg, 255);
+    if let Some(g) = t.group {
+        f.fill(Px::new(area.x, area.y, 4, area.h), group_color(g), 255);
+    }
+    let mut right = area.x + area.w - 4;
+    let close_w = p.ui_cw as i32 * 2;
+    p.text(f, right - close_w, area.y + 2, "×", c.muted, area);
+    hits.push((Px::new(right - close_w - 2, area.y, close_w + 2, area.h), Hit::PaneClose(id)));
+    right -= close_w;
+    let badge = |p: &mut Painter, f: &mut Frame, s: &str, col: Rgb, right: &mut i32| {
+        let w = p.text_width(s) + 6;
+        let r = Px::new(*right - w, area.y + 2, w, area.h - 4);
+        f.fill(r, col, 255);
+        p.text(f, r.x + 3, r.y + 1, s, Rgb(255, 255, 255), r);
+        *right -= w + 3;
+    };
+    if let Some(a) = t.agent {
+        let (col, word) = agents::state_look(a);
+        badge(p, f, word, col, &mut right);
+    }
+    if let Some((text, ok)) = t.link {
+        badge(p, f, text, if ok { c.accent } else { c.warn }, &mut right);
+    }
+    if let Some(sh) = t.shared {
+        badge(p, f, sh, c.warn, &mut right);
+    }
+    if t.broadcasting {
+        badge(p, f, "BC", c.warn, &mut right);
+    }
+    if t.readonly {
+        badge(p, f, "RO", c.muted, &mut right);
+    }
+    if t.zoomed {
+        badge(p, f, "ZOOM", c.accent, &mut right);
+    }
+    if let Some(g) = t.group {
+        let s = p.fit(g, p.ui_cw as i32 * 14);
+        badge(p, f, &s, group_color(g), &mut right);
+    }
+    let mut title = t.title.to_string();
+    if let Some(code) = t.exited {
+        title = match code {
+            Some(c) => format!("[exited with status {c}: press Enter to close] {title}"),
+            None => format!("[exited: press Enter to close] {title}"),
+        };
+    }
+    let left = area.x + if t.group.is_some() { 8 } else { 4 };
+    let shown = p.fit(&title, right - left - 4);
+    p.text(f, left, area.y + 2, &shown, if t.focused { c.fg } else { c.muted }, area);
+    hits.push((area, Hit::PaneTitle(id)));
+}
+
+/// Search bar at the bottom of a pane.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_search_bar(f: &mut Frame, p: &mut Painter, c: &Chrome, area: Px, pane: u64, query: &str, cur: usize, total: usize, case: bool, regex: bool, err: Option<&str>, hits: &mut Vec<(Px, Hit)>) {
+    let h = p.ui_ch as i32 + 6;
+    let bar = Px::new(area.x, area.y + area.h - h, area.w, h);
+    f.fill(bar, c.bar_active, 255);
+    f.fill(Px::new(bar.x, bar.y, bar.w, 1), c.border, 255);
+    let mut x = bar.x + 6;
+    x += p.text(f, x, bar.y + 3, "Find: ", c.muted, bar);
+    let q = format!("{query}▏");
+    x += p.text(f, x, bar.y + 3, &q, c.fg, bar);
+    let status = match err {
+        Some(e) => format!("  {}", p.fit(e, p.ui_cw as i32 * 30)),
+        None if total == 0 && !query.is_empty() => "  no match".to_string(),
+        None if total > 0 => format!("  {}/{}", cur + 1, total),
+        None => String::new(),
+    };
+    p.text(f, x, bar.y + 3, &status, if err.is_some() { c.warn } else { c.muted }, bar);
+    // buttons on the right
+    let mut rx = bar.x + bar.w - 6;
+    for (lab, btn, on) in [("×", SearchBtn::Close, false), (".*", SearchBtn::Regex, regex), ("Aa", SearchBtn::Case, case), ("▼", SearchBtn::Next, false), ("▲", SearchBtn::Prev, false)] {
+        let w = p.text_width(lab) + 10;
+        let r = Px::new(rx - w, bar.y + 2, w, bar.h - 4);
+        f.fill(r, if on { c.accent } else { c.bar }, 255);
+        p.text(f, r.x + 5, r.y + 1, lab, if on { Rgb(255, 255, 255) } else { c.fg }, r);
+        hits.push((r, Hit::Search(pane, btn)));
+        rx -= w + 4;
+    }
+}
+
+fn panel(f: &mut Frame, c: &Chrome, r: Px) {
+    f.fill(Px::new(r.x + 3, r.y + 4, r.w, r.h), Rgb(0, 0, 0), 70);
+    f.fill(r, c.bar_active, 255);
+    f.outline(r, c.border, 255);
+}
+
+/// Size of a menu panel (width, height) for `items`.
+fn menu_size(p: &Painter, lh: i32, items: &[Item]) -> (i32, i32) {
+    let mark = if items.iter().any(|i| i.checked.is_some()) { p.ui_cw as i32 * 2 } else { 0 };
+    let w = items
+        .iter()
+        .map(|i| {
+            let right = if i.sub.is_empty() { p.text_width(&i.hint) } else { p.ui_cw as i32 * 2 };
+            p.text_width(&i.label) + right + mark + p.ui_cw as i32 * 6
+        })
+        .max()
+        .unwrap_or(100)
+        .max(160);
+    let h = items.iter().map(|i| if i.selectable() { lh } else { 7 }).sum::<i32>() + 8;
+    (w, h)
+}
+
+/// Rectangle of the main panel and the y of each of its rows.
+fn menu_geometry(p: &Painter, lh: i32, win: Px, items: &[Item], x: i32, y: i32) -> (Px, Vec<i32>) {
+    let (w, h) = menu_size(p, lh, items);
+    let r = Px::new(x.min(win.w - w - 2).max(0), y.min(win.h - h - 2).max(0), w, h);
+    let mut yy = r.y + 4;
+    let rows = items
+        .iter()
+        .map(|i| {
+            let at = yy;
+            yy += if i.selectable() { lh } else { 7 };
+            at
+        })
+        .collect();
+    (r, rows)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_menu_panel(f: &mut Frame, p: &mut Painter, c: &Chrome, lh: i32, r: Px, items: &[Item], sel: usize, active: bool, hits: &mut Vec<(Px, Hit)>, hit: fn(usize) -> Hit) {
+    panel(f, c, r);
+    let mark = if items.iter().any(|i| i.checked.is_some()) { p.ui_cw as i32 * 2 } else { 0 };
+    let mut yy = r.y + 4;
+    for (i, it) in items.iter().enumerate() {
+        if !it.selectable() {
+            f.fill(Px::new(r.x + 6, yy + 3, r.w - 12, 1), c.border, 255);
+            yy += 7;
+            continue;
+        }
+        let row = Px::new(r.x + 2, yy, r.w - 4, lh);
+        let on = i == sel && active;
+        if on {
+            f.fill(row, c.accent, 255);
+        }
+        let fg = if on { Rgb(255, 255, 255) } else { c.fg };
+        if it.checked == Some(true) {
+            p.text(f, row.x + 8, row.y + 2, "✓", fg, row);
+        }
+        p.text(f, row.x + 8 + mark, row.y + 2, &it.label, fg, row);
+        let (txt, col) = if it.sub.is_empty() { (it.hint.as_str(), if on { Rgb(235, 235, 235) } else { c.muted }) } else { ("▸", fg) };
+        let hw = p.text_width(txt);
+        p.text(f, row.x + row.w - hw - 8, row.y + 2, txt, col, row);
+        hits.push((row, hit(i)));
+        yy += lh;
+    }
+}
+
+/// Draw the active overlay. Returns nothing; registers hits for clickable entries.
+pub fn draw_overlay(f: &mut Frame, p: &mut Painter, c: &Chrome, win: Px, ov: &Overlay, hits: &mut Vec<(Px, Hit)>) {
+    let lh = p.ui_ch as i32 + 4;
+    match ov {
+        Overlay::None => {}
+        Overlay::Menu { items, sel, x, y, open, sub_sel } => {
+            // The submenu is drawn first: its hits win over the ones of the main panel they may overlap.
+            let (top, rows) = menu_geometry(p, lh, win, items, *x, *y);
+            if let Some(it) = open.and_then(|oi| items.get(oi).map(|it| (oi, it))) {
+                let (oi, it) = it;
+                let (w, h) = menu_size(p, lh, &it.sub);
+                let row_y = rows.get(oi).copied().unwrap_or(top.y);
+                let sx = if top.x + top.w + w - 2 <= win.w { top.x + top.w - 2 } else { (top.x - w + 2).max(0) };
+                let sr = Px::new(sx, (row_y - 4).min(win.h - h - 2).max(0), w, h);
+                draw_menu_panel(f, p, c, lh, sr, &it.sub, *sub_sel, true, hits, Hit::SubItem);
+            }
+            draw_menu_panel(f, p, c, lh, top, items, *sel, true, hits, Hit::MenuItem);
+        }
+        Overlay::Palette { title, query, items, filtered, sel } => {
+            let w = (win.w - 40).clamp(200, p.ui_cw as i32 * 80);
+            let visible = filtered.len().min(14) as i32;
+            let h = lh * (visible + 2) + 12;
+            let r = Px::new((win.w - w) / 2, (win.h / 6).min(win.h - h - 4).max(0), w, h);
+            panel(f, c, r);
+            let head = format!("{title}: {query}▏");
+            p.text(f, r.x + 10, r.y + 6, &head, c.fg, r);
+            f.fill(Px::new(r.x + 6, r.y + lh + 6, r.w - 12, 1), c.border, 255);
+            let start = sel.saturating_sub(13).min(filtered.len().saturating_sub(visible as usize));
+            for (row_i, idx) in filtered.iter().enumerate().skip(start).take(visible as usize) {
+                let it = &items[*idx];
+                let row = Px::new(r.x + 2, r.y + lh + 10 + (row_i - start) as i32 * lh, r.w - 4, lh);
+                let selected = row_i == *sel;
+                if selected {
+                    f.fill(row, c.accent, 255);
+                }
+                let fg = if selected { Rgb(255, 255, 255) } else { c.fg };
+                let lab = p.fit(&it.label, row.w - p.text_width(&it.hint) - 30);
+                p.text(f, row.x + 8, row.y + 2, &lab, fg, row);
+                let hw = p.text_width(&it.hint);
+                p.text(f, row.x + row.w - hw - 8, row.y + 2, &it.hint, if selected { Rgb(235, 235, 235) } else { c.muted }, row);
+                hits.push((row, Hit::PaletteItem(row_i)));
+            }
+            if filtered.is_empty() {
+                p.text(f, r.x + 10, r.y + lh + 12, "no match", c.muted, r);
+            }
+        }
+        Overlay::Prompt { label, text, .. } => {
+            let w = (win.w - 40).clamp(200, p.ui_cw as i32 * 60);
+            let r = Px::new((win.w - w) / 2, win.h / 4, w, lh * 2 + 8);
+            panel(f, c, r);
+            p.text(f, r.x + 10, r.y + 6, label, c.muted, r);
+            let t = format!("{text}▏");
+            p.text(f, r.x + 10, r.y + lh + 6, &t, c.fg, r);
+        }
+        Overlay::Confirm { message, .. } => {
+            let lines: Vec<&str> = message.lines().collect();
+            let w = (lines.iter().map(|l| p.text_width(l)).max().unwrap_or(100) + 40).clamp(240, win.w - 20);
+            let r = Px::new((win.w - w) / 2, win.h / 4, w, lh * (lines.len() as i32 + 2) + 12);
+            panel(f, c, r);
+            for (i, l) in lines.iter().enumerate() {
+                p.text(f, r.x + 14, r.y + 8 + i as i32 * lh, l, c.fg, r);
+            }
+            p.text(f, r.x + 14, r.y + 10 + lines.len() as i32 * lh + lh / 2, "Enter / y: yes      Esc / n: no", c.muted, r);
+        }
+        Overlay::Hints { .. } | Overlay::PaneSelect { .. } => {}
+        Overlay::GlobalSearch(st) => global_search::draw(f, p, c, win, st),
+        Overlay::Replay(st) => replay::draw(f, p, c, win, st),
+        Overlay::Answer { title, lines, scroll } => {
+            let rows = (((win.h - 40) / lh.max(1)) - 3).clamp(3, 30) as usize;
+            let w = (win.w - 40).clamp(240, p.ui_cw as i32 * 104);
+            let shown = lines.len().saturating_sub(*scroll).min(rows);
+            let r = Px::new((win.w - w) / 2, 20, w, lh * (shown as i32 + 3) + 16);
+            panel(f, c, r);
+            p.text(f, r.x + 12, r.y + 8, title, c.accent, r);
+            for (i, l) in lines.iter().skip(*scroll).take(rows).enumerate() {
+                p.text(f, r.x + 12, r.y + 10 + (i as i32 + 1) * lh, l, c.fg, r);
+            }
+            p.text(f, r.x + 12, r.y + 12 + (shown as i32 + 1) * lh, "Up/Down/PageUp/PageDown: scroll      Esc / q / Enter: close", c.muted, r);
+        }
+        Overlay::Message { text, .. } => {
+            let w = p.text_width(text) + 24;
+            let r = Px::new((win.w - w) / 2, win.h - lh * 3, w, lh + 8);
+            panel(f, c, r);
+            p.text(f, r.x + 12, r.y + 6, text, c.fg, r);
+        }
+    }
+}
+
+/// Labels for hints: home-row letters first, then pairs.
+pub fn hint_labels(n: usize) -> Vec<String> {
+    let keys: Vec<char> = "asdfghjklqwertyuiopzxcvbnm".chars().collect();
+    let mut out = Vec::new();
+    if n <= keys.len() {
+        out.extend(keys.iter().take(n).map(|c| c.to_string()));
+    } else {
+        'outer: for a in &keys {
+            for b in &keys {
+                out.push(format!("{a}{b}"));
+                if out.len() == n {
+                    break 'outer;
+                }
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fuzzy_matching() {
+        assert!(fuzzy("spl", "split-vertical").is_some());
+        assert!(fuzzy("xyz", "split-vertical").is_none());
+        assert!(fuzzy("sv", "split-vertical").unwrap() > fuzzy("spl", "split-vertical").unwrap());
+        assert_eq!(fuzzy("", "anything"), Some(0));
+    }
+
+    #[test]
+    fn hint_label_uniqueness() {
+        for n in [3, 26, 40, 200] {
+            let l = hint_labels(n);
+            assert_eq!(l.len(), n);
+            let set: std::collections::HashSet<_> = l.iter().collect();
+            assert_eq!(set.len(), n);
+        }
+        // single-letter labels are never a prefix of another label
+        let l = hint_labels(30);
+        assert!(l.iter().all(|a| l.iter().all(|b| a == b || !b.starts_with(a.as_str()))));
+    }
+
+    #[test]
+    fn group_colours_stable_and_distinct() {
+        assert_eq!(group_color("web"), group_color("web"));
+        assert_ne!(group_color("web"), group_color("db"));
+    }
+}
+
+#[cfg(test)]
+mod menu_tests {
+    use super::*;
+    use termira_config::keys::Action;
+
+    fn it(label: &str, a: Action) -> Item {
+        Item::new(label, "", Cmd::Action(a))
+    }
+
+    fn menu() -> Vec<Item> {
+        vec![
+            Item::submenu("Copy", vec![it("Copy", Action::Copy), Item::separator(), it("Copy as HTML", Action::CopyHtml)]),
+            Item::separator(),
+            Item::submenu("Pane", vec![it("Zoom", Action::ZoomPane), it("Close", Action::ClosePane)]),
+            it("Command palette", Action::CommandPalette),
+        ]
+    }
+
+    #[test]
+    fn a_separator_is_not_selectable_and_a_submenu_is() {
+        let m = menu();
+        assert!(m[0].selectable() && !m[1].selectable() && m[2].selectable() && m[3].selectable());
+    }
+
+    #[test]
+    fn down_skips_separators_and_wraps() {
+        let m = menu();
+        let (mut sel, mut open, mut sub) = (0, None, 0);
+        assert_eq!(menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Down), MenuOutcome::Keep);
+        assert_eq!(sel, 2);
+        menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Down);
+        menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Down);
+        assert_eq!(sel, 0, "wraps around");
+        menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Up);
+        assert_eq!(sel, 3);
+    }
+
+    #[test]
+    fn right_opens_the_submenu_and_left_or_escape_closes_it() {
+        let m = menu();
+        let (mut sel, mut open, mut sub) = (0, None, 0);
+        menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Right);
+        assert_eq!(open, Some(0));
+        menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Down);
+        assert_eq!(sub, 2, "skips the separator inside the submenu");
+        assert_eq!(menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Escape), MenuOutcome::Keep, "first Escape closes the submenu only");
+        assert_eq!(open, None);
+        assert_eq!(menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Escape), MenuOutcome::Close);
+        menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Right);
+        menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Left);
+        assert_eq!(open, None);
+    }
+
+    #[test]
+    fn enter_opens_a_submenu_then_runs_its_entry() {
+        let m = menu();
+        let (mut sel, mut open, mut sub) = (0, None, 0);
+        assert_eq!(menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Enter), MenuOutcome::Keep);
+        assert_eq!(open, Some(0));
+        menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Down);
+        assert_eq!(menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Enter), MenuOutcome::Run(Cmd::Action(Action::CopyHtml)));
+    }
+
+    #[test]
+    fn enter_on_a_plain_entry_runs_it() {
+        let m = menu();
+        let (mut sel, mut open, mut sub) = (3, None, 0);
+        assert_eq!(menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Enter), MenuOutcome::Run(Cmd::Action(Action::CommandPalette)));
+        menu_key(&m, &mut sel, &mut open, &mut sub, MenuKey::Right);
+        assert_eq!(open, None, "Right does nothing on a plain entry");
+    }
+
+    #[test]
+    fn the_checked_flag_is_kept() {
+        assert_eq!(it("Read-only", Action::ToggleReadonly).checked(true).checked, Some(true));
+        assert_eq!(it("x", Action::Copy).checked, None);
+    }
+}

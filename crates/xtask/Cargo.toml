@@ -1,0 +1,10 @@
+[package]
+name = "xtask"
+version.workspace = true
+publish = false
+edition = "2021"
+license = "MIT"
+description = "Rust development tools: vendored-code check, man pages, installation"
+
+[dependencies]
+termira-config.workspace = true

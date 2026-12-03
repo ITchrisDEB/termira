@@ -1,0 +1,42 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "1.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/ITchrisDEB/termira"
+rust-version = "1.80"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+termira-args = { path = "crates/termira-args" }
+termira-layout = { path = "crates/termira-layout" }
+termira-config = { path = "crates/termira-config" }
+termira-toml = { path = "crates/termira-toml" }
+termira-agent = { path = "crates/termira-agent" }
+termira-conn = { path = "crates/termira-conn" }
+termira-tmux = { path = "crates/termira-tmux" }
+termira-cli = { path = "crates/termira-cli" }
+termira-vte = { path = "crates/termira-vte" }
+termira-term = { path = "crates/termira-term" }
+termira-ipc = { path = "crates/termira-ipc" }
+termira-json = { path = "crates/termira-json" }
+termira-shell = { path = "crates/termira-shell" }
+termira-font = { path = "crates/termira-font" }
+termira-unicode = { path = "crates/termira-unicode" }
+termira-blocks = { path = "crates/termira-blocks" }
+termira-a11y = { path = "crates/termira-a11y" }
+termira-xfer = { path = "crates/termira-xfer" }
+termira-mux = { path = "crates/termira-mux" }
+termira-gfx = { path = "crates/termira-gfx" }
+termira-plugin = { path = "crates/termira-plugin" }
+termira-assistant = { path = "crates/termira-assistant" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

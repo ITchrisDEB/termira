@@ -1,0 +1,11 @@
+[package]
+name = "termira-blocks"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+description = "Command blocks (OSC 133) for termira: model, copy, search, folding, navigation, export"
+
+[dependencies]
+termira-term.workspace = true
+libc = "0.2"

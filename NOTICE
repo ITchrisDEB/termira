@@ -1,0 +1,21 @@
+termira
+Copyright (c) 2026 The termira contributors. MIT License (LICENSE file).
+
+This repository contains code taken from third-party projects ("vendoring"), kept under its original license.
+The file-by-file detail (project, upstream commit, license, modifications) is in VENDORED.md.
+
+* alacritty_terminal 0.26.0, commit 94e7c8874e526b1e67b349d9ba30ddf81669119e
+  Copyright The Alacritty Project Contributors. Apache License 2.0 (third_party/LICENSE-APACHE-2.0).
+  Files: crates/termira-term/src/{term,grid}/, index.rs, selection.rs, vi_mode.rs, event.rs.
+* vte 0.15.0, commit 3b3da71c34cc1256c7e20981cf03f8eb95e08ffc
+  Apache-2.0 OR MIT (third_party/LICENSE-APACHE-2.0, third_party/LICENSE-MIT-vte).
+  Files: crates/termira-vte/src/.
+* portable-pty 0.9.0, commit f8921727a11b9f8b073e8c24821d72fd41283500
+  Copyright Wez Furlong. MIT License (third_party/LICENSE-MIT-portable-pty).
+  File: crates/termira-term/src/pty.rs (rewritten, derived).
+
+Apache-2.0 files stay under Apache-2.0 (header kept and modifications noted);
+the project as a whole is distributed under MIT. This is not legal advice.
+
+Ideas only, no code copied: Terminator (GPL-2.0), kitty (GPLv3), rt (GPL), WezTerm and
+terminator-rust (ideas about how they work), Ghostty (MIT: future ports noted in VENDORED.md).

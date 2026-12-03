@@ -1,0 +1,11 @@
+[package]
+name = "termira-xfer"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "File transfer over the TTY (kitty protocol, OSC 5113) for termira: protocol state machine, path policy, no external dependency"
+
+[dependencies]
+termira-gfx.workspace = true

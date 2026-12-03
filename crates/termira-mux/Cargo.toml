@@ -1,0 +1,24 @@
+[package]
+name = "termira-mux"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+description = "Terminal multiplexer daemon for termira: persistent panes, versioned binary protocol, unix and SSH domains"
+
+[dependencies]
+libc = "0.2"
+serde.workspace = true
+serde_json.workspace = true
+termira-layout.workspace = true
+termira-term.workspace = true
+rustls = { version = "0.23", default-features = false, features = ["std"] }
+ring = { version = "0.17", optional = true }
+rustls-rustcrypto = { version = "=0.1.0-pre.0", default-features = false, features = ["std", "zeroize"] }
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "pkcs8"] }
+sha2 = { version = "0.11", default-features = false }
+getrandom = { version = "0.4", default-features = false, features = ["sys_rng"] }
+
+[features]
+# Tests only (never in a shipped binary): a rustls + ring peer, to check the pure-Rust provider against an independent implementation.
+interop-ring = ["dep:ring", "rustls/ring"]

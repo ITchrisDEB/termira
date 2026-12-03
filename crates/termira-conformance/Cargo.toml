@@ -1,0 +1,17 @@
+[package]
+name = "termira-conformance"
+version.workspace = true
+publish = false
+edition = "2024"
+license = "MIT"
+description = "VT conformance suite for termira: original tests written from ECMA-48, DEC STD 070, and xterm ctlseqs."
+
+[dependencies]
+termira-term = { workspace = true }
+# Protocol fuzzing targets (shared by the deterministic fuzzer and `fuzz/`).
+termira-tmux = { workspace = true }
+termira-xfer = { workspace = true }
+termira-mux = { workspace = true }
+termira-gfx = { workspace = true }
+termira-toml = { workspace = true }
+termira-json = { workspace = true }

@@ -1,0 +1,45 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-MSG-FOCUS-DIRECTION 1 "December 2026" "termira-msg-focus-direction 1.1.0" "User Commands"
+.SH NAME
+termira\-msg\-focus\-direction \- Move the focus to the neighbouring pane in a direction
+.SH SYNOPSIS
+\fBtermira msg focus\-direction\fR [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-\-timeout\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIDIRECTION\fR>
+.SH DESCRIPTION
+Move the focus to the neighbouring pane in a direction
+.SH OPTIONS
+.TP
+\fB\-\-timeout\fR \fI<SECONDS>\fR [default: 5]
+Seconds to wait for the instance to answer
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.TP
+<\fIDIRECTION\fR>
+Direction relative to the pane
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+up
+.IP \(bu 2
+down
+.IP \(bu 2
+left
+.IP \(bu 2
+right
+.RE
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH VERSION
+v1.1.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

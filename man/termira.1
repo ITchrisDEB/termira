@@ -1,0 +1,597 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA 1 "December 2026" "termira 1.1.0" "User Commands"
+.SH NAME
+termira \- A tiling terminal emulator written in pure Rust
+.SH SYNOPSIS
+\fBtermira\fR [\fB\-m\fR|\fB\-\-maximise\fR] [\fB\-f\fR|\fB\-\-fullscreen\fR] [\fB\-b\fR|\fB\-\-borderless\fR] [\fB\-H\fR|\fB\-\-hidden\fR] [\fB\-\-always\-on\-top\fR] [\fB\-\-quake\fR] [\fB\-T\fR|\fB\-\-title\fR] [\fB\-\-geometry\fR] [\fB\-r\fR|\fB\-\-role\fR] [\fB\-c\fR|\fB\-\-classname\fR] [\fB\-i\fR|\fB\-\-icon\fR] [\fB\-\-opacity\fR] [\fB\-p\fR|\fB\-\-profile\fR] [\fB\-l\fR|\fB\-\-layout\fR] [\fB\-s\fR|\fB\-\-select\-layout\fR] [\fB\-t\fR|\fB\-\-new\-tab\fR] [\fB\-\-split\fR] [\fB\-e\fR|\fB\-\-command\fR] [\fB\-\-working\-directory\fR] [\fB\-\-group\fR] [\fB\-\-broadcast\fR] [\fB\-\-restore\fR] [\fB\-\-no\-restore\fR] [\fB\-\-persistent\fR] [\fB\-\-domain\fR] [\fB\-\-session\fR] [\fB\-\-theme\fR] [\fB\-\-color\-mode\fR] [\fB\-\-font\fR] [\fB\-\-font\-size\fR] [\fB\-g\fR|\fB\-\-config\fR] [\fB\-u\fR|\fB\-\-no\-ipc\fR] [\fB\-\-socket\fR] [\fB\-d\fR|\fB\-\-debug\fR]... [\fB\-\-log\-file\fR] [\fB\-\-software\-rendering\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] [\fICMD [ARG]...\fR] [\fIsubcommands\fR]
+.SH DESCRIPTION
+termira arranges several terminals in one window: tabs, recursive splits, drag\-able dividers, input broadcasting to groups of panes, named layouts and session restore. It is a from\-scratch Rust re\-implementation of Terminator that also answers long\-standing requests from its community: native Wayland and X11, find with highlight of all matches, mouse\-less selection, hints for URLs and paths, jump between shell prompts, a command palette, multiple key bindings per action, automatic light/dark theme, minimum\-contrast enforcement, saved sessions, a remote\-control interface (\fBtermira msg\fR) and a documented TOML configuration with strict validation. The terminal core has no third\-party dependency except libc.
+.SH OPTIONS
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.TP
+[\fICMD [ARG]...\fR]
+Program and arguments to run (after \fB\-\-\fR)
+.SH WINDOW
+.TP
+\fB\-m\fR, \fB\-\-maximise\fR
+Start with a maximised window
+.TP
+\fB\-f\fR, \fB\-\-fullscreen\fR
+Start in full screen
+.TP
+\fB\-b\fR, \fB\-\-borderless\fR
+Remove the window decorations (title bar and borders)
+.TP
+\fB\-H\fR, \fB\-\-hidden\fR
+Start with the window hidden (show it later with \fBmsg action toggle\-window\fR)
+.TP
+\fB\-\-always\-on\-top\fR
+Keep the window above all others
+.TP
+\fB\-\-quake\fR
+Drop\-down ("quake") mode: window docked to the top edge of the screen, toggled by a second invocation of \fBtermira \-\-quake\fR
+.TP
+\fB\-T\fR, \fB\-\-title\fR \fI<TITLE>\fR
+Set the window title
+.TP
+\fB\-\-geometry\fR \fI<GEOMETRY>\fR
+Window geometry as WIDTHxHEIGHT[+X+Y] in pixels, e.g. 1200x800+100+50
+.TP
+\fB\-r\fR, \fB\-\-role\fR \fI<ROLE>\fR
+Set the window role (WM_WINDOW_ROLE)
+.TP
+\fB\-c\fR, \fB\-\-classname\fR \fI<NAME>\fR
+Set the application id / WM_CLASS (default: termira)
+.TP
+\fB\-i\fR, \fB\-\-icon\fR \fI<ICON>\fR
+Window icon name or file
+.TP
+\fB\-\-opacity\fR \fI<FRACTION>\fR
+Background opacity 0.0\-1.0 (overrides the profile)
+.SH TERMINALS
+.TP
+\fB\-p\fR, \fB\-\-profile\fR \fI<NAME>\fR
+Profile to use for the first terminal
+.TP
+\fB\-l\fR, \fB\-\-layout\fR \fI<NAME>\fR
+Start a named layout from the configuration
+.TP
+\fB\-s\fR, \fB\-\-select\-layout\fR
+Choose the layout interactively on start\-up
+.TP
+\fB\-t\fR, \fB\-\-new\-tab\fR
+Open the new terminal as a tab in the running instance instead of a new window
+.TP
+\fB\-\-split\fR \fI<ORIENTATION>\fR
+Split the focused pane of the running instance (\fBhorizontal\fR = top/bottom, \fBvertical\fR = left/right) instead of opening a window
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+horizontal: Panes stacked top / bottom
+.IP \(bu 2
+vertical: Panes side by side
+.RE
+.TP
+\fB\-e\fR, \fB\-\-command\fR \fI<COMMAND>\fR
+Run COMMAND through the shell (\fBsh \-c\fR) instead of the login shell
+.TP
+\fB\-\-working\-directory\fR \fI<DIR>\fR
+Initial working directory
+.TP
+\fB\-\-group\fR \fI<GROUP>\fR
+Put the first terminal in a broadcast group
+.TP
+\fB\-\-broadcast\fR \fI<MODE>\fR
+Start with input broadcast enabled
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+all
+.IP \(bu 2
+tab
+.IP \(bu 2
+group
+.IP \(bu 2
+off
+.RE
+.TP
+\fB\-\-restore\fR
+Restore the previous session (tabs, splits, directories, scrollback)
+.TP
+\fB\-\-no\-restore\fR
+Do not restore the previous session even if the configuration enables it
+.TP
+\fB\-\-persistent\fR
+Make the terminals of this window persistent: they keep running when the window closes and are re\-attached by \fB\-\-restore\fR (see \fBtermira keeper\fR)
+.TP
+\fB\-\-domain\fR \fI<NAME>\fR
+Open the first terminal in the remote mux domain NAME (\fB[[domains]]\fR of the configuration, reached through the system \fBssh\fR)
+.TP
+\fB\-\-session\fR \fI<FILE>\fR
+Load a saved session file instead of the default one
+.SH APPEARANCE
+.TP
+\fB\-\-theme\fR \fI<NAME>\fR
+Colour theme (built\-in or from the configuration); see \fBtermira config list\-themes\fR
+.TP
+\fB\-\-color\-mode\fR \fI<MODE>\fR
+Force the light or dark variant instead of following the desktop
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+auto
+.IP \(bu 2
+dark
+.IP \(bu 2
+light
+.RE
+.TP
+\fB\-\-font\fR \fI<FAMILY>\fR
+Font family (overrides the profile)
+.TP
+\fB\-\-font\-size\fR \fI<POINTS>\fR
+Font size in points (overrides the profile)
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-u\fR, \fB\-\-no\-ipc\fR
+Do not talk to a running instance; always start a standalone one and do not listen for \fBmsg\fR commands. (\fB\-\-no\-dbus\fR is accepted for Terminator compatibility.)
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.TP
+\fB\-d\fR, \fB\-\-debug\fR
+Increase log verbosity (\-d info, \-dd debug, \-ddd trace). Logs go to stderr
+.TP
+\fB\-\-log\-file\fR \fI<FILE>\fR
+Write logs to FILE instead of stderr
+.TP
+\fB\-\-software\-rendering\fR
+Use the software renderer even when the binary has GPU support (\fB\-\-features gpu\fR)
+.SH SUBCOMMANDS
+.TP
+termira\-msg(1)
+Control a running termira instance (list panes, split, send text, read output...)
+.TP
+termira\-completions(1)
+Print a shell completion script
+.TP
+termira\-keeper(1)
+Persistent terminals: shells that keep running when the window closes or SSH drops
+.TP
+termira\-mux(1)
+Multiplexer daemon: sessions that outlive the window, local or over SSH
+.TP
+termira\-plugin(1)
+Script plugins (.rhai) of the in\-process sandboxed runtime: list, check
+.TP
+termira\-shell\-integration(1)
+Print the shell snippet that enables prompt navigation (OSC 133), \fBcopy\-last\-output\fR and directory tracking (OSC 7). Add \fBeval "$(termira shell\-integration bash)"\fR to your shell start\-up file
+.TP
+termira\-man(1)
+Generate the man pages (termira.1, termira\-msg.1, termira.toml.5, ...)
+.TP
+termira\-config(1)
+Inspect and edit the configuration file (validate, show, diff, get, set, path, init, import, list\-*)
+.TP
+termira\-terminfo(1)
+Manage the terminfo description \fBtermira\fR
+.SH DEFAULT KEY BINDINGS
+All bindings can be changed in the \fB[keybindings]\fR table of the configuration file; several chords may be bound to one action.
+.TP
+\fBctrl+shift+i\fR
+Open a new window in this process (new\-window)
+.TP
+\fBctrl+shift+alt+t\fR
+Move the active tab, with its running programs, into a new window (detach\-tab)
+.TP
+\fBctrl+shift+t\fR
+Open a new tab (new\-tab)
+.TP
+\fBctrl+shift+delete\fR
+Close the current tab (close\-tab)
+.TP
+\fBctrl+shift+w\fR
+Close the focused pane (close\-pane)
+.TP
+\fBctrl+shift+o\fR
+Split the focused pane top/bottom (split\-horizontal)
+.TP
+\fBctrl+shift+e\fR
+Split the focused pane left/right (split\-vertical)
+.TP
+\fBctrl+shift+n, ctrl+tab\fR
+Focus the next pane (focus\-next)
+.TP
+\fBctrl+shift+p, ctrl+shift+tab\fR
+Focus the previous pane (focus\-prev)
+.TP
+\fBalt+up\fR
+Focus the pane above (focus\-up)
+.TP
+\fBalt+down\fR
+Focus the pane below (focus\-down)
+.TP
+\fBalt+left\fR
+Focus the pane on the left (focus\-left)
+.TP
+\fBalt+right\fR
+Focus the pane on the right (focus\-right)
+.TP
+\fBctrl+shift+up\fR
+Move the divider up (resize\-up)
+.TP
+\fBctrl+shift+down\fR
+Move the divider down (resize\-down)
+.TP
+\fBctrl+shift+left\fR
+Move the divider left (resize\-left)
+.TP
+\fBctrl+shift+right\fR
+Move the divider right (resize\-right)
+.TP
+\fBctrl+shift+f10\fR
+Swap the focused pane with the next one (swap\-pane\-next)
+.TP
+\fBsuper+r\fR
+Switch the enclosing split between horizontal and vertical (rotate\-split)
+.TP
+\fBctrl+shift+x, ctrl+shift+z\fR
+Toggle zoom (maximise) of the focused pane inside its tab (zoom\-pane)
+.TP
+\fBctrl+pagedown\fR
+Switch to the next tab (next\-tab)
+.TP
+\fBctrl+pageup\fR
+Switch to the previous tab (prev\-tab)
+.TP
+\fBctrl+shift+pageup\fR
+Move the tab to the left (move\-tab\-left)
+.TP
+\fBctrl+shift+pagedown\fR
+Move the tab to the right (move\-tab\-right)
+.TP
+\fBctrl+insert, ctrl+shift+c\fR
+Copy the selection to the clipboard (copy)
+.TP
+\fBctrl+shift+v, shift+insert\fR
+Paste the clipboard (paste)
+.TP
+\fBctrl+shift+a\fR
+Select the whole scrollback (select\-all)
+.TP
+\fBctrl+shift+k\fR
+Mouse\-less selection mode (hjkl/arrows, v, y) (keyboard\-select)
+.TP
+\fBctrl+shift+f\fR
+Open the search bar (all matches are highlighted) (search)
+.TP
+\fBf3\fR
+Go to the next match (search\-next)
+.TP
+\fBctrl+shift+h, shift+f3\fR
+Go to the previous match (search\-prev)
+.TP
+\fBctrl+shift+g, ctrl+shift+l\fR
+Clear the scrollback (clear\-scrollback)
+.TP
+\fBctrl+shift+r\fR
+Reset the terminal state (reset\-terminal)
+.TP
+\fBshift+pageup\fR
+Scroll one page up (scroll\-page\-up)
+.TP
+\fBshift+pagedown\fR
+Scroll one page down (scroll\-page\-down)
+.TP
+\fBshift+home\fR
+Scroll to the top of the scrollback (scroll\-top)
+.TP
+\fBshift+end\fR
+Scroll to the bottom (scroll\-bottom)
+.TP
+\fBctrl+shift+bracketleft\fR
+Scroll to the previous shell prompt (needs OSC 133 shell integration) (prev\-prompt)
+.TP
+\fBctrl+shift+bracketright\fR
+Scroll to the next shell prompt (next\-prompt)
+.TP
+\fBctrl+shift+y\fR
+Copy the output of the last command (needs OSC 133) (copy\-last\-output)
+.TP
+\fBctrl+equal, ctrl+plus\fR
+Increase the font size (font\-bigger)
+.TP
+\fBctrl+minus\fR
+Decrease the font size (font\-smaller)
+.TP
+\fBctrl+0\fR
+Reset the font size (font\-reset)
+.TP
+\fBf11\fR
+Toggle full screen (toggle\-fullscreen)
+.TP
+\fBctrl+shift+alt+s\fR
+Show/hide pane title bars (toggle\-titlebars)
+.TP
+\fBalt+a\fR
+Broadcast typed input to all panes of the window (broadcast\-all)
+.TP
+\fBalt+g\fR
+Broadcast typed input to the panes of the focused pane's group (broadcast\-group)
+.TP
+\fBalt+o\fR
+Stop broadcasting (broadcast\-off)
+.TP
+\fBctrl+shift+f9\fR
+Put the focused pane in a named group (group\-pane)
+.TP
+\fBctrl+alt+x, ctrl+shift+f2\fR
+Rename the focused pane (rename\-pane)
+.TP
+\fBctrl+alt+a, ctrl+shift+f3\fR
+Rename the tab (rename\-tab)
+.TP
+\fBctrl+shift+f4\fR
+Type the pane name into the terminal (insert\-pane\-name)
+.TP
+\fBctrl+shift+period\fR
+Open the command palette (command\-palette)
+.TP
+\fBctrl+alt+r\fR
+Look back at the previous states of the pane screen (snapshots taken while output arrives) (instant\-replay)
+.TP
+\fBctrl+comma\fR
+Open the preferences: every setting of the schema, searchable, saved into the file with its comments kept (preferences)
+.TP
+\fBctrl+shift+u\fR
+Label every URL/path/hash on screen and open or copy one by typing its label (hints)
+.TP
+\fBalt+l\fR
+Open the layout launcher (layout\-launcher)
+.TP
+\fBctrl+shift+f8\fR
+Attach a persistent session (keeper) in a new tab (attach\-session)
+.TP
+\fBctrl+shift+backspace\fR
+Restart the program of an exited pane (respawn\-pane)
+.TP
+\fBctrl+alt+y\fR
+Copy the text of the last command (needs the shell integration) (copy\-last\-command)
+.TP
+\fBctrl+alt+m\fR
+Copy the last command and its output as Markdown (needs the shell integration) (export\-last\-block)
+.TP
+\fBctrl+shift+alt+n\fR
+Create a git worktree and branch for a task (asks for a name, then for confirmation) and open it in a new tab (agent\-worktree\-new)
+.TP
+\fBctrl+shift+alt+d\fR
+Show the diff of the git worktree of this pane against HEAD in a new tab (read\-only) (agent\-worktree\-diff)
+.TP
+\fBctrl+shift+alt+w\fR
+Remove the git worktree of this pane (after confirmation; refuses if it has uncommitted changes) (agent\-worktree\-remove)
+.TP
+\fBctrl+alt+up\fR
+Select and show the previous command block (needs the shell integration) (block\-prev)
+.TP
+\fBctrl+alt+down\fR
+Select and show the next command block (block\-next)
+.TP
+\fBctrl+shift+alt+up\fR
+Select the previous failed command block (block\-prev\-failed)
+.TP
+\fBctrl+shift+alt+down\fR
+Select the next failed command block (block\-next\-failed)
+.TP
+\fBctrl+alt+left\fR
+Fold the output of the selected command block (block\-fold)
+.TP
+\fBctrl+alt+right\fR
+Unfold the output of the selected command block (block\-unfold)
+.TP
+\fBctrl+shift+alt+left\fR
+Fold the output of every finished command block (block\-fold\-all)
+.TP
+\fBctrl+shift+alt+right\fR
+Unfold every folded command block (block\-unfold\-all)
+.TP
+\fBctrl+shift+alt+f\fR
+List the command blocks, filter them by text or regex (prefix re: ), Enter goes to the block (block\-filter)
+.TP
+\fBctrl+alt+l\fR
+Set the label of the selected command block (block\-label)
+.TP
+\fBctrl+alt+n\fR
+Add a note to the selected command block (block\-note)
+.TP
+\fBctrl+alt+b\fR
+Toggle the bookmark of the selected command block (block\-marker)
+.TP
+\fBctrl+alt+c\fR
+Copy the command of the selected block (block\-copy\-command)
+.TP
+\fBctrl+alt+o\fR
+Copy the output of the selected block (block\-copy\-output)
+.TP
+\fBctrl+shift+alt+c\fR
+Copy the command and the output of the selected block (block\-copy\-both)
+.TP
+\fBctrl+shift+alt+m\fR
+Copy the selected block as Markdown (block\-copy\-markdown)
+.TP
+\fBctrl+alt+g\fR
+Show or hide the command\-block gutter (block\-toggle\-gutter)
+.TP
+\fBctrl+alt+t\fR
+Show or hide the arrival time of each command block (block\-toggle\-times)
+.TP
+\fBctrl+shift+alt+l\fR
+Show or hide the time each line was written, in the right margin (toggle\-line\-times)
+.TP
+\fBctrl+alt+h\fR
+Switch the pane to a no\-wrap view wider than the window, scrolled sideways (Shift+wheel, actions scroll\-left and scroll\-right) (toggle\-horizontal\-scroll)
+.TP
+\fBshift+alt+left\fR
+Scroll the no\-wrap view of the pane to the left (scroll\-left)
+.TP
+\fBshift+alt+right\fR
+Scroll the no\-wrap view of the pane to the right (scroll\-right)
+.TP
+\fBctrl+shift+alt+p\fR
+Send every key to the program in the pane, with no terminal shortcut (for Neovim or tmux key conflicts), until toggled again (toggle\-passthrough)
+.TP
+\fBctrl+shift+s\fR
+Cycle the scrollbar: auto, always, never (toggle\-scrollbar)
+.TP
+\fBshift+f10\fR
+Open the context menu of the focused pane (keyboard access to the right\-click menu: arrows, Right/Left for submenus, Enter, Esc) (context\-menu)
+.TP
+\fBctrl+alt+w\fR
+Set the window title (rename\-window)
+.TP
+\fBsuper+g\fR
+Put every pane of the window in the group \fBall\fR (group\-all)
+.TP
+\fBsuper+t\fR
+Put the panes of the tab in a group named after the tab (group\-tab)
+.TP
+\fBshift+super+g\fR
+Remove every pane of the window from its group (ungroup\-all)
+.TP
+\fBshift+super+t\fR
+Remove the panes of the tab from their groups (ungroup\-tab)
+.TP
+\fBsuper+1\fR
+Type the number of the pane (1, 2, 3...) (insert\-number)
+.TP
+\fBsuper+0\fR
+Type the number of the pane padded to two digits (01, 02...) (insert\-padded\-number)
+.TP
+\fBf1\fR
+List the key bindings and run one (help)
+.TP
+\fBalt+0\fR
+Switch back to the previously active tab (last\-tab)
+.TP
+\fBctrl+alt+v\fR
+Pick one of the last copied texts and paste it (clipboard\-history)
+.TP
+\fBctrl+shift+f6\fR
+Label every pane; type its label to focus it (pane\-select)
+.TP
+\fBctrl+shift+f7\fR
+Search the tabs by title and jump to one (tab\-navigator)
+.TP
+\fBctrl+shift+f1\fR
+Open the launcher: configured commands and SSH hosts (launcher)
+.TP
+\fBctrl+shift+d\fR
+Move the focused pane into a tab of its own (move\-pane\-to\-new\-tab)
+.TP
+\fBctrl+shift+f5\fR
+Reload the configuration file (reload\-config)
+.TP
+\fBctrl+shift+alt+a\fR
+Show or hide the window (drop\-down mode) (toggle\-window)
+.TP
+\fBctrl+alt+f\fR
+Search the scrollback of every pane of every tab and jump to a result (global\-search)
+.TP
+\fBctrl+shift+q\fR
+Quit (quit)
+.TP
+\fBalt+1 .. alt+9\fR
+Switch to tab N (goto\-tab\-1 .. goto\-tab\-9).
+.SH EXIT STATUS
+.TP
+\fB0\fR
+Success.
+.TP
+\fB1\fR
+Runtime error (cannot create the window, cannot reach the running instance, ...).
+.TP
+\fB2\fR
+Invalid command line or invalid configuration.
+.TP
+\fB3\fR
+A msg command was refused by the running instance (for example unknown pane).
+.SH ENVIRONMENT
+.TP
+\fBTERMIRA_CONFIG\fR
+Configuration file to use (same as \-\-config).
+.TP
+\fBTERMIRA_CONFIG_DIR\fR
+Directory that holds config.toml.
+.TP
+\fBTERMIRA_SOCKET\fR
+Control socket path (same as \-\-socket).
+.TP
+\fBTERMIRA_PANE\fR
+Set in every terminal to the numeric id of its pane; msg commands use it as the default target when run inside a pane.
+.TP
+\fBSHELL\fR
+Shell started when the profile does not set one.
+.TP
+\fBRUST_LOG\fR
+Fine\-grained log filter (overrides \-d).
+.TP
+\fBNO_COLOR\fR
+Disable coloured output of the information options.
+.SH FILES
+.TP
+\fB~/.config/termira/config.toml\fR
+Main configuration (see termira.toml(5)). Honours $XDG_CONFIG_HOME.
+.TP
+\fB~/.local/state/termira/session.toml\fR
+Saved session (tabs, splits, working directories) used by \-\-restore. Honours $XDG_STATE_HOME.
+.TP
+\fB$XDG_RUNTIME_DIR/termira.sock\fR
+Control socket used by termira msg.
+.SH BUGS
+Report bugs at https://github.com/ITchrisDEB/termira/issues
+.SH EXAMPLES
+.TP
+\fBtermira\fR
+Open a window with the default profile.
+.TP
+\fBtermira \-l dev\fR
+Start the layout named dev from the configuration file.
+.TP
+\fBtermira \-p root \-T Admin\fR
+Use profile root and the window title Admin.
+.TP
+\fBtermira \-\- htop\fR
+Run htop instead of the shell; the window closes when it exits.
+.TP
+\fBtermira \-\-working\-directory /srv \-\- ls \-la\fR
+Run ls in /srv.
+.TP
+\fBtermira config import terminator > ~/.config/termira/config.toml\fR
+Convert an existing Terminator configuration.
+.TP
+\fBtermira msg split vertical \-\-cmd htop\fR
+Split the focused pane of the running instance.
+.TP
+\fBtermira msg send\-text \-\-in\-group web \-n 'systemctl status nginx'\fR
+Type a command in every pane of group web and press Enter.
+.TP
+\fBtermira msg get\-text \-\-pane 3 \-\-lines 50\fR
+Print the last 50 lines of pane 3.
+.TP
+\fBtermira config validate\fR
+Validate the configuration; exit status 2 on error.
+.SH VERSION
+v1.1.0
+.SH SEE ALSO
+\fBtermira.toml\fR(5), \fBtermira-msg\fR(1), \fBterminator\fR(1)

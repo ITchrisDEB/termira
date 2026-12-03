@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=termira
+GenericName=Terminal
+Comment=Tiling terminal emulator written in Rust
+Exec=termira
+Icon=termira
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=terminal;shell;tiling;split;
+StartupWMClass=termira
+Actions=NewTab;Quake;
+
+[Desktop Action NewTab]
+Name=New tab in the running window
+Exec=termira --new-tab
+
+[Desktop Action Quake]
+Name=Show or hide the drop-down terminal
+Exec=termira --quake

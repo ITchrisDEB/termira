@@ -1,0 +1,72 @@
+# Maintainer: termira contributors
+# Development package: builds the latest commit of the default branch (VCS package, pkgver is computed).
+# Arch ships Rust >= 1.100 (the toolchain pinned by the CI), so the distribution `rust` package is used.
+pkgname=termira-git
+pkgver=1.1.0.r0.g0000000
+pkgrel=1
+pkgdesc='Tiling terminal emulator written in Rust'
+arch=('x86_64' 'aarch64')
+url='https://github.com/ITchrisDEB/termira'
+license=('MIT')
+depends=('gcc-libs' 'glibc' 'hicolor-icon-theme')
+makedepends=('rust' 'cargo' 'pkgconf' 'git')
+optdepends=('ttf-dejavu: a monospace font (any font matching "monospace" works)'
+            'bash-completion: completions for bash')
+options=('!lto')
+provides=('termira')
+conflicts=('termira')
+source=("termira::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$srcdir/termira"
+  _v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+  printf '%s.r%s.g%s' "$_v" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+  cd "$srcdir/termira"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$srcdir/termira"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
+  # Build paths (home, cargo registry, sources) are replaced by neutral ones in the binary (no local path is shipped).
+  export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=/build --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$PWD=/termira"
+  cargo build --release --frozen -p termira
+}
+
+check() {
+  cd "$srcdir/termira"
+  # The binary must start; the full test suite runs in the CI, not here.
+  "${CARGO_TARGET_DIR:-$PWD/target}/release/termira" --version >/dev/null
+}
+
+package() {
+  cd "$srcdir/termira"
+  install -Dm755 "${CARGO_TARGET_DIR:-$PWD/target}/release/termira" "$pkgdir/usr/bin/termira"
+
+  install -Dm644 data/termira.desktop "$pkgdir/usr/share/applications/termira.desktop"
+  for f in data/icons/termira-*.png; do
+    n=${f##*/termira-}; n=${n%.png}
+    install -Dm644 "$f" "$pkgdir/usr/share/icons/hicolor/${n}x${n}/apps/termira.png"
+  done
+  install -Dm644 data/icons/termira.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/termira.svg"
+
+  for f in man/*.1; do install -Dm644 "$f" "$pkgdir/usr/share/man/man1/${f##*/}"; done
+  for f in man/*.5; do [ -e "$f" ] && install -Dm644 "$f" "$pkgdir/usr/share/man/man5/${f##*/}"; done
+
+  install -Dm644 completions/termira.bash "$pkgdir/usr/share/bash-completion/completions/termira"
+  install -Dm644 completions/termira.zsh "$pkgdir/usr/share/zsh/site-functions/_termira"
+  install -Dm644 completions/termira.fish "$pkgdir/usr/share/fish/vendor_completions.d/termira.fish"
+
+  # terminfo entry `termira` compiled from the source shipped in the repository.
+  install -d "$pkgdir/usr/share/terminfo"
+  tic -x -o "$pkgdir/usr/share/terminfo" crates/termira-shell/scripts/termira.ti
+
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 NOTICE "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
+  install -Dm644 THIRD_PARTY_LICENSES "$pkgdir/usr/share/licenses/$pkgname/THIRD_PARTY_LICENSES"
+}

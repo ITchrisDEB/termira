@@ -1,0 +1,33 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-MUX-TLS-REVOKE 1 "December 2026" "termira-mux-tls-revoke 1.1.0" "User Commands"
+.SH NAME
+termira\-mux\-tls\-revoke \- Add a client certificate fingerprint to the daemon\*(Aqs revocation list (effective at the next handshake, no restart), or show the list
+.SH SYNOPSIS
+\fBtermira mux tls\-revoke\fR [\fB\-\-reason\fR] [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] [\fIFINGERPRINT\fR]
+.SH DESCRIPTION
+Add a client certificate fingerprint to the daemon\*(Aqs revocation list (effective at the next handshake, no restart), or show the list
+.SH OPTIONS
+.TP
+\fB\-\-reason\fR \fI<TEXT>\fR
+Comment stored next to the fingerprint
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.TP
+[\fIFINGERPRINT\fR]
+Fingerprint (SHA256:...) to revoke; without it the list is printed
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH VERSION
+v1.1.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

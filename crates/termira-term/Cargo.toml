@@ -1,0 +1,21 @@
+[package]
+name = "termira-term"
+version.workspace = true
+publish = false
+edition = "2024"
+license = "MIT AND Apache-2.0"
+description = "Terminal core for termira: VT parser, grid, PTY, search, hints. Dependencies: libc and termira-unicode (no external dependency)."
+
+[features]
+default = ["std", "ansi"]
+std = ["termira-vte/std"]
+ansi = ["termira-vte/ansi"]
+serde = ["termira-vte/serde"]
+
+[dependencies]
+termira-vte = { workspace = true, default-features = false }
+termira-unicode = { workspace = true }
+termira-gfx.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

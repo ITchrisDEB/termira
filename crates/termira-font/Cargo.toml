@@ -1,0 +1,14 @@
+[package]
+name = "termira-font"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+description = "TrueType/OpenType font reading, rasterization, minimal GSUB shaping, and font discovery for termira"
+
+# No dependencies for the shipped code (std only).
+[dependencies]
+
+# fontdue is used ONLY to compare our renderings in tests.
+[dev-dependencies]
+fontdue = "0.9.5"

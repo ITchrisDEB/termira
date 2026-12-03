@@ -1,0 +1,15 @@
+[package]
+name = "termira-conn"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Connections for termira: serial port (termios), saved-connection manager (SSH, serial, command), ~/.ssh/config import, safe construction of the ssh/sftp command line"
+
+[dependencies]
+termira-term.workspace = true
+termira-toml.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

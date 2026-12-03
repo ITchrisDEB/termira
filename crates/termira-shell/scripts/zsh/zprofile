@@ -1,0 +1,4 @@
+# termira: chain to the real .zprofile.
+ZDOTDIR=$TERMIRA_ZDOTDIR_USER
+[[ ! -r $ZDOTDIR/.zprofile ]] || builtin source -- $ZDOTDIR/.zprofile
+ZDOTDIR=$TERMIRA_ZDOTDIR_TMP

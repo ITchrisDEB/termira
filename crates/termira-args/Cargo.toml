@@ -1,0 +1,9 @@
+[package]
+name = "termira-args"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+description = "Argument parsing, help, man pages, and shell completions for termira (no dependencies)"
+
+[dependencies]

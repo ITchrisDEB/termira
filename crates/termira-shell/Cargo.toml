@@ -1,0 +1,13 @@
+[package]
+name = "termira-shell"
+version.workspace = true
+publish = false
+edition = "2021"
+license = "MIT"
+description = "Shell detection and automatic injection of integration (OSC 133 / OSC 7) for termira, without modifying the user's files."
+
+[dependencies]
+# No external dependencies.
+
+[dev-dependencies]
+termira-term = { workspace = true }

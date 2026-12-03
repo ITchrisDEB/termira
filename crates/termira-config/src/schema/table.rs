@@ -1,0 +1,217 @@
+//! Key table. Order is the display order of help and of the preferences.
+
+use super::Category::*;
+use super::Kind::*;
+use super::Lit;
+use super::Key;
+
+const CURSOR: &[&str] = &["block", "beam", "underline"];
+const COLOR_MODE: &[&str] = &["auto", "dark", "light"];
+const BELL: &[&str] = &["none", "visual", "urgent", "both"];
+const TAB_BAR: &[&str] = &["auto", "always", "never"];
+const RENDERER: &[&str] = &["auto", "gpu", "software"];
+const TEXT_ENGINE: &[&str] = &["fontdue", "cosmic"];
+const BADGE: &[&str] = &["tag", "watermark"];
+const PERSIST: &[&str] = &["keeper", "mux"];
+const ASSISTANT: &[&str] = &["ollama", "openai-compatible"];
+const PREDICT: &[&str] = &["never", "adaptive", "always"];
+const DOMAIN_KIND: &[&str] = &["ssh", "tls"];
+const A11Y: &[&str] = &["auto", "always", "never"];
+const LAYOUT: &[&str] = &["center", "fit", "fill", "tile"];
+const SCROLLBAR: &[&str] = &["auto", "always", "never"];
+const PASTE: &[&str] = &["never", "multiline", "always"];
+const TRIGGER_ACTION: &[&str] = &["highlight", "notify", "run-action", "send", "title", "bell", "capture"];
+const CLOSE: &[&str] = &["always", "clean", "never"];
+
+pub const KEYS: &[Key] = &[
+    // --- File ------------------------------------------------------------
+    Key::new("version", Int, Lit::Int(1), Meta, "Format version of this file. Written by the migration tool; absent means 0.").range(0.0, 1_000_000.0),
+    Key::new("include", StrList, Lit::None, Meta, "Other TOML files merged below this one (relative paths allowed)."),
+    Key::new("profiles.*.extends", Str, Lit::None, Meta, "Name of the profile this profile inherits from."),
+    // --- Command blocks, agents, and triggers ----------------------------
+    Key::new("appearance.block_gutter", Float, Lit::Float(5.0), Appearance, "Width in pixels of the command-block gutter (0 = off).").range(0.0, 50.0),
+    Key::new("appearance.blur", Bool, Lit::Bool(false), Appearance, "Blur the desktop behind a translucent window (when the compositor supports it)."),
+    Key::new("appearance.smooth_scroll", Bool, Lit::Bool(false), Appearance, "Spread mouse-wheel scrolling over a few frames instead of one jump."),
+    Key::new("appearance.ruler_column", Int, Lit::Int(0), Appearance, "Column of a vertical ruler (0 = none).").range(0.0, 1000.0),
+    Key::new("appearance.background_image", Str, Lit::Str(""), Appearance, "Background image (PNG or baseline JPEG) drawn under the text on the default background; empty = none. Software renderer only. `~/` is expanded."),
+    Key::new("appearance.background_layout", Enum(LAYOUT), Lit::Str("fill"), Appearance, "Placement of the background image: center, fit (inside, aspect kept), fill (cover, cropped) or tile."),
+    Key::new("appearance.background_opacity", Float, Lit::Float(1.0), Appearance, "Weight of the background image against the theme background (0 = invisible, 1 = full).").range(0.0, 1.0),
+    Key::new("appearance.background_tint", Float, Lit::Float(0.5), Appearance, "How much of the theme background is laid back over the image so text stays readable (0 = none, 1 = image hidden).").range(0.0, 1.0),
+    Key::new("appearance.shader", Str, Lit::Str(""), Appearance, "WGSL post-processing shader file applied to the whole window (`fn shade(uv, size, time)`, see docs/GPU_TESTING.md and data/shaders). GPU renderer only; an invalid file is reported and ignored. `~/` is expanded."),
+    Key::new("appearance.block_timestamps", Bool, Lit::Bool(false), Appearance, "Show the arrival time of each command block in the margin."),
+    Key::new("appearance.line_timestamps", Bool, Lit::Bool(false), Appearance, "Show the time each line was first written, in the right margin of every line (action `toggle-line-times`)."),
+    Key::new("appearance.horizontal_scroll_columns", Int, Lit::Int(240), Appearance, "Width in columns of a pane in horizontal-scroll (no-wrap) mode; the pane shows a window of it (action `toggle-horizontal-scroll`).").range(20.0, 2000.0),
+    Key::new("agents.enabled", Bool, Lit::Bool(false), General, "Track AI agents running in panes (state dot, notifications)."),
+    Key::new("agents.desktop_notifications", Bool, Lit::Bool(true), General, "Desktop notification through notify-send when the window is not focused."),
+    Key::new("agents.notify_focused_pane", Bool, Lit::Bool(false), General, "Also notify for the focused pane while the window is active."),
+    Key::new("agents.command_done_notify", Bool, Lit::Bool(true), General, "Notify when a long command ends (OSC 133 D) while the window is not focused."),
+    Key::new("agents.command_done_min_secs", Int, Lit::Int(30), General, "Minimum duration in seconds for a command end to be notified.").range(0.0, 86_400.0),
+    Key::new("agents.scan_interval_ms", Int, Lit::Int(500), General, "Minimum delay between two screen scans of a pane, in milliseconds.").range(50.0, 60_000.0),
+    Key::new("agents.idle_after_ms", Int, Lit::Int(8000), General, "Silence after which a working agent is considered idle, in milliseconds.").range(500.0, 3_600_000.0),
+    Key::new("agents.sidebar", Bool, Lit::Bool(false), General, "Show the agent sidebar at start."),
+    Key::new("agents.click_move_cursor", Bool, Lit::Bool(true), General, "A click on the shell input line moves the shell cursor with arrow keys."),
+    Key::new("agents.patterns_file", Str, Lit::Str(""), General, "User pattern file for agent detection; empty = built-in patterns only."),
+    Key::new("agents.persist", Bool, Lit::Bool(false), General, "With general.persistence = mux: a pane started directly with an agent command (claude, codex, gemini, opencode) keeps running in the multiplexer daemon when the window closes."),
+    Key::new("assistant.enabled", Bool, Lit::Bool(false), General, "Built-in assistant (action `ask-assistant`). Off by default: nothing is ever sent unless you trigger the action and confirm."),
+    Key::new("assistant.provider", Enum(ASSISTANT), Lit::Str("ollama"), General, "ollama (native API) or openai-compatible (local server or gateway). Plain HTTP only, no TLS."),
+    Key::new("assistant.endpoint", Str, Lit::Str("http://127.0.0.1:11434"), General, "Server URL, http:// only (for openai-compatible include the base path, e.g. http://127.0.0.1:8080/v1)."),
+    Key::new("assistant.model", Str, Lit::Str(""), General, "Model name (e.g. llama3.2); required."),
+    Key::new("assistant.api_key_env", Str, Lit::Str(""), General, "Name of the environment variable holding a personal API key (never stored in the config); sent only to a loopback host. Empty = no key."),
+    Key::new("assistant.max_lines", Int, Lit::Int(80), General, "Most lines of the selection or last command block shown in the confirmation and sent.").range(1.0, 2000.0),
+    Key::new("assistant.timeout_secs", Int, Lit::Int(60), General, "Seconds to wait for the answer.").range(1.0, 600.0),
+    Key::new("triggers[].name", Str, Lit::None, General, "Rule name.").req(),
+    Key::new("triggers[].regex", Str, Lit::None, General, "Regular expression applied to each logical line.").req(),
+    Key::new("triggers[].action", Enum(TRIGGER_ACTION), Lit::Str("highlight"), General, "What to do on a match."),
+    Key::new("triggers[].enabled", Bool, Lit::Bool(true), General, "Disable a rule without deleting it."),
+    Key::new("triggers[].profile", Str, Lit::None, General, "Only panes of this profile."),
+    Key::new("triggers[].fg", Str, Lit::None, General, "Highlight foreground, #rrggbb."),
+    Key::new("triggers[].bg", Str, Lit::None, General, "Highlight background, #rrggbb."),
+    Key::new("triggers[].message", Str, Lit::None, General, "Text of notify and title; {match} and {name} are replaced."),
+    Key::new("triggers[].text", Str, Lit::None, General, "Text sent by the send action (escapes \\n \\t \\e \\xNN)."),
+    Key::new("triggers[].run", Str, Lit::None, General, "Action name for run-action."),
+    Key::new("triggers[].confirm", Bool, Lit::None, General, "Ask before send; default: yes when the text has a newline."),
+    Key::new("triggers[].cooldown_ms", Int, Lit::Int(1000), General, "Minimum delay between two firings on one pane.").range(0.0, 3_600_000.0),
+    Key::new("triggers[].max_per_minute", Int, Lit::Int(30), General, "Maximum firings per minute and pane.").range(1.0, 100_000.0),
+    // --- General ---------------------------------------------------------
+    Key::new("default_profile", Str, Lit::Str("default"), General, "Profile used when none is requested."),
+    Key::new("ssh_hosts_in_launcher", Bool, Lit::Bool(true), Launcher, "Show the hosts of ~/.ssh/config in the launcher."),
+    Key::new("general.confirm_close", Bool, Lit::Bool(true), General, "Ask before closing a window, tab or pane that still runs a foreground process."),
+    Key::new("general.socket", Str, Lit::Str(""), General, "Control socket path; empty means $XDG_RUNTIME_DIR/termira.sock."),
+    Key::new("general.accessibility", Enum(A11Y), Lit::Str("auto"), General, "Expose the terminal to screen readers (AT-SPI): auto = only when the desktop reports a screen reader."),
+    Key::new("general.persistence", Enum(PERSIST), Lit::Str("keeper"), General, "Backend for persistent panes: keeper (one small daemon per pane) or mux (the multiplexer daemon, which also restores the scrollback)."),
+    Key::new("general.share", Bool, Lit::Bool(false), General, "Allow the multiplexer daemon to create invites for collaborative sessions (`termira mux share`). Every guest still needs the host's explicit approval."),
+    Key::new("general.share_max_ttl_secs", Int, Lit::Int(3600), General, "Longest validity, in seconds, of an invite and of the guest access it opens.").range(1.0, 604_800.0),
+    Key::new("general.share_max_guests", Int, Lit::Int(4), General, "Guests allowed at the same time on the daemon.").range(1.0, 64.0),
+    Key::new("general.predict", Enum(PREDICT), Lit::Str("adaptive"), General, "Speculative local echo on remote panes (`[[domains]]`): typed characters are shown underlined at once and replaced when the server echoes them. adaptive = only while the echo delay is noticeable; never never invents text."),
+    Key::new("general.roam_heartbeat_secs", Int, Lit::Int(3), General, "Idle seconds before a heartbeat is sent to a remote mux daemon.").range(1.0, 300.0),
+    Key::new("general.roam_timeout_secs", Int, Lit::Int(9), General, "Seconds of silence after which a remote link is declared lost; the pane then shows `reconnecting` and resumes the same session.").range(2.0, 3600.0),
+    Key::new("general.mux_tls_listen", Str, Lit::Str(""), General, "host:port on which the mux daemon also accepts TLS 1.3 clients (empty = none; `termira mux daemon --listen-tls` overrides). Self-signed certificate created on first run; see docs/MUX.md."),
+    Key::new("general.mux_tls_allow_clients", StrList, Lit::StrList(&[]), General, "Fingerprints (SHA256:...) of the client certificates that are the owner of the TLS listener; when non-empty a client certificate is mandatory. Revoke one with `termira mux tls-revoke`."),
+    Key::new("general.share_history_lines", Int, Lit::Int(0), General, "History lines a guest receives beyond the visible screen when it attaches (0 = the screen only).").range(0.0, 100_000.0),
+    Key::new("general.file_transfer", Bool, Lit::Bool(true), General, "Let programs in the terminal transfer files through it (kitty protocol); every session asks for confirmation first."),
+    Key::new("general.file_transfer_password", Str, Lit::Str(""), General, "Shared password that skips the confirmation (empty = always ask). Stored in clear text in this file: use only on machines you trust."),
+    Key::new("general.replay_snapshots", Int, Lit::Int(120), General, "Screen snapshots kept per pane for the instant replay (0 = off).").range(0.0, 2000.0),
+    Key::new("general.single_instance", Bool, Lit::Bool(false), General, "A second launch opens a window or tab in the running instance."),
+    Key::new("general.watch_config", Bool, Lit::Bool(true), General, "Reload the configuration automatically when the file changes."),
+    // --- Appearance ------------------------------------------------------
+    Key::new("appearance.color_mode", Enum(COLOR_MODE), Lit::Str("auto"), Appearance, "auto follows the desktop light/dark preference."),
+    Key::new("appearance.renderer", Enum(RENDERER), Lit::Str("auto"), Appearance, "Renderer; gpu needs a build with the gpu feature."),
+    Key::new("appearance.text_engine", Enum(TEXT_ENGINE), Lit::Str("fontdue"), Appearance, "Text engine: fontdue (rasteriser, ligatures and emoji by termira-font) or cosmic (cosmic-text: shaping, swash rasteriser, colour outlines; needs a build with the cosmic feature, else fontdue is used). Read at start-up."),
+    Key::new("appearance.dark_theme", Str, Lit::Str("default-dark"), Appearance, "Theme used in dark mode (built-in or [themes.*])."),
+    Key::new("appearance.light_theme", Str, Lit::Str("default-light"), Appearance, "Theme used in light mode (built-in or [themes.*])."),
+    Key::new("appearance.tab_bar", Enum(TAB_BAR), Lit::Str("auto"), Appearance, "When the tab bar is shown; auto = two or more tabs."),
+    Key::new("appearance.pane_titlebars", Bool, Lit::Bool(true), Appearance, "Show a title bar on every pane."),
+    Key::new("appearance.scrollbar", Enum(SCROLLBAR), Lit::Str("auto"), Appearance, "Scrollbar visibility."),
+    Key::new("appearance.separator_width", Float, Lit::Float(3.0), Appearance, "Width of the dividers between panes, in pixels.").range(0.0, 50.0),
+    Key::new("appearance.separator_color", Str, Lit::Str(""), Appearance, "Colour of the dividers between panes (#rrggbb); empty = derived from the theme."),
+    Key::new("appearance.padding", Float, Lit::Float(2.0), Appearance, "Padding around the terminal grid, in pixels.").range(0.0, 200.0),
+    Key::new("appearance.borderless", Bool, Lit::Bool(false), Appearance, "Remove the window decorations."),
+    Key::new("appearance.ui_font_size", Float, Lit::Float(11.0), Appearance, "Font size of the interface (tabs, title bars), in points.").range(4.0, 72.0),
+    Key::new("appearance.window_width", Int, Lit::Int(1000), Appearance, "Initial window width in pixels.").range(100.0, 16384.0),
+    Key::new("appearance.window_height", Int, Lit::Int(640), Appearance, "Initial window height in pixels.").range(100.0, 16384.0),
+    // --- Profiles --------------------------------------------------------
+    Key::new("profiles.*.font_family", Str, Lit::Str("monospace"), Profile, "Font family."),
+    Key::new("profiles.*.font_size", Float, Lit::Float(10.0), Profile, "Font size in points.").range(4.0, 200.0),
+    Key::new("profiles.*.line_height", Float, Lit::Float(1.0), Profile, "Line height factor applied to the cell height.").range(0.5, 3.0),
+    Key::new("profiles.*.cursor_shape", Enum(CURSOR), Lit::Str("block"), Profile, "Cursor shape."),
+    Key::new("profiles.*.cursor_blink", Bool, Lit::Bool(false), Profile, "Blink the cursor."),
+    Key::new("profiles.*.theme", Str, Lit::None, Profile, "Theme name; overrides [appearance] when set."),
+    Key::new("profiles.*.opacity", Float, Lit::Float(1.0), Profile, "Background opacity (real alpha on compositors).").range(0.0, 1.0),
+    Key::new("profiles.*.minimum_contrast", Float, Lit::Float(1.0), Profile, "Minimum WCAG contrast ratio between text and background (1 = off).").range(1.0, 21.0),
+    Key::new("profiles.*.scrollback_lines", Int, Lit::Int(10_000), Profile, "Lines kept in the scrollback.").range(0.0, 10_000_000.0),
+    Key::new("profiles.*.shell", Str, Lit::None, Profile, "Shell program; default is $SHELL."),
+    Key::new("profiles.*.shell_args", StrList, Lit::StrList(&[]), Profile, "Arguments passed to the shell."),
+    Key::new("profiles.*.login_shell", Bool, Lit::Bool(false), Profile, "Start the shell as a login shell."),
+    Key::new("profiles.*.cwd", Str, Lit::Str("inherit"), Profile, "Working directory of new panes: a path, or \"inherit\" to follow the focused pane (OSC 7)."),
+    Key::new("profiles.*.env.*", Str, Lit::None, Profile, "Environment variable set for the shell (one entry per variable)."),
+    Key::new("profiles.*.bell", Enum(BELL), Lit::Str("visual"), Profile, "How the terminal bell is shown."),
+    Key::new("profiles.*.copy_on_select", Bool, Lit::Bool(false), Profile, "Copy the selection to the clipboard as soon as it is made."),
+    Key::new("profiles.*.copy_rich", Bool, Lit::Bool(false), Profile, "Make `copy` also put a styled text/html version (colours, bold, italic, underline) on the clipboard, next to the plain text. The `copy-html` action always does."),
+    Key::new("profiles.*.paste_on_middle_click", Bool, Lit::Bool(true), Profile, "Paste the primary selection on middle click."),
+    Key::new("profiles.*.osc52_write", Bool, Lit::Bool(true), Profile, "Allow programs to write the clipboard through OSC 52."),
+    Key::new("profiles.*.osc52_read", Bool, Lit::Bool(false), Profile, "Allow programs to read the clipboard through OSC 52."),
+    Key::new("profiles.*.word_chars", Str, Lit::Str("-,./?%&#:_=+@~"), Profile, "Non-alphanumeric characters considered part of a word (double-click selection)."),
+    Key::new("profiles.*.title_template", Str, Lit::Str("{title}"), Profile, "Pane title template."),
+    Key::new("profiles.*.scroll_on_output", Bool, Lit::Bool(false), Profile, "Scroll to the bottom when output arrives."),
+    Key::new("profiles.*.scroll_on_keystroke", Bool, Lit::Bool(true), Profile, "Scroll to the bottom on a key press."),
+    Key::new("profiles.*.unfocused_dim", Float, Lit::Float(0.15), Profile, "Dim unfocused panes by this fraction (0 = off).").range(0.0, 1.0),
+    Key::new("profiles.*.bold_is_bright", Bool, Lit::Bool(false), Profile, "Draw bold text with the bright colours."),
+    Key::new("profiles.*.close_on_exit", Enum(CLOSE), Lit::Str("always"), Profile, "What happens when the child process exits."),
+    Key::new("profiles.*.badge", Str, Lit::Str(""), Profile, "Badge drawn in a corner of the pane; {title}, {cwd} and {profile} are replaced (empty = none)."),
+    Key::new("profiles.*.badge_style", Enum(BADGE), Lit::Str("tag"), Profile, "How the badge is drawn: tag (small label) or watermark (large faint text in the top-right corner)."),
+    Key::new("profiles.*.persistent", Bool, Lit::Bool(false), Profile, "Run the terminals under a keeper daemon so they survive closing the window."),
+    // --- Colours ---------------------------------------------------------
+    Key::new("themes.*.foreground", Color, Lit::None, Colors, "Default text colour.").req(),
+    Key::new("themes.*.background", Color, Lit::None, Colors, "Default background colour.").req(),
+    Key::new("themes.*.cursor", Color, Lit::None, Colors, "Cursor colour.").req(),
+    Key::new("themes.*.selection_bg", Color, Lit::None, Colors, "Selection background colour.").req(),
+    Key::new("themes.*.selection_fg", Color, Lit::None, Colors, "Selection text colour (optional)."),
+    Key::new("themes.*.palette", ColorList, Lit::None, Colors, "The 16 ANSI colours: 8 normal then 8 bright.").req(),
+    Key::new("themes.*.background_image", Str, Lit::None, Colors, "Background image of the theme (a theme pack directory fills it in, relative to the pack); overrides [appearance]."),
+    Key::new("themes.*.background_layout", Enum(LAYOUT), Lit::None, Colors, "Placement of the theme's background image (center, fit, fill, tile)."),
+    Key::new("themes.*.background_opacity", Float, Lit::None, Colors, "Weight of the theme's background image against its background colour.").range(0.0, 1.0),
+    Key::new("themes.*.background_tint", Float, Lit::None, Colors, "Share of the theme background laid over the theme's image for readability.").range(0.0, 1.0),
+    // --- Keys ------------------------------------------------------------
+    Key::new("leader.key", Str, Lit::None, Keys, "Leader key chord, e.g. \"ctrl+a\".").req(),
+    Key::new("leader.timeout_ms", Int, Lit::Int(1000), Keys, "Time allowed between the leader key and the next chord.").range(1.0, 60_000.0),
+    Key::new("keybindings.*", StrList, Lit::None, Keys, "Action name -> list of chords. Overrides or extends the defaults; an empty list unbinds."),
+    Key::new("key_tables.*.*", StrList, Lit::None, Keys, "Named key table: chord -> list of actions or commands."),
+    // --- Broadcast -------------------------------------------------------
+    Key::new("broadcast.paste_confirm", Enum(PASTE), Lit::Str("multiline"), Broadcast, "Ask before pasting multi-line text into several panes."),
+    Key::new("broadcast.indicator", Bool, Lit::Bool(true), Broadcast, "Show a coloured marker on every pane that receives broadcast input."),
+    Key::new("broadcast.stagger_ms", Int, Lit::Int(0), Broadcast, "Delay between panes when broadcasting a paste (ms).").range(0.0, 60_000.0),
+    Key::new("broadcast.dedupe_input", Bool, Lit::Bool(true), Broadcast, "Never deliver the same keystroke twice to one pane."),
+    // --- Sessions --------------------------------------------------------
+    Key::new("session.restore", Bool, Lit::Bool(false), Session, "Restore tabs, splits and directories at start-up."),
+    Key::new("session.save_scrollback", Bool, Lit::Bool(true), Session, "Save the scrollback with the session."),
+    Key::new("session.autosave_secs", Int, Lit::Int(30), Session, "Auto-save interval in seconds (0 = only on exit).").range(0.0, 86_400.0),
+    Key::new("session.max_saved_lines", Int, Lit::Int(2000), Session, "Maximum scrollback lines saved per pane.").range(0.0, 1_000_000.0),
+    // --- Hints -----------------------------------------------------------
+    Key::new("hints.enabled", Bool, Lit::Bool(true), Hints, "Detect URLs, e-mail addresses, file:line paths and git hashes."),
+    Key::new("hints.open_modifier", Str, Lit::Str("ctrl"), Hints, "Modifier required for click-to-open."),
+    Key::new("hints.opener", Str, Lit::Str(""), Hints, "Program used to open links; empty means xdg-open."),
+    Key::new("hints.rules[].name", Str, Lit::None, Hints, "Rule name.").req(),
+    Key::new("hints.rules[].regex", Str, Lit::None, Hints, "Regular expression matching the hint.").req(),
+    Key::new("hints.rules[].command", Str, Lit::None, Hints, "Command template; {} is the match.").req(),
+    // --- Quake -----------------------------------------------------------
+    Key::new("quake.height", Float, Lit::Float(0.45), Quake, "Fraction of the screen height used by the drop-down window.").range(0.05, 1.0),
+    Key::new("quake.width", Float, Lit::Float(1.0), Quake, "Fraction of the screen width used by the drop-down window.").range(0.05, 1.0),
+    Key::new("quake.animate", Bool, Lit::Bool(false), Quake, "Animate the drop-down window."),
+    // --- Scripting (in-process plugins) ----------------------------------
+    Key::new("scripting.enabled", Bool, Lit::Bool(true), Launcher, "Load and run sandboxed .rhai plugins in the process (docs/PLUGINS.md)."),
+    Key::new("scripting.dir", Str, Lit::Str(""), Launcher, "Directory of the .rhai plugins; empty means <config dir>/plugins."),
+    Key::new("scripting.timeout_ms", Int, Lit::Int(250), Launcher, "Wall-clock budget of one plugin call in milliseconds; the call is killed beyond it.").range(10.0, 1000.0),
+    Key::new("scripting.max_operations", Int, Lit::Int(200_000), Launcher, "Maximum number of operations of one plugin call; the call is killed beyond it.").range(1000.0, 100_000_000.0),
+    // --- Launcher --------------------------------------------------------
+    Key::new("plugins[].name", Str, Lit::None, Launcher, "Plugin name shown in the plugins palette.").req(),
+    Key::new("plugins[].command", Str, Lit::None, Launcher, "Command run in the background through sh -c, with TERMIRA_PANE, TERMIRA_SOCKET and the pane directory.").req(),
+    Key::new("plugins[].description", Str, Lit::None, Launcher, "Short description."),
+    Key::new("launch_menu[].name", Str, Lit::None, Launcher, "Entry name.").req(),
+    Key::new("launch_menu[].command", Str, Lit::None, Launcher, "Command line run through sh -c.").req(),
+    Key::new("launch_menu[].cwd", Str, Lit::None, Launcher, "Working directory of the entry."),
+    Key::new("launch_menu[].profile", Str, Lit::None, Launcher, "Profile used for the entry."),
+    Key::new("launch_menu[].persistent", Bool, Lit::Bool(false), Launcher, "Run the entry under a keeper daemon."),
+    Key::new("domains[].name", Str, Lit::None, Launcher, "Domain name (letters, digits, `.`, `_`, `-`), used by `termira --domain NAME` and the launcher.").req(),
+    Key::new("domains[].kind", Enum(DOMAIN_KIND), Lit::Str("ssh"), Launcher, "Transport: ssh (system ssh runs `termira mux proxy`) or tls (direct TLS 1.3 to a daemon started with --listen-tls)."),
+    Key::new("domains[].address", Str, Lit::None, Launcher, "host:port of the daemon (kind = tls)."),
+    Key::new("domains[].pin", Str, Lit::None, Launcher, "Expected server fingerprint SHA256:... (kind = tls); without it the mux known_hosts file decides."),
+    Key::new("domains[].client_cert", Bool, Lit::Bool(false), Launcher, "Present this machine's client certificate (`termira mux tls-id --client`; kind = tls)."),
+    Key::new("domains[].accept_new", Bool, Lit::Bool(false), Launcher, "Trust and record the fingerprint of a server seen for the first time (kind = tls); a changed one is always refused."),
+    Key::new("domains[].host", Str, Lit::None, Launcher, "SSH host (kind = ssh; or a Host alias of ~/.ssh/config, so ProxyJump and known_hosts apply); no space, no `@`, no leading `-`; required for kind = ssh."),
+    Key::new("domains[].user", Str, Lit::None, Launcher, "SSH user (default: the one of ~/.ssh/config)."),
+    Key::new("domains[].port", Int, Lit::None, Launcher, "SSH port (default: the one of ~/.ssh/config).").range(1.0, 65535.0),
+    Key::new("domains[].identity_file", Str, Lit::None, Launcher, "Private key or FIDO key handle given to ssh -i (default: the agent and ~/.ssh/config)."),
+    Key::new("domains[].remote_command", StrList, Lit::StrList(&[]), Launcher, "Command run on the remote side as an argv, never through a shell; empty = `termira mux proxy`."),
+    // --- Layouts ---------------------------------------------------------
+    Key::new("layouts.*.description", Str, Lit::None, Layouts, "Free description of the layout."),
+    Key::new("layouts.*.tab[]", Any, Lit::None, Layouts, "A tab: optional title and a tree of splits and panes (see docs/LAYOUTS)."),
+    // --- Automatic profiles ---------------------------------------------
+    Key::new("auto_profile[].name", Str, Lit::None, Meta, "Rule label, used in diagnostics."),
+    Key::new("auto_profile[].profile", Str, Lit::None, Meta, "Profile selected when the rule matches."),
+    Key::new("auto_profile[].host", StrOrList, Lit::None, Meta, "SSH host glob(s); a single string is accepted."),
+    Key::new("auto_profile[].user", StrOrList, Lit::None, Meta, "User name glob(s)."),
+    Key::new("auto_profile[].cwd", StrOrList, Lit::None, Meta, "Working directory glob(s); ~ is the home directory."),
+    Key::new("auto_profile[].command", StrOrList, Lit::None, Meta, "Foreground command line glob(s)."),
+    Key::new("auto_profile[].priority", Int, Lit::Int(0), Meta, "Higher wins; ties go to the first rule in the file.").range(-1000.0, 1000.0),
+    Key::new("auto_profile[].override", Any, Lit::None, Meta, "Profile fields applied on top of the selected profile."),
+];

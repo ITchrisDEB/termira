@@ -1,0 +1,58 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-MUX 1 "December 2026" "termira-mux 1.1.0" "User Commands"
+.SH NAME
+termira\-mux \- Multiplexer daemon: sessions that outlive the window, local or over SSH
+.SH SYNOPSIS
+\fBtermira mux\fR [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
+.SH DESCRIPTION
+Multiplexer daemon: sessions that outlive the window, local or over SSH
+.SH OPTIONS
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH SUBCOMMANDS
+.TP
+termira\-mux\-daemon(1)
+Run the multiplexer daemon in the foreground (it owns the PTYs and the terminal state)
+.TP
+termira\-mux\-proxy(1)
+Bridge standard input/output to the local daemon (used by SSH domains: \fBssh host termira mux proxy\fR)
+.TP
+termira\-mux\-list(1)
+List the sessions of the local daemon, or of a remote one with \-\-tls
+.TP
+termira\-mux\-tls\-id(1)
+Print the fingerprint of the daemon\*(Aqs TLS identity, creating it when missing
+.TP
+termira\-mux\-tls\-rotate(1)
+Replace the TLS identity (new key and certificate) and print the new fingerprint; a running daemon serves the new server certificate from its next connection
+.TP
+termira\-mux\-tls\-revoke(1)
+Add a client certificate fingerprint to the daemon\*(Aqs revocation list (effective at the next handshake, no restart), or show the list
+.TP
+termira\-mux\-share(1)
+Invite someone to a session (needs \fBgeneral.share = true\fR); stays open to approve or refuse each join request
+.TP
+termira\-mux\-peers(1)
+List the pending invites and the guests of the local daemon
+.TP
+termira\-mux\-revoke(1)
+Remove an invite or disconnect a guest (identifier from \fBtermira mux peers\fR)
+.TP
+termira\-mux\-join(1)
+Join a shared session as a guest, in this terminal (Ctrl+] leaves)
+.SH VERSION
+v1.1.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

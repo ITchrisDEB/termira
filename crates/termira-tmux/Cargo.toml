@@ -1,0 +1,9 @@
+[package]
+name = "termira-tmux"
+version.workspace = true
+publish = false
+edition = "2021"
+license = "MIT"
+description = "tmux control mode (tmux -CC) for termira: robust parser, model, layouts, client. No external dependencies."
+
+[dependencies]

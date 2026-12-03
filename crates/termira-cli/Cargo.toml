@@ -1,0 +1,14 @@
+[package]
+name = "termira-cli"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+description = "Command line definition, man pages and shell completions for termira"
+
+[dependencies]
+termira-args.workspace = true
+termira-layout.workspace = true
+termira-config.workspace = true
+termira-ipc.workspace = true
+termira-shell.workspace = true

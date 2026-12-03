@@ -1,0 +1,77 @@
+# RPM package of termira. Built by packaging/rpm/build.sh (Fedora container, rpmbuild) from a tarball of the working tree
+# (top-level directory termira-<version>). Rust is the pinned toolchain from rustup (the distribution's is older than the
+# one the CI uses), found in PATH by the build script. Not a Fedora-policy package: no vendored sources, network at build time.
+%global debug_package %{nil}
+%global _build_id_links none
+
+Name:           termira
+Version:        %{?pkgver}%{!?pkgver:1.1.0}
+Release:        1%{?dist}
+Summary:        Tiling terminal emulator written in Rust
+License:        MIT
+URL:            https://github.com/ITchrisDEB/termira
+Source0:        termira-%{version}.tar.gz
+
+BuildRequires:  gcc
+BuildRequires:  ncurses
+BuildRequires:  desktop-file-utils
+Requires:       hicolor-icon-theme
+Recommends:     fontconfig
+Recommends:     dejavu-sans-mono-fonts
+Recommends:     libxkbcommon
+Recommends:     libwayland-client
+Recommends:     libX11
+
+%description
+termira is a GPU-optional terminal emulator with tabs, splits, a multiplexer
+daemon, shell integration and a command-line control interface.
+
+%prep
+%autosetup -n termira-%{version}
+
+%build
+# Build paths (home, cargo registry, sources) are replaced by neutral ones in the binary (no local path is shipped).
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=/build --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$PWD=/termira"
+cargo build --release --locked -p termira
+
+%install
+install -Dm755 "${CARGO_TARGET_DIR:-target}/release/termira" %{buildroot}%{_bindir}/termira
+strip %{buildroot}%{_bindir}/termira || :
+install -Dm644 data/termira.desktop %{buildroot}%{_datadir}/applications/termira.desktop
+for f in data/icons/termira-*.png; do
+  n=${f##*/termira-}; n=${n%.png}
+  install -Dm644 "$f" %{buildroot}%{_datadir}/icons/hicolor/${n}x${n}/apps/termira.png
+done
+install -Dm644 data/icons/termira.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/termira.svg
+for f in man/*.1; do install -Dm644 "$f" %{buildroot}%{_mandir}/man1/${f##*/}; done
+for f in man/*.5; do install -Dm644 "$f" %{buildroot}%{_mandir}/man5/${f##*/}; done
+install -Dm644 completions/termira.bash %{buildroot}%{_datadir}/bash-completion/completions/termira
+install -Dm644 completions/termira.zsh %{buildroot}%{_datadir}/zsh/site-functions/_termira
+install -Dm644 completions/termira.fish %{buildroot}%{_datadir}/fish/vendor_completions.d/termira.fish
+install -d %{buildroot}%{_datadir}/terminfo
+tic -x -o %{buildroot}%{_datadir}/terminfo crates/termira-shell/scripts/termira.ti
+
+%check
+desktop-file-validate %{buildroot}%{_datadir}/applications/termira.desktop
+
+%files
+%license LICENSE NOTICE THIRD_PARTY_LICENSES
+%{_bindir}/termira
+%{_datadir}/applications/termira.desktop
+%{_datadir}/icons/hicolor/*/apps/termira.*
+%{_mandir}/man1/termira*.1*
+%{_mandir}/man5/termira*.5*
+%{_datadir}/bash-completion/completions/termira
+%{_datadir}/zsh/site-functions/_termira
+%{_datadir}/fish/vendor_completions.d/termira.fish
+%{_datadir}/terminfo/t/termira*
+%dir %{_datadir}/terminfo
+%changelog
+* Wed Dec 02 2026 termira contributors <noreply@example.invalid> - 1.1.0-1
+- 1.1.0: macOS port (CoreText text, Metal GPU), split-right/split-down actions, font fixes.
+
+* Tue Dec 01 2026 termira contributors <noreply@example.invalid> - 1.0.0-1
+- First release: 1.0.0.
+
+* Mon Nov 30 2026 termira contributors <noreply@example.invalid> - 0.1.0-1
+- Initial package

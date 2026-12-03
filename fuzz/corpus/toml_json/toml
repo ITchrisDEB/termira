@@ -1,0 +1,4 @@
+[general]
+confirm_close = true
+[[plugins]]
+name = "x"

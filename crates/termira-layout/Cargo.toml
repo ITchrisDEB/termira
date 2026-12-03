@@ -1,0 +1,11 @@
+[package]
+name = "termira-layout"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+description = "Split/tab layout tree for termira (no UI)"
+
+[dependencies]
+serde.workspace = true
+termira-toml.workspace = true

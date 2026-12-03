@@ -1,0 +1,39 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-MUX-SHARE 1 "December 2026" "termira-mux-share 1.1.0" "User Commands"
+.SH NAME
+termira\-mux\-share \- Invite someone to a session (needs general.share = true); stays open to approve or refuse each join request
+.SH SYNOPSIS
+\fBtermira mux share\fR [\fB\-\-rw\fR] [\fB\-\-ttl\fR] [\fB\-\-label\fR] [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fISESSION\fR>
+.SH DESCRIPTION
+Invite someone to a session (needs \fBgeneral.share = true\fR); stays open to approve or refuse each join request
+.SH OPTIONS
+.TP
+\fB\-\-rw\fR
+Read\-write guest (default: read\-only viewer)
+.TP
+\fB\-\-ttl\fR \fI<SECONDS>\fR [default: 900]
+Validity of the invite and of the guest access
+.TP
+\fB\-\-label\fR \fI<TEXT>\fR
+Text shown in the approval prompt
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.TP
+<\fISESSION\fR>
+Session to share
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH VERSION
+v1.1.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

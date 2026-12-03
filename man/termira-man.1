@@ -1,0 +1,30 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-MAN 1 "December 2026" "termira-man 1.1.0" "User Commands"
+.SH NAME
+termira\-man \- Generate the man pages (termira.1, termira\-msg.1, termira.toml.5, ...)
+.SH SYNOPSIS
+\fBtermira man\fR [\fB\-o\fR|\fB\-\-dir\fR] [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR]
+.SH DESCRIPTION
+Generate the man pages (termira.1, termira\-msg.1, termira.toml.5, ...)
+.SH OPTIONS
+.TP
+\fB\-o\fR, \fB\-\-dir\fR \fI<DIR>\fR
+Write the pages into DIR instead of printing termira(1) on stdout
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH VERSION
+v1.1.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

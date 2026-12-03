@@ -1,0 +1,9 @@
+[package]
+name = "termira-agent"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+description = "Per-pane command-line agent tracking (state, notifications, guardrails), with no UI and no dependencies"
+
+[dependencies]

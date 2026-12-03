@@ -1,0 +1,9 @@
+[package]
+name = "termira-unicode"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+description = "Unicode for a terminal: grapheme clusters (UAX #29), cell width, bidi (UAX #9), no dependencies"
+
+[dependencies]

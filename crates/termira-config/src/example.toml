@@ -1,0 +1,127 @@
+# termira configuration  (~/.config/termira/config.toml)
+# Every key is optional. Unknown keys are reported as errors so typos never go unnoticed.
+# See `man 5 termira.toml` and `termira config list-actions`.
+
+default_profile = "default"
+
+[general]
+confirm_close   = true     # ask before closing something that still runs a program
+single_instance = false    # a second launch opens a tab/window in the running instance
+watch_config    = true     # live reload when this file changes
+
+[appearance]
+color_mode      = "auto"           # auto (follow desktop light/dark) | dark | light
+renderer        = "auto"           # auto | gpu | software (gpu needs a build with --features gpu)
+text_engine     = "fontdue"        # fontdue | cosmic (cosmic needs a build with --features cosmic; read at start-up)
+dark_theme      = "default-dark"   # built-in: see `termira config list-themes`
+light_theme     = "default-light"
+tab_bar         = "auto"           # auto | always | never
+pane_titlebars  = true
+scrollbar       = "auto"           # auto | always | never
+separator_width = 3.0
+padding         = 2.0
+block_gutter    = 5.0              # width in pixels of the command-block gutter (0 = off)
+block_timestamps = false           # arrival time in the margin of the first line of each block
+line_timestamps = false            # time each line was written, in the right margin
+horizontal_scroll_columns = 240    # pane width in columns in horizontal-scroll (no-wrap) mode
+window_width    = 1000
+window_height   = 640
+
+[broadcast]
+paste_confirm = "multiline"   # never | multiline | always
+indicator     = true          # coloured marker on every pane receiving broadcast input
+stagger_ms    = 0
+dedupe_input  = true          # never deliver the same keystroke twice to one pane
+
+[session]
+restore         = false   # restore tabs, splits, directories and scrollback at start-up
+save_scrollback = true
+autosave_secs   = 30
+
+[hints]
+enabled        = true     # URLs, e-mails, file:line, git hashes; click with Ctrl or press the `hints` key
+open_modifier  = "ctrl"
+# [[hints.rules]]
+# name = "jira"
+# regex = "[A-Z]{2,}-[0-9]+"
+# command = "xdg-open https://jira.example.com/browse/{}"
+
+[quake]
+height = 0.45
+width  = 1.0
+
+[profiles.default]
+font_family      = "monospace"
+font_size        = 12.0
+line_height      = 1.0
+cursor_shape     = "block"        # block | beam | underline
+cursor_blink     = false
+opacity          = 1.0
+minimum_contrast = 1.0            # e.g. 4.5 keeps text readable on any background
+scrollback_lines = 10000
+cwd              = "inherit"      # new panes start in the focused pane's directory
+bell             = "visual"       # none | visual | urgent | both
+copy_on_select   = false
+copy_rich        = false          # `copy` also puts styled text/html (colours, bold...) on the clipboard
+unfocused_dim    = 0.15
+close_on_exit    = "always"       # always | clean | never
+persistent       = false          # true: shells survive closing the window (keeper daemon)
+
+# [profiles.root]
+# theme = "high-contrast"
+# shell = "/usr/bin/sudo"
+# shell_args = ["-i"]
+
+# Several chords per action are allowed. An empty list removes the default binding.
+[keybindings]
+# split-vertical = ["ctrl+shift+e", "super+d"]
+# copy = ["ctrl+shift+c", "ctrl+insert"]
+# close-tab = []
+
+# WezTerm-style leader key and modal key tables:
+# [leader]
+# key = "ctrl+a"
+# timeout_ms = 1000
+# [keybindings]
+# split-vertical = ["leader+percent"]
+# "table:resize" = ["leader+r"]        # enter the `resize` table
+# [key_tables.resize]
+# resize-left = ["h", "left"]
+# resize-right = ["l", "right"]
+# pop-table = ["escape", "enter"]
+
+# Entries of the launcher (action `launcher`), in addition to the hosts of ~/.ssh/config.
+# [[launch_menu]]
+# name = "htop in a new tab"
+# command = "htop"
+# persistent = false
+
+# A remote mux domain over the system `ssh` (BatchMode, no password stored): `termira --domain work`, or the launcher.
+# [[domains]]
+# name = "work"
+# host = "box.example"
+# user = "me"
+# port = 22
+# identity_file = "~/.ssh/id_ed25519"
+# remote_command = []   # empty = ["termira", "mux", "proxy"]
+
+# A named layout, started with `termira --layout dev`.
+[layouts.dev]
+description = "editor, build output and a shell"
+
+[[layouts.dev.tab]]
+title = "dev"
+[layouts.dev.tab.root]
+split = "vertical"
+ratio = 0.6
+[[layouts.dev.tab.root.children]]
+title = "editor"
+command = "nvim"
+focus = true
+[[layouts.dev.tab.root.children]]
+split = "horizontal"
+[[layouts.dev.tab.root.children.children]]
+title = "build"
+command = "cargo watch -x check"
+[[layouts.dev.tab.root.children.children]]
+title = "shell"

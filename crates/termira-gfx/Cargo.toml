@@ -1,0 +1,10 @@
+[package]
+name = "termira-gfx"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Terminal graphics protocols for termira: PNG, Kitty, Sixel, iTerm2 (std only)"
+
+[dependencies]

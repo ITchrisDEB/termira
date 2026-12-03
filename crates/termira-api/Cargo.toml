@@ -1,0 +1,16 @@
+[package]
+name = "termira-api"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+description = "termira control API: MCP server, permissions, audit, and IPC client"
+
+[[bin]]
+name = "termira-mcp"
+path = "src/bin/termira-mcp.rs"
+
+[dependencies]
+termira-json.workspace = true
+termira-ipc.workspace = true
+termira-layout.workspace = true

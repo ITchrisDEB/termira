@@ -1,0 +1,124 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-MSG 1 "December 2026" "termira-msg 1.1.0" "User Commands"
+.SH NAME
+termira\-msg \- Control a running termira instance (list panes, split, send text, read output...)
+.SH SYNOPSIS
+\fBtermira msg\fR [\fB\-\-timeout\fR] [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
+.SH DESCRIPTION
+Control a running termira instance (list panes, split, send text, read output...)
+.SH OPTIONS
+.TP
+\fB\-\-timeout\fR \fI<SECONDS>\fR [default: 5]
+Seconds to wait for the instance to answer
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH SUBCOMMANDS
+.TP
+termira\-msg\-ping(1)
+Check that an instance is running and print its version
+.TP
+termira\-msg\-list(1)
+List the panes (id, tab, title, directory, group, size)
+.TP
+termira\-msg\-new\-tab(1)
+Open a new tab
+.TP
+termira\-msg\-new\-window(1)
+Open a new window in this process
+.TP
+termira\-msg\-split(1)
+Split a pane. \fBhorizontal\fR stacks panes top/bottom, \fBvertical\fR puts them side by side
+.TP
+termira\-msg\-focus(1)
+Focus a pane
+.TP
+termira\-msg\-focus\-direction(1)
+Move the focus to the neighbouring pane in a direction
+.TP
+termira\-msg\-send\-text(1)
+Type text into one or several panes. \fB\\n\fR, \fB\\t\fR, \fB\\e\fR and \fB\\\\\fR escapes are interpreted
+.TP
+termira\-msg\-get\-text(1)
+Print the visible text of a pane (or its scrollback)
+.TP
+termira\-msg\-set\-title(1)
+Set the title of a pane
+.TP
+termira\-msg\-set\-group(1)
+Put a pane into a broadcast group (omit GROUP to remove it from its group)
+.TP
+termira\-msg\-close(1)
+Close a pane
+.TP
+termira\-msg\-close\-tab(1)
+Close the current tab
+.TP
+termira\-msg\-zoom(1)
+Toggle zoom of a pane
+.TP
+termira\-msg\-script(1)
+Run a file of msg commands, one per line (# comments, \fBsleep SECONDS\fR, quotes allowed); stops at the first failure
+.TP
+termira\-msg\-plugin(1)
+Run a plugin from [[plugins]] by name, with the context of the active pane
+.TP
+termira\-msg\-tmux\-attach(1)
+Attach a tmux session in control mode: each tmux window becomes a tab
+.TP
+termira\-msg\-connect(1)
+Open a saved connection (SSH, serial or command, from connections.toml) in a new tab
+.TP
+termira\-msg\-layout(1)
+Open a named layout from the configuration in new tab(s)
+.TP
+termira\-msg\-broadcast(1)
+Choose where typed input is broadcast
+.TP
+termira\-msg\-readonly(1)
+Make a pane read\-only (ignore keyboard input) or writable again
+.TP
+termira\-msg\-overlay\-key(1)
+Send one key to the open global search overlay (text:abc, enter, escape, down, up, pagedown, pageup, backspace, alt+c, alt+r); prints its state, no keyboard needed
+.TP
+termira\-msg\-set\-tab\-title(1)
+Set the title of the active tab (omit TITLE for automatic titles)
+.TP
+termira\-msg\-set\-window\-title(1)
+Set the window title (omit TITLE for automatic titles)
+.TP
+termira\-msg\-move\-pane\-to\-new\-tab(1)
+Move a pane into a tab of its own
+.TP
+termira\-msg\-adjust\-pane\-size(1)
+Move the divider next to a pane, like WezTerm\*(Aqs \fBcli adjust\-pane\-size\fR
+.TP
+termira\-msg\-notice(1)
+Mark the tab of a pane: it gets a dot while in the background. Defaults to the pane this runs in, so agents and long builds can call it when they finish
+.TP
+termira\-msg\-action(1)
+Run any bindable action by name (see \fBtermira config list\-actions\fR)
+.TP
+termira\-msg\-reload\-config(1)
+Reload the configuration file
+.TP
+termira\-msg\-save\-session(1)
+Save the session now
+.TP
+termira\-msg\-quit(1)
+Quit the running instance
+.SH VERSION
+v1.1.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

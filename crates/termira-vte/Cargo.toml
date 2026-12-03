@@ -1,0 +1,13 @@
+[package]
+name = "termira-vte"
+version.workspace = true
+publish = false
+edition = "2024"
+license = "MIT AND Apache-2.0"
+description = "VT escape-sequence parser and ANSI handler for termira (adapted from the vte crate). No dependencies."
+
+[features]
+default = ["std", "ansi"]
+std = []
+ansi = []
+serde = []

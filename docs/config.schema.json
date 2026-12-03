@@ -1,0 +1,1338 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "termira configuration",
+  "description": "Generated from the key descriptor of termira-config (see docs/SCHEMA.md). Do not edit.",
+  "type": "object",
+  "properties": {
+    "agents": {
+      "type": "object",
+      "properties": {
+        "click_move_cursor": {
+          "type": "boolean",
+          "description": "A click on the shell input line moves the shell cursor with arrow keys.",
+          "default": true,
+          "x-category": "General"
+        },
+        "command_done_min_secs": {
+          "type": "integer",
+          "minimum": 0.0,
+          "maximum": 86400.0,
+          "description": "Minimum duration in seconds for a command end to be notified.",
+          "default": 30,
+          "x-category": "General"
+        },
+        "command_done_notify": {
+          "type": "boolean",
+          "description": "Notify when a long command ends (OSC 133 D) while the window is not focused.",
+          "default": true,
+          "x-category": "General"
+        },
+        "desktop_notifications": {
+          "type": "boolean",
+          "description": "Desktop notification through notify-send when the window is not focused.",
+          "default": true,
+          "x-category": "General"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Track AI agents running in panes (state dot, notifications).",
+          "default": false,
+          "x-category": "General"
+        },
+        "idle_after_ms": {
+          "type": "integer",
+          "minimum": 500.0,
+          "maximum": 3600000.0,
+          "description": "Silence after which a working agent is considered idle, in milliseconds.",
+          "default": 8000,
+          "x-category": "General"
+        },
+        "notify_focused_pane": {
+          "type": "boolean",
+          "description": "Also notify for the focused pane while the window is active.",
+          "default": false,
+          "x-category": "General"
+        },
+        "patterns_file": {
+          "type": "string",
+          "description": "User pattern file for agent detection; empty = built-in patterns only.",
+          "default": "",
+          "x-category": "General"
+        },
+        "persist": {
+          "type": "boolean",
+          "description": "With general.persistence = mux: a pane started directly with an agent command (claude, codex, gemini, opencode) keeps running in the multiplexer daemon when the window closes.",
+          "default": false,
+          "x-category": "General"
+        },
+        "scan_interval_ms": {
+          "type": "integer",
+          "minimum": 50.0,
+          "maximum": 60000.0,
+          "description": "Minimum delay between two screen scans of a pane, in milliseconds.",
+          "default": 500,
+          "x-category": "General"
+        },
+        "sidebar": {
+          "type": "boolean",
+          "description": "Show the agent sidebar at start.",
+          "default": false,
+          "x-category": "General"
+        }
+      },
+      "additionalProperties": false
+    },
+    "appearance": {
+      "type": "object",
+      "properties": {
+        "background_image": {
+          "type": "string",
+          "description": "Background image (PNG or baseline JPEG) drawn under the text on the default background; empty = none. Software renderer only. `~/` is expanded.",
+          "default": "",
+          "x-category": "Appearance"
+        },
+        "background_layout": {
+          "type": "string",
+          "enum": ["center", "fit", "fill", "tile"],
+          "description": "Placement of the background image: center, fit (inside, aspect kept), fill (cover, cropped) or tile.",
+          "default": "fill",
+          "x-category": "Appearance"
+        },
+        "background_opacity": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "description": "Weight of the background image against the theme background (0 = invisible, 1 = full).",
+          "default": 1.0,
+          "x-category": "Appearance"
+        },
+        "background_tint": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "description": "How much of the theme background is laid back over the image so text stays readable (0 = none, 1 = image hidden).",
+          "default": 0.5,
+          "x-category": "Appearance"
+        },
+        "block_gutter": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 50.0,
+          "description": "Width in pixels of the command-block gutter (0 = off).",
+          "default": 5.0,
+          "x-category": "Appearance"
+        },
+        "block_timestamps": {
+          "type": "boolean",
+          "description": "Show the arrival time of each command block in the margin.",
+          "default": false,
+          "x-category": "Appearance"
+        },
+        "blur": {
+          "type": "boolean",
+          "description": "Blur the desktop behind a translucent window (when the compositor supports it).",
+          "default": false,
+          "x-category": "Appearance"
+        },
+        "borderless": {
+          "type": "boolean",
+          "description": "Remove the window decorations.",
+          "default": false,
+          "x-category": "Appearance"
+        },
+        "color_mode": {
+          "type": "string",
+          "enum": ["auto", "dark", "light"],
+          "description": "auto follows the desktop light/dark preference.",
+          "default": "auto",
+          "x-category": "Appearance"
+        },
+        "dark_theme": {
+          "type": "string",
+          "description": "Theme used in dark mode (built-in or [themes.*]).",
+          "default": "default-dark",
+          "x-category": "Appearance"
+        },
+        "horizontal_scroll_columns": {
+          "type": "integer",
+          "minimum": 20.0,
+          "maximum": 2000.0,
+          "description": "Width in columns of a pane in horizontal-scroll (no-wrap) mode; the pane shows a window of it (action `toggle-horizontal-scroll`).",
+          "default": 240,
+          "x-category": "Appearance"
+        },
+        "light_theme": {
+          "type": "string",
+          "description": "Theme used in light mode (built-in or [themes.*]).",
+          "default": "default-light",
+          "x-category": "Appearance"
+        },
+        "line_timestamps": {
+          "type": "boolean",
+          "description": "Show the time each line was first written, in the right margin of every line (action `toggle-line-times`).",
+          "default": false,
+          "x-category": "Appearance"
+        },
+        "padding": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 200.0,
+          "description": "Padding around the terminal grid, in pixels.",
+          "default": 2.0,
+          "x-category": "Appearance"
+        },
+        "pane_titlebars": {
+          "type": "boolean",
+          "description": "Show a title bar on every pane.",
+          "default": true,
+          "x-category": "Appearance"
+        },
+        "renderer": {
+          "type": "string",
+          "enum": ["auto", "gpu", "software"],
+          "description": "Renderer; gpu needs a build with the gpu feature.",
+          "default": "auto",
+          "x-category": "Appearance"
+        },
+        "ruler_column": {
+          "type": "integer",
+          "minimum": 0.0,
+          "maximum": 1000.0,
+          "description": "Column of a vertical ruler (0 = none).",
+          "default": 0,
+          "x-category": "Appearance"
+        },
+        "scrollbar": {
+          "type": "string",
+          "enum": ["auto", "always", "never"],
+          "description": "Scrollbar visibility.",
+          "default": "auto",
+          "x-category": "Appearance"
+        },
+        "separator_color": {
+          "type": "string",
+          "description": "Colour of the dividers between panes (#rrggbb); empty = derived from the theme.",
+          "default": "",
+          "x-category": "Appearance"
+        },
+        "separator_width": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 50.0,
+          "description": "Width of the dividers between panes, in pixels.",
+          "default": 3.0,
+          "x-category": "Appearance"
+        },
+        "shader": {
+          "type": "string",
+          "description": "WGSL post-processing shader file applied to the whole window (`fn shade(uv, size, time)`, see docs/GPU_TESTING.md and data/shaders). GPU renderer only; an invalid file is reported and ignored. `~/` is expanded.",
+          "default": "",
+          "x-category": "Appearance"
+        },
+        "smooth_scroll": {
+          "type": "boolean",
+          "description": "Spread mouse-wheel scrolling over a few frames instead of one jump.",
+          "default": false,
+          "x-category": "Appearance"
+        },
+        "tab_bar": {
+          "type": "string",
+          "enum": ["auto", "always", "never"],
+          "description": "When the tab bar is shown; auto = two or more tabs.",
+          "default": "auto",
+          "x-category": "Appearance"
+        },
+        "text_engine": {
+          "type": "string",
+          "enum": ["fontdue", "cosmic"],
+          "description": "Text engine: fontdue (rasteriser, ligatures and emoji by termira-font) or cosmic (cosmic-text: shaping, swash rasteriser, colour outlines; needs a build with the cosmic feature, else fontdue is used). Read at start-up.",
+          "default": "fontdue",
+          "x-category": "Appearance"
+        },
+        "ui_font_size": {
+          "type": "number",
+          "minimum": 4.0,
+          "maximum": 72.0,
+          "description": "Font size of the interface (tabs, title bars), in points.",
+          "default": 11.0,
+          "x-category": "Appearance"
+        },
+        "window_height": {
+          "type": "integer",
+          "minimum": 100.0,
+          "maximum": 16384.0,
+          "description": "Initial window height in pixels.",
+          "default": 640,
+          "x-category": "Appearance"
+        },
+        "window_width": {
+          "type": "integer",
+          "minimum": 100.0,
+          "maximum": 16384.0,
+          "description": "Initial window width in pixels.",
+          "default": 1000,
+          "x-category": "Appearance"
+        }
+      },
+      "additionalProperties": false
+    },
+    "assistant": {
+      "type": "object",
+      "properties": {
+        "api_key_env": {
+          "type": "string",
+          "description": "Name of the environment variable holding a personal API key (never stored in the config); sent only to a loopback host. Empty = no key.",
+          "default": "",
+          "x-category": "General"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Built-in assistant (action `ask-assistant`). Off by default: nothing is ever sent unless you trigger the action and confirm.",
+          "default": false,
+          "x-category": "General"
+        },
+        "endpoint": {
+          "type": "string",
+          "description": "Server URL, http:// only (for openai-compatible include the base path, e.g. http://127.0.0.1:8080/v1).",
+          "default": "http://127.0.0.1:11434",
+          "x-category": "General"
+        },
+        "max_lines": {
+          "type": "integer",
+          "minimum": 1.0,
+          "maximum": 2000.0,
+          "description": "Most lines of the selection or last command block shown in the confirmation and sent.",
+          "default": 80,
+          "x-category": "General"
+        },
+        "model": {
+          "type": "string",
+          "description": "Model name (e.g. llama3.2); required.",
+          "default": "",
+          "x-category": "General"
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["ollama", "openai-compatible"],
+          "description": "ollama (native API) or openai-compatible (local server or gateway). Plain HTTP only, no TLS.",
+          "default": "ollama",
+          "x-category": "General"
+        },
+        "timeout_secs": {
+          "type": "integer",
+          "minimum": 1.0,
+          "maximum": 600.0,
+          "description": "Seconds to wait for the answer.",
+          "default": 60,
+          "x-category": "General"
+        }
+      },
+      "additionalProperties": false
+    },
+    "auto_profile": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Foreground command line glob(s).",
+            "x-category": "File structure"
+          },
+          "cwd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Working directory glob(s); ~ is the home directory.",
+            "x-category": "File structure"
+          },
+          "host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "SSH host glob(s); a single string is accepted.",
+            "x-category": "File structure"
+          },
+          "name": {
+            "type": "string",
+            "description": "Rule label, used in diagnostics.",
+            "x-category": "File structure"
+          },
+          "override": {
+            "description": "Profile fields applied on top of the selected profile.",
+            "x-category": "File structure"
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": -1000.0,
+            "maximum": 1000.0,
+            "description": "Higher wins; ties go to the first rule in the file.",
+            "default": 0,
+            "x-category": "File structure"
+          },
+          "profile": {
+            "type": "string",
+            "description": "Profile selected when the rule matches.",
+            "x-category": "File structure"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "User name glob(s).",
+            "x-category": "File structure"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "broadcast": {
+      "type": "object",
+      "properties": {
+        "dedupe_input": {
+          "type": "boolean",
+          "description": "Never deliver the same keystroke twice to one pane.",
+          "default": true,
+          "x-category": "Broadcast"
+        },
+        "indicator": {
+          "type": "boolean",
+          "description": "Show a coloured marker on every pane that receives broadcast input.",
+          "default": true,
+          "x-category": "Broadcast"
+        },
+        "paste_confirm": {
+          "type": "string",
+          "enum": ["never", "multiline", "always"],
+          "description": "Ask before pasting multi-line text into several panes.",
+          "default": "multiline",
+          "x-category": "Broadcast"
+        },
+        "stagger_ms": {
+          "type": "integer",
+          "minimum": 0.0,
+          "maximum": 60000.0,
+          "description": "Delay between panes when broadcasting a paste (ms).",
+          "default": 0,
+          "x-category": "Broadcast"
+        }
+      },
+      "additionalProperties": false
+    },
+    "default_profile": {
+      "type": "string",
+      "description": "Profile used when none is requested.",
+      "default": "default",
+      "x-category": "General"
+    },
+    "domains": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "accept_new": {
+            "type": "boolean",
+            "description": "Trust and record the fingerprint of a server seen for the first time (kind = tls); a changed one is always refused.",
+            "default": false,
+            "x-category": "Launcher"
+          },
+          "address": {
+            "type": "string",
+            "description": "host:port of the daemon (kind = tls).",
+            "x-category": "Launcher"
+          },
+          "client_cert": {
+            "type": "boolean",
+            "description": "Present this machine's client certificate (`termira mux tls-id --client`; kind = tls).",
+            "default": false,
+            "x-category": "Launcher"
+          },
+          "host": {
+            "type": "string",
+            "description": "SSH host (kind = ssh; or a Host alias of ~/.ssh/config, so ProxyJump and known_hosts apply); no space, no `@`, no leading `-`; required for kind = ssh.",
+            "x-category": "Launcher"
+          },
+          "identity_file": {
+            "type": "string",
+            "description": "Private key or FIDO key handle given to ssh -i (default: the agent and ~/.ssh/config).",
+            "x-category": "Launcher"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["ssh", "tls"],
+            "description": "Transport: ssh (system ssh runs `termira mux proxy`) or tls (direct TLS 1.3 to a daemon started with --listen-tls).",
+            "default": "ssh",
+            "x-category": "Launcher"
+          },
+          "name": {
+            "type": "string",
+            "description": "Domain name (letters, digits, `.`, `_`, `-`), used by `termira --domain NAME` and the launcher.",
+            "x-category": "Launcher"
+          },
+          "pin": {
+            "type": "string",
+            "description": "Expected server fingerprint SHA256:... (kind = tls); without it the mux known_hosts file decides.",
+            "x-category": "Launcher"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1.0,
+            "maximum": 65535.0,
+            "description": "SSH port (default: the one of ~/.ssh/config).",
+            "x-category": "Launcher"
+          },
+          "remote_command": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Command run on the remote side as an argv, never through a shell; empty = `termira mux proxy`.",
+            "default": [],
+            "x-category": "Launcher"
+          },
+          "user": {
+            "type": "string",
+            "description": "SSH user (default: the one of ~/.ssh/config).",
+            "x-category": "Launcher"
+          }
+        },
+        "additionalProperties": false,
+        "required": ["name"]
+      }
+    },
+    "general": {
+      "type": "object",
+      "properties": {
+        "accessibility": {
+          "type": "string",
+          "enum": ["auto", "always", "never"],
+          "description": "Expose the terminal to screen readers (AT-SPI): auto = only when the desktop reports a screen reader.",
+          "default": "auto",
+          "x-category": "General"
+        },
+        "confirm_close": {
+          "type": "boolean",
+          "description": "Ask before closing a window, tab or pane that still runs a foreground process.",
+          "default": true,
+          "x-category": "General"
+        },
+        "file_transfer": {
+          "type": "boolean",
+          "description": "Let programs in the terminal transfer files through it (kitty protocol); every session asks for confirmation first.",
+          "default": true,
+          "x-category": "General"
+        },
+        "file_transfer_password": {
+          "type": "string",
+          "description": "Shared password that skips the confirmation (empty = always ask). Stored in clear text in this file: use only on machines you trust.",
+          "default": "",
+          "x-category": "General"
+        },
+        "mux_tls_allow_clients": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Fingerprints (SHA256:...) of the client certificates that are the owner of the TLS listener; when non-empty a client certificate is mandatory. Revoke one with `termira mux tls-revoke`.",
+          "default": [],
+          "x-category": "General"
+        },
+        "mux_tls_listen": {
+          "type": "string",
+          "description": "host:port on which the mux daemon also accepts TLS 1.3 clients (empty = none; `termira mux daemon --listen-tls` overrides). Self-signed certificate created on first run; see docs/MUX.md.",
+          "default": "",
+          "x-category": "General"
+        },
+        "persistence": {
+          "type": "string",
+          "enum": ["keeper", "mux"],
+          "description": "Backend for persistent panes: keeper (one small daemon per pane) or mux (the multiplexer daemon, which also restores the scrollback).",
+          "default": "keeper",
+          "x-category": "General"
+        },
+        "predict": {
+          "type": "string",
+          "enum": ["never", "adaptive", "always"],
+          "description": "Speculative local echo on remote panes (`[[domains]]`): typed characters are shown underlined at once and replaced when the server echoes them. adaptive = only while the echo delay is noticeable; never never invents text.",
+          "default": "adaptive",
+          "x-category": "General"
+        },
+        "replay_snapshots": {
+          "type": "integer",
+          "minimum": 0.0,
+          "maximum": 2000.0,
+          "description": "Screen snapshots kept per pane for the instant replay (0 = off).",
+          "default": 120,
+          "x-category": "General"
+        },
+        "roam_heartbeat_secs": {
+          "type": "integer",
+          "minimum": 1.0,
+          "maximum": 300.0,
+          "description": "Idle seconds before a heartbeat is sent to a remote mux daemon.",
+          "default": 3,
+          "x-category": "General"
+        },
+        "roam_timeout_secs": {
+          "type": "integer",
+          "minimum": 2.0,
+          "maximum": 3600.0,
+          "description": "Seconds of silence after which a remote link is declared lost; the pane then shows `reconnecting` and resumes the same session.",
+          "default": 9,
+          "x-category": "General"
+        },
+        "share": {
+          "type": "boolean",
+          "description": "Allow the multiplexer daemon to create invites for collaborative sessions (`termira mux share`). Every guest still needs the host's explicit approval.",
+          "default": false,
+          "x-category": "General"
+        },
+        "share_history_lines": {
+          "type": "integer",
+          "minimum": 0.0,
+          "maximum": 100000.0,
+          "description": "History lines a guest receives beyond the visible screen when it attaches (0 = the screen only).",
+          "default": 0,
+          "x-category": "General"
+        },
+        "share_max_guests": {
+          "type": "integer",
+          "minimum": 1.0,
+          "maximum": 64.0,
+          "description": "Guests allowed at the same time on the daemon.",
+          "default": 4,
+          "x-category": "General"
+        },
+        "share_max_ttl_secs": {
+          "type": "integer",
+          "minimum": 1.0,
+          "maximum": 604800.0,
+          "description": "Longest validity, in seconds, of an invite and of the guest access it opens.",
+          "default": 3600,
+          "x-category": "General"
+        },
+        "single_instance": {
+          "type": "boolean",
+          "description": "A second launch opens a window or tab in the running instance.",
+          "default": false,
+          "x-category": "General"
+        },
+        "socket": {
+          "type": "string",
+          "description": "Control socket path; empty means $XDG_RUNTIME_DIR/termira.sock.",
+          "default": "",
+          "x-category": "General"
+        },
+        "watch_config": {
+          "type": "boolean",
+          "description": "Reload the configuration automatically when the file changes.",
+          "default": true,
+          "x-category": "General"
+        }
+      },
+      "additionalProperties": false
+    },
+    "hints": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Detect URLs, e-mail addresses, file:line paths and git hashes.",
+          "default": true,
+          "x-category": "Hints"
+        },
+        "open_modifier": {
+          "type": "string",
+          "description": "Modifier required for click-to-open.",
+          "default": "ctrl",
+          "x-category": "Hints"
+        },
+        "opener": {
+          "type": "string",
+          "description": "Program used to open links; empty means xdg-open.",
+          "default": "",
+          "x-category": "Hints"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": {
+                "type": "string",
+                "description": "Command template; {} is the match.",
+                "x-category": "Hints"
+              },
+              "name": {
+                "type": "string",
+                "description": "Rule name.",
+                "x-category": "Hints"
+              },
+              "regex": {
+                "type": "string",
+                "description": "Regular expression matching the hint.",
+                "x-category": "Hints"
+              }
+            },
+            "additionalProperties": false,
+            "required": ["command", "name", "regex"]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "include": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Other TOML files merged below this one (relative paths allowed).",
+      "x-category": "File structure"
+    },
+    "key_tables": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Named key table: chord -> list of actions or commands.",
+          "x-category": "Keys"
+        }
+      }
+    },
+    "keybindings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Action name -> list of chords. Overrides or extends the defaults; an empty list unbinds.",
+        "x-category": "Keys"
+      }
+    },
+    "launch_menu": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "Command line run through sh -c.",
+            "x-category": "Launcher"
+          },
+          "cwd": {
+            "type": "string",
+            "description": "Working directory of the entry.",
+            "x-category": "Launcher"
+          },
+          "name": {
+            "type": "string",
+            "description": "Entry name.",
+            "x-category": "Launcher"
+          },
+          "persistent": {
+            "type": "boolean",
+            "description": "Run the entry under a keeper daemon.",
+            "default": false,
+            "x-category": "Launcher"
+          },
+          "profile": {
+            "type": "string",
+            "description": "Profile used for the entry.",
+            "x-category": "Launcher"
+          }
+        },
+        "additionalProperties": false,
+        "required": ["command", "name"]
+      }
+    },
+    "layouts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Free description of the layout.",
+            "x-category": "Layouts"
+          },
+          "tab": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "A tab: optional title and a tree of splits and panes (see docs/LAYOUTS)."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "leader": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Leader key chord, e.g. \"ctrl+a\".",
+          "x-category": "Keys"
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 1.0,
+          "maximum": 60000.0,
+          "description": "Time allowed between the leader key and the next chord.",
+          "default": 1000,
+          "x-category": "Keys"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["key"]
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "Command run in the background through sh -c, with TERMIRA_PANE, TERMIRA_SOCKET and the pane directory.",
+            "x-category": "Launcher"
+          },
+          "description": {
+            "type": "string",
+            "description": "Short description.",
+            "x-category": "Launcher"
+          },
+          "name": {
+            "type": "string",
+            "description": "Plugin name shown in the plugins palette.",
+            "x-category": "Launcher"
+          }
+        },
+        "additionalProperties": false,
+        "required": ["command", "name"]
+      }
+    },
+    "profiles": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "badge": {
+            "type": "string",
+            "description": "Badge drawn in a corner of the pane; {title}, {cwd} and {profile} are replaced (empty = none).",
+            "default": "",
+            "x-category": "Profiles"
+          },
+          "badge_style": {
+            "type": "string",
+            "enum": ["tag", "watermark"],
+            "description": "How the badge is drawn: tag (small label) or watermark (large faint text in the top-right corner).",
+            "default": "tag",
+            "x-category": "Profiles"
+          },
+          "bell": {
+            "type": "string",
+            "enum": ["none", "visual", "urgent", "both"],
+            "description": "How the terminal bell is shown.",
+            "default": "visual",
+            "x-category": "Profiles"
+          },
+          "bold_is_bright": {
+            "type": "boolean",
+            "description": "Draw bold text with the bright colours.",
+            "default": false,
+            "x-category": "Profiles"
+          },
+          "close_on_exit": {
+            "type": "string",
+            "enum": ["always", "clean", "never"],
+            "description": "What happens when the child process exits.",
+            "default": "always",
+            "x-category": "Profiles"
+          },
+          "copy_on_select": {
+            "type": "boolean",
+            "description": "Copy the selection to the clipboard as soon as it is made.",
+            "default": false,
+            "x-category": "Profiles"
+          },
+          "copy_rich": {
+            "type": "boolean",
+            "description": "Make `copy` also put a styled text/html version (colours, bold, italic, underline) on the clipboard, next to the plain text. The `copy-html` action always does.",
+            "default": false,
+            "x-category": "Profiles"
+          },
+          "cursor_blink": {
+            "type": "boolean",
+            "description": "Blink the cursor.",
+            "default": false,
+            "x-category": "Profiles"
+          },
+          "cursor_shape": {
+            "type": "string",
+            "enum": ["block", "beam", "underline"],
+            "description": "Cursor shape.",
+            "default": "block",
+            "x-category": "Profiles"
+          },
+          "cwd": {
+            "type": "string",
+            "description": "Working directory of new panes: a path, or \"inherit\" to follow the focused pane (OSC 7).",
+            "default": "inherit",
+            "x-category": "Profiles"
+          },
+          "env": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Environment variable set for the shell (one entry per variable).",
+              "x-category": "Profiles"
+            }
+          },
+          "extends": {
+            "type": "string",
+            "description": "Name of the profile this profile inherits from.",
+            "x-category": "File structure"
+          },
+          "font_family": {
+            "type": "string",
+            "description": "Font family.",
+            "default": "monospace",
+            "x-category": "Profiles"
+          },
+          "font_size": {
+            "type": "number",
+            "minimum": 4.0,
+            "maximum": 200.0,
+            "description": "Font size in points.",
+            "default": 10.0,
+            "x-category": "Profiles"
+          },
+          "line_height": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 3.0,
+            "description": "Line height factor applied to the cell height.",
+            "default": 1.0,
+            "x-category": "Profiles"
+          },
+          "login_shell": {
+            "type": "boolean",
+            "description": "Start the shell as a login shell.",
+            "default": false,
+            "x-category": "Profiles"
+          },
+          "minimum_contrast": {
+            "type": "number",
+            "minimum": 1.0,
+            "maximum": 21.0,
+            "description": "Minimum WCAG contrast ratio between text and background (1 = off).",
+            "default": 1.0,
+            "x-category": "Profiles"
+          },
+          "opacity": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "description": "Background opacity (real alpha on compositors).",
+            "default": 1.0,
+            "x-category": "Profiles"
+          },
+          "osc52_read": {
+            "type": "boolean",
+            "description": "Allow programs to read the clipboard through OSC 52.",
+            "default": false,
+            "x-category": "Profiles"
+          },
+          "osc52_write": {
+            "type": "boolean",
+            "description": "Allow programs to write the clipboard through OSC 52.",
+            "default": true,
+            "x-category": "Profiles"
+          },
+          "paste_on_middle_click": {
+            "type": "boolean",
+            "description": "Paste the primary selection on middle click.",
+            "default": true,
+            "x-category": "Profiles"
+          },
+          "persistent": {
+            "type": "boolean",
+            "description": "Run the terminals under a keeper daemon so they survive closing the window.",
+            "default": false,
+            "x-category": "Profiles"
+          },
+          "scroll_on_keystroke": {
+            "type": "boolean",
+            "description": "Scroll to the bottom on a key press.",
+            "default": true,
+            "x-category": "Profiles"
+          },
+          "scroll_on_output": {
+            "type": "boolean",
+            "description": "Scroll to the bottom when output arrives.",
+            "default": false,
+            "x-category": "Profiles"
+          },
+          "scrollback_lines": {
+            "type": "integer",
+            "minimum": 0.0,
+            "maximum": 10000000.0,
+            "description": "Lines kept in the scrollback.",
+            "default": 10000,
+            "x-category": "Profiles"
+          },
+          "shell": {
+            "type": "string",
+            "description": "Shell program; default is $SHELL.",
+            "x-category": "Profiles"
+          },
+          "shell_args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments passed to the shell.",
+            "default": [],
+            "x-category": "Profiles"
+          },
+          "theme": {
+            "type": "string",
+            "description": "Theme name; overrides [appearance] when set.",
+            "x-category": "Profiles"
+          },
+          "title_template": {
+            "type": "string",
+            "description": "Pane title template.",
+            "default": "{title}",
+            "x-category": "Profiles"
+          },
+          "unfocused_dim": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "description": "Dim unfocused panes by this fraction (0 = off).",
+            "default": 0.15,
+            "x-category": "Profiles"
+          },
+          "word_chars": {
+            "type": "string",
+            "description": "Non-alphanumeric characters considered part of a word (double-click selection).",
+            "default": "-,./?%&#:_=+@~",
+            "x-category": "Profiles"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "quake": {
+      "type": "object",
+      "properties": {
+        "animate": {
+          "type": "boolean",
+          "description": "Animate the drop-down window.",
+          "default": false,
+          "x-category": "Drop-down window"
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1.0,
+          "description": "Fraction of the screen height used by the drop-down window.",
+          "default": 0.45,
+          "x-category": "Drop-down window"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1.0,
+          "description": "Fraction of the screen width used by the drop-down window.",
+          "default": 1.0,
+          "x-category": "Drop-down window"
+        }
+      },
+      "additionalProperties": false
+    },
+    "scripting": {
+      "type": "object",
+      "properties": {
+        "dir": {
+          "type": "string",
+          "description": "Directory of the .rhai plugins; empty means <config dir>/plugins.",
+          "default": "",
+          "x-category": "Launcher"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Load and run sandboxed .rhai plugins in the process (docs/PLUGINS.md).",
+          "default": true,
+          "x-category": "Launcher"
+        },
+        "max_operations": {
+          "type": "integer",
+          "minimum": 1000.0,
+          "maximum": 100000000.0,
+          "description": "Maximum number of operations of one plugin call; the call is killed beyond it.",
+          "default": 200000,
+          "x-category": "Launcher"
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 10.0,
+          "maximum": 1000.0,
+          "description": "Wall-clock budget of one plugin call in milliseconds; the call is killed beyond it.",
+          "default": 250,
+          "x-category": "Launcher"
+        }
+      },
+      "additionalProperties": false
+    },
+    "session": {
+      "type": "object",
+      "properties": {
+        "autosave_secs": {
+          "type": "integer",
+          "minimum": 0.0,
+          "maximum": 86400.0,
+          "description": "Auto-save interval in seconds (0 = only on exit).",
+          "default": 30,
+          "x-category": "Sessions"
+        },
+        "max_saved_lines": {
+          "type": "integer",
+          "minimum": 0.0,
+          "maximum": 1000000.0,
+          "description": "Maximum scrollback lines saved per pane.",
+          "default": 2000,
+          "x-category": "Sessions"
+        },
+        "restore": {
+          "type": "boolean",
+          "description": "Restore tabs, splits and directories at start-up.",
+          "default": false,
+          "x-category": "Sessions"
+        },
+        "save_scrollback": {
+          "type": "boolean",
+          "description": "Save the scrollback with the session.",
+          "default": true,
+          "x-category": "Sessions"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ssh_hosts_in_launcher": {
+      "type": "boolean",
+      "description": "Show the hosts of ~/.ssh/config in the launcher.",
+      "default": true,
+      "x-category": "Launcher"
+    },
+    "themes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "background": {
+            "type": "string",
+            "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+            "description": "Default background colour.",
+            "x-category": "Colours and themes"
+          },
+          "background_image": {
+            "type": "string",
+            "description": "Background image of the theme (a theme pack directory fills it in, relative to the pack); overrides [appearance].",
+            "x-category": "Colours and themes"
+          },
+          "background_layout": {
+            "type": "string",
+            "enum": ["center", "fit", "fill", "tile"],
+            "description": "Placement of the theme's background image (center, fit, fill, tile).",
+            "x-category": "Colours and themes"
+          },
+          "background_opacity": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "description": "Weight of the theme's background image against its background colour.",
+            "x-category": "Colours and themes"
+          },
+          "background_tint": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "description": "Share of the theme background laid over the theme's image for readability.",
+            "x-category": "Colours and themes"
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+            "description": "Cursor colour.",
+            "x-category": "Colours and themes"
+          },
+          "foreground": {
+            "type": "string",
+            "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+            "description": "Default text colour.",
+            "x-category": "Colours and themes"
+          },
+          "palette": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+            },
+            "minItems": 16,
+            "maxItems": 16,
+            "description": "The 16 ANSI colours: 8 normal then 8 bright.",
+            "x-category": "Colours and themes"
+          },
+          "selection_bg": {
+            "type": "string",
+            "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+            "description": "Selection background colour.",
+            "x-category": "Colours and themes"
+          },
+          "selection_fg": {
+            "type": "string",
+            "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+            "description": "Selection text colour (optional).",
+            "x-category": "Colours and themes"
+          }
+        },
+        "additionalProperties": false,
+        "required": ["background", "cursor", "foreground", "palette", "selection_bg"]
+      }
+    },
+    "triggers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["highlight", "notify", "run-action", "send", "title", "bell", "capture"],
+            "description": "What to do on a match.",
+            "default": "highlight",
+            "x-category": "General"
+          },
+          "bg": {
+            "type": "string",
+            "description": "Highlight background, #rrggbb.",
+            "x-category": "General"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Ask before send; default: yes when the text has a newline.",
+            "x-category": "General"
+          },
+          "cooldown_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "maximum": 3600000.0,
+            "description": "Minimum delay between two firings on one pane.",
+            "default": 1000,
+            "x-category": "General"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Disable a rule without deleting it.",
+            "default": true,
+            "x-category": "General"
+          },
+          "fg": {
+            "type": "string",
+            "description": "Highlight foreground, #rrggbb.",
+            "x-category": "General"
+          },
+          "max_per_minute": {
+            "type": "integer",
+            "minimum": 1.0,
+            "maximum": 100000.0,
+            "description": "Maximum firings per minute and pane.",
+            "default": 30,
+            "x-category": "General"
+          },
+          "message": {
+            "type": "string",
+            "description": "Text of notify and title; {match} and {name} are replaced.",
+            "x-category": "General"
+          },
+          "name": {
+            "type": "string",
+            "description": "Rule name.",
+            "x-category": "General"
+          },
+          "profile": {
+            "type": "string",
+            "description": "Only panes of this profile.",
+            "x-category": "General"
+          },
+          "regex": {
+            "type": "string",
+            "description": "Regular expression applied to each logical line.",
+            "x-category": "General"
+          },
+          "run": {
+            "type": "string",
+            "description": "Action name for run-action.",
+            "x-category": "General"
+          },
+          "text": {
+            "type": "string",
+            "description": "Text sent by the send action (escapes \\n \\t \\e \\xNN).",
+            "x-category": "General"
+          }
+        },
+        "additionalProperties": false,
+        "required": ["name", "regex"]
+      }
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0.0,
+      "maximum": 1000000.0,
+      "description": "Format version of this file. Written by the migration tool; absent means 0.",
+      "default": 1,
+      "x-category": "File structure"
+    }
+  },
+  "additionalProperties": false
+}

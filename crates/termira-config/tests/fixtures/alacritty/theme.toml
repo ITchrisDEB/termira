@@ -1,0 +1,32 @@
+# Alacritty test theme (made-up "Evening mist" palette).
+[colors.primary]
+background = "#23272e"
+foreground = "#cfd3da"
+
+[colors.cursor]
+text = "#23272e"
+cursor = "#ffcc66"
+
+[colors.selection]
+text = "#ffffff"
+background = "#37404d"
+
+[colors.normal]
+black   = "#23272e"
+red     = "#d2606c"
+green   = "#8cbf7a"
+yellow  = "#d9b968"
+blue    = "#6a9fd8"
+magenta = "#b28ad6"
+cyan    = "#58b7bd"
+white   = "#c4c8d0"
+
+[colors.bright]
+black   = "#556070"
+red     = "#e68390"
+green   = "#a8d598"
+yellow  = "#ead189"
+blue    = "#8ab7e8"
+magenta = "#c7a8e6"
+cyan    = "#7accd1"
+white   = "#f2f4f8"

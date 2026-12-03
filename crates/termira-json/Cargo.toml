@@ -1,0 +1,12 @@
+[package]
+name = "termira-json"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+description = "Dependency-free JSON parser and serializer (RFC 8259) for termira"
+
+[dependencies]
+
+[dev-dependencies]
+serde_json.workspace = true

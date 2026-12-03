@@ -1,0 +1,1036 @@
+.TH TERMIRA.TOML 5 "December 2026" "termira 1.1.0" "File Formats"
+.SH NAME
+termira.toml \- configuration file of termira
+.SH DESCRIPTION
+The configuration is a single TOML file. Every key is optional; missing keys take the documented default. Unknown keys are errors, so a misspelt option is reported (with its line) instead of silently ignored. Use termira config validate to validate and termira config show \-\-effective to print the effective configuration. With watch_config enabled the running instance reloads the file when it changes and keeps the old configuration if the new file is invalid.
+.SH LOCATION
+~/.config/termira/config.toml, or the file given by \-\-config or $TERMIRA_CONFIG. termira config init writes a commented starter file; termira config import terminator converts a Terminator configuration.
+.SH OPTIONS
+.SS General
+.TP
+\fBagents.enabled\fR
+bool; default false. Track AI agents running in panes (state dot, notifications).
+.TP
+\fBagents.desktop_notifications\fR
+bool; default true. Desktop notification through notify\-send when the window is not focused.
+.TP
+\fBagents.notify_focused_pane\fR
+bool; default false. Also notify for the focused pane while the window is active.
+.TP
+\fBagents.command_done_notify\fR
+bool; default true. Notify when a long command ends (OSC 133 D) while the window is not focused.
+.TP
+\fBagents.command_done_min_secs\fR
+integer; default 30, range 0\-86400. Minimum duration in seconds for a command end to be notified.
+.TP
+\fBagents.scan_interval_ms\fR
+integer; default 500, range 50\-60000. Minimum delay between two screen scans of a pane, in milliseconds.
+.TP
+\fBagents.idle_after_ms\fR
+integer; default 8000, range 500\-3600000. Silence after which a working agent is considered idle, in milliseconds.
+.TP
+\fBagents.sidebar\fR
+bool; default false. Show the agent sidebar at start.
+.TP
+\fBagents.click_move_cursor\fR
+bool; default true. A click on the shell input line moves the shell cursor with arrow keys.
+.TP
+\fBagents.patterns_file\fR
+string; default "". User pattern file for agent detection; empty = built\-in patterns only.
+.TP
+\fBagents.persist\fR
+bool; default false. With general.persistence = mux: a pane started directly with an agent command (claude, codex, gemini, opencode) keeps running in the multiplexer daemon when the window closes.
+.TP
+\fBassistant.enabled\fR
+bool; default false. Built\-in assistant (action \fBask\-assistant\fR). Off by default: nothing is ever sent unless you trigger the action and confirm.
+.TP
+\fBassistant.provider\fR
+ollama | openai\-compatible; default "ollama". ollama (native API) or openai\-compatible (local server or gateway). Plain HTTP only, no TLS.
+.TP
+\fBassistant.endpoint\fR
+string; default "http://127.0.0.1:11434". Server URL, http:// only (for openai\-compatible include the base path, e.g. http://127.0.0.1:8080/v1).
+.TP
+\fBassistant.model\fR
+string; default "". Model name (e.g. llama3.2); required.
+.TP
+\fBassistant.api_key_env\fR
+string; default "". Name of the environment variable holding a personal API key (never stored in the config); sent only to a loopback host. Empty = no key.
+.TP
+\fBassistant.max_lines\fR
+integer; default 80, range 1\-2000. Most lines of the selection or last command block shown in the confirmation and sent.
+.TP
+\fBassistant.timeout_secs\fR
+integer; default 60, range 1\-600. Seconds to wait for the answer.
+.TP
+\fBtriggers[].name\fR
+string; default (none). Rule name.
+.TP
+\fBtriggers[].regex\fR
+string; default (none). Regular expression applied to each logical line.
+.TP
+\fBtriggers[].action\fR
+highlight | notify | run\-action | send | title | bell | capture; default "highlight". What to do on a match.
+.TP
+\fBtriggers[].enabled\fR
+bool; default true. Disable a rule without deleting it.
+.TP
+\fBtriggers[].profile\fR
+string; default (none). Only panes of this profile.
+.TP
+\fBtriggers[].fg\fR
+string; default (none). Highlight foreground, #rrggbb.
+.TP
+\fBtriggers[].bg\fR
+string; default (none). Highlight background, #rrggbb.
+.TP
+\fBtriggers[].message\fR
+string; default (none). Text of notify and title; {match} and {name} are replaced.
+.TP
+\fBtriggers[].text\fR
+string; default (none). Text sent by the send action (escapes \\n \\t \\e \\xNN).
+.TP
+\fBtriggers[].run\fR
+string; default (none). Action name for run\-action.
+.TP
+\fBtriggers[].confirm\fR
+bool; default (none). Ask before send; default: yes when the text has a newline.
+.TP
+\fBtriggers[].cooldown_ms\fR
+integer; default 1000, range 0\-3600000. Minimum delay between two firings on one pane.
+.TP
+\fBtriggers[].max_per_minute\fR
+integer; default 30, range 1\-100000. Maximum firings per minute and pane.
+.TP
+\fBdefault_profile\fR
+string; default "default". Profile used when none is requested.
+.TP
+\fBgeneral.confirm_close\fR
+bool; default true. Ask before closing a window, tab or pane that still runs a foreground process.
+.TP
+\fBgeneral.socket\fR
+string; default "". Control socket path; empty means $XDG_RUNTIME_DIR/termira.sock.
+.TP
+\fBgeneral.accessibility\fR
+auto | always | never; default "auto". Expose the terminal to screen readers (AT\-SPI): auto = only when the desktop reports a screen reader.
+.TP
+\fBgeneral.persistence\fR
+keeper | mux; default "keeper". Backend for persistent panes: keeper (one small daemon per pane) or mux (the multiplexer daemon, which also restores the scrollback).
+.TP
+\fBgeneral.share\fR
+bool; default false. Allow the multiplexer daemon to create invites for collaborative sessions (\fBtermira mux share\fR). Every guest still needs the host's explicit approval.
+.TP
+\fBgeneral.share_max_ttl_secs\fR
+integer; default 3600, range 1\-604800. Longest validity, in seconds, of an invite and of the guest access it opens.
+.TP
+\fBgeneral.share_max_guests\fR
+integer; default 4, range 1\-64. Guests allowed at the same time on the daemon.
+.TP
+\fBgeneral.predict\fR
+never | adaptive | always; default "adaptive". Speculative local echo on remote panes (\fB[[domains]]\fR): typed characters are shown underlined at once and replaced when the server echoes them. adaptive = only while the echo delay is noticeable; never never invents text.
+.TP
+\fBgeneral.roam_heartbeat_secs\fR
+integer; default 3, range 1\-300. Idle seconds before a heartbeat is sent to a remote mux daemon.
+.TP
+\fBgeneral.roam_timeout_secs\fR
+integer; default 9, range 2\-3600. Seconds of silence after which a remote link is declared lost; the pane then shows \fBreconnecting\fR and resumes the same session.
+.TP
+\fBgeneral.mux_tls_listen\fR
+string; default "". host:port on which the mux daemon also accepts TLS 1.3 clients (empty = none; \fBtermira mux daemon \-\-listen\-tls\fR overrides). Self\-signed certificate created on first run; see docs/MUX.md.
+.TP
+\fBgeneral.mux_tls_allow_clients\fR
+list of strings; default []. Fingerprints (SHA256:...) of the client certificates that are the owner of the TLS listener; when non\-empty a client certificate is mandatory. Revoke one with \fBtermira mux tls\-revoke\fR.
+.TP
+\fBgeneral.share_history_lines\fR
+integer; default 0, range 0\-100000. History lines a guest receives beyond the visible screen when it attaches (0 = the screen only).
+.TP
+\fBgeneral.file_transfer\fR
+bool; default true. Let programs in the terminal transfer files through it (kitty protocol); every session asks for confirmation first.
+.TP
+\fBgeneral.file_transfer_password\fR
+string; default "". Shared password that skips the confirmation (empty = always ask). Stored in clear text in this file: use only on machines you trust.
+.TP
+\fBgeneral.replay_snapshots\fR
+integer; default 120, range 0\-2000. Screen snapshots kept per pane for the instant replay (0 = off).
+.TP
+\fBgeneral.single_instance\fR
+bool; default false. A second launch opens a window or tab in the running instance.
+.TP
+\fBgeneral.watch_config\fR
+bool; default true. Reload the configuration automatically when the file changes.
+.SS Appearance
+.TP
+\fBappearance.block_gutter\fR
+number; default 5.0, range 0\-50. Width in pixels of the command\-block gutter (0 = off).
+.TP
+\fBappearance.blur\fR
+bool; default false. Blur the desktop behind a translucent window (when the compositor supports it).
+.TP
+\fBappearance.smooth_scroll\fR
+bool; default false. Spread mouse\-wheel scrolling over a few frames instead of one jump.
+.TP
+\fBappearance.ruler_column\fR
+integer; default 0, range 0\-1000. Column of a vertical ruler (0 = none).
+.TP
+\fBappearance.background_image\fR
+string; default "". Background image (PNG or baseline JPEG) drawn under the text on the default background; empty = none. Software renderer only. \fB~/\fR is expanded.
+.TP
+\fBappearance.background_layout\fR
+center | fit | fill | tile; default "fill". Placement of the background image: center, fit (inside, aspect kept), fill (cover, cropped) or tile.
+.TP
+\fBappearance.background_opacity\fR
+number; default 1.0, range 0\-1. Weight of the background image against the theme background (0 = invisible, 1 = full).
+.TP
+\fBappearance.background_tint\fR
+number; default 0.5, range 0\-1. How much of the theme background is laid back over the image so text stays readable (0 = none, 1 = image hidden).
+.TP
+\fBappearance.shader\fR
+string; default "". WGSL post\-processing shader file applied to the whole window (\fBfn shade(uv, size, time)\fR, see docs/GPU_TESTING.md and data/shaders). GPU renderer only; an invalid file is reported and ignored. \fB~/\fR is expanded.
+.TP
+\fBappearance.block_timestamps\fR
+bool; default false. Show the arrival time of each command block in the margin.
+.TP
+\fBappearance.line_timestamps\fR
+bool; default false. Show the time each line was first written, in the right margin of every line (action \fBtoggle\-line\-times\fR).
+.TP
+\fBappearance.horizontal_scroll_columns\fR
+integer; default 240, range 20\-2000. Width in columns of a pane in horizontal\-scroll (no\-wrap) mode; the pane shows a window of it (action \fBtoggle\-horizontal\-scroll\fR).
+.TP
+\fBappearance.color_mode\fR
+auto | dark | light; default "auto". auto follows the desktop light/dark preference.
+.TP
+\fBappearance.renderer\fR
+auto | gpu | software; default "auto". Renderer; gpu needs a build with the gpu feature.
+.TP
+\fBappearance.text_engine\fR
+fontdue | cosmic; default "fontdue". Text engine: fontdue (rasteriser, ligatures and emoji by termira\-font) or cosmic (cosmic\-text: shaping, swash rasteriser, colour outlines; needs a build with the cosmic feature, else fontdue is used). Read at start\-up.
+.TP
+\fBappearance.dark_theme\fR
+string; default "default\-dark". Theme used in dark mode (built\-in or [themes.*]).
+.TP
+\fBappearance.light_theme\fR
+string; default "default\-light". Theme used in light mode (built\-in or [themes.*]).
+.TP
+\fBappearance.tab_bar\fR
+auto | always | never; default "auto". When the tab bar is shown; auto = two or more tabs.
+.TP
+\fBappearance.pane_titlebars\fR
+bool; default true. Show a title bar on every pane.
+.TP
+\fBappearance.scrollbar\fR
+auto | always | never; default "auto". Scrollbar visibility.
+.TP
+\fBappearance.separator_width\fR
+number; default 3.0, range 0\-50. Width of the dividers between panes, in pixels.
+.TP
+\fBappearance.separator_color\fR
+string; default "". Colour of the dividers between panes (#rrggbb); empty = derived from the theme.
+.TP
+\fBappearance.padding\fR
+number; default 2.0, range 0\-200. Padding around the terminal grid, in pixels.
+.TP
+\fBappearance.borderless\fR
+bool; default false. Remove the window decorations.
+.TP
+\fBappearance.ui_font_size\fR
+number; default 11.0, range 4\-72. Font size of the interface (tabs, title bars), in points.
+.TP
+\fBappearance.window_width\fR
+integer; default 1000, range 100\-16384. Initial window width in pixels.
+.TP
+\fBappearance.window_height\fR
+integer; default 640, range 100\-16384. Initial window height in pixels.
+.SS Profiles
+.TP
+\fBprofiles.*.font_family\fR
+string; default "monospace". Font family.
+.TP
+\fBprofiles.*.font_size\fR
+number; default 10.0, range 4\-200. Font size in points.
+.TP
+\fBprofiles.*.line_height\fR
+number; default 1.0, range 0.5\-3. Line height factor applied to the cell height.
+.TP
+\fBprofiles.*.cursor_shape\fR
+block | beam | underline; default "block". Cursor shape.
+.TP
+\fBprofiles.*.cursor_blink\fR
+bool; default false. Blink the cursor.
+.TP
+\fBprofiles.*.theme\fR
+string; default (none). Theme name; overrides [appearance] when set.
+.TP
+\fBprofiles.*.opacity\fR
+number; default 1.0, range 0\-1. Background opacity (real alpha on compositors).
+.TP
+\fBprofiles.*.minimum_contrast\fR
+number; default 1.0, range 1\-21. Minimum WCAG contrast ratio between text and background (1 = off).
+.TP
+\fBprofiles.*.scrollback_lines\fR
+integer; default 10000, range 0\-10000000. Lines kept in the scrollback.
+.TP
+\fBprofiles.*.shell\fR
+string; default (none). Shell program; default is $SHELL.
+.TP
+\fBprofiles.*.shell_args\fR
+list of strings; default []. Arguments passed to the shell.
+.TP
+\fBprofiles.*.login_shell\fR
+bool; default false. Start the shell as a login shell.
+.TP
+\fBprofiles.*.cwd\fR
+string; default "inherit". Working directory of new panes: a path, or "inherit" to follow the focused pane (OSC 7).
+.TP
+\fBprofiles.*.env.*\fR
+string; default (none). Environment variable set for the shell (one entry per variable).
+.TP
+\fBprofiles.*.bell\fR
+none | visual | urgent | both; default "visual". How the terminal bell is shown.
+.TP
+\fBprofiles.*.copy_on_select\fR
+bool; default false. Copy the selection to the clipboard as soon as it is made.
+.TP
+\fBprofiles.*.copy_rich\fR
+bool; default false. Make \fBcopy\fR also put a styled text/html version (colours, bold, italic, underline) on the clipboard, next to the plain text. The \fBcopy\-html\fR action always does.
+.TP
+\fBprofiles.*.paste_on_middle_click\fR
+bool; default true. Paste the primary selection on middle click.
+.TP
+\fBprofiles.*.osc52_write\fR
+bool; default true. Allow programs to write the clipboard through OSC 52.
+.TP
+\fBprofiles.*.osc52_read\fR
+bool; default false. Allow programs to read the clipboard through OSC 52.
+.TP
+\fBprofiles.*.word_chars\fR
+string; default "\-,./?%&#:_=+@~". Non\-alphanumeric characters considered part of a word (double\-click selection).
+.TP
+\fBprofiles.*.title_template\fR
+string; default "{title}". Pane title template.
+.TP
+\fBprofiles.*.scroll_on_output\fR
+bool; default false. Scroll to the bottom when output arrives.
+.TP
+\fBprofiles.*.scroll_on_keystroke\fR
+bool; default true. Scroll to the bottom on a key press.
+.TP
+\fBprofiles.*.unfocused_dim\fR
+number; default 0.15, range 0\-1. Dim unfocused panes by this fraction (0 = off).
+.TP
+\fBprofiles.*.bold_is_bright\fR
+bool; default false. Draw bold text with the bright colours.
+.TP
+\fBprofiles.*.close_on_exit\fR
+always | clean | never; default "always". What happens when the child process exits.
+.TP
+\fBprofiles.*.badge\fR
+string; default "". Badge drawn in a corner of the pane; {title}, {cwd} and {profile} are replaced (empty = none).
+.TP
+\fBprofiles.*.badge_style\fR
+tag | watermark; default "tag". How the badge is drawn: tag (small label) or watermark (large faint text in the top\-right corner).
+.TP
+\fBprofiles.*.persistent\fR
+bool; default false. Run the terminals under a keeper daemon so they survive closing the window.
+.SS Colours and themes
+.TP
+\fBthemes.*.foreground\fR
+colour (#rrggbb); default (none). Default text colour.
+.TP
+\fBthemes.*.background\fR
+colour (#rrggbb); default (none). Default background colour.
+.TP
+\fBthemes.*.cursor\fR
+colour (#rrggbb); default (none). Cursor colour.
+.TP
+\fBthemes.*.selection_bg\fR
+colour (#rrggbb); default (none). Selection background colour.
+.TP
+\fBthemes.*.selection_fg\fR
+colour (#rrggbb); default (none). Selection text colour (optional).
+.TP
+\fBthemes.*.palette\fR
+list of 16 colours; default (none). The 16 ANSI colours: 8 normal then 8 bright.
+.TP
+\fBthemes.*.background_image\fR
+string; default (none). Background image of the theme (a theme pack directory fills it in, relative to the pack); overrides [appearance].
+.TP
+\fBthemes.*.background_layout\fR
+center | fit | fill | tile; default (none). Placement of the theme's background image (center, fit, fill, tile).
+.TP
+\fBthemes.*.background_opacity\fR
+number; default (none), range 0\-1. Weight of the theme's background image against its background colour.
+.TP
+\fBthemes.*.background_tint\fR
+number; default (none), range 0\-1. Share of the theme background laid over the theme's image for readability.
+.SS Keys
+.TP
+\fBleader.key\fR
+string; default (none). Leader key chord, e.g. "ctrl+a".
+.TP
+\fBleader.timeout_ms\fR
+integer; default 1000, range 1\-60000. Time allowed between the leader key and the next chord.
+.TP
+\fBkeybindings.*\fR
+list of strings; default (none). Action name \-> list of chords. Overrides or extends the defaults; an empty list unbinds.
+.TP
+\fBkey_tables.*.*\fR
+list of strings; default (none). Named key table: chord \-> list of actions or commands.
+.SS Broadcast
+.TP
+\fBbroadcast.paste_confirm\fR
+never | multiline | always; default "multiline". Ask before pasting multi\-line text into several panes.
+.TP
+\fBbroadcast.indicator\fR
+bool; default true. Show a coloured marker on every pane that receives broadcast input.
+.TP
+\fBbroadcast.stagger_ms\fR
+integer; default 0, range 0\-60000. Delay between panes when broadcasting a paste (ms).
+.TP
+\fBbroadcast.dedupe_input\fR
+bool; default true. Never deliver the same keystroke twice to one pane.
+.SS Sessions
+.TP
+\fBsession.restore\fR
+bool; default false. Restore tabs, splits and directories at start\-up.
+.TP
+\fBsession.save_scrollback\fR
+bool; default true. Save the scrollback with the session.
+.TP
+\fBsession.autosave_secs\fR
+integer; default 30, range 0\-86400. Auto\-save interval in seconds (0 = only on exit).
+.TP
+\fBsession.max_saved_lines\fR
+integer; default 2000, range 0\-1000000. Maximum scrollback lines saved per pane.
+.SS Hints
+.TP
+\fBhints.enabled\fR
+bool; default true. Detect URLs, e\-mail addresses, file:line paths and git hashes.
+.TP
+\fBhints.open_modifier\fR
+string; default "ctrl". Modifier required for click\-to\-open.
+.TP
+\fBhints.opener\fR
+string; default "". Program used to open links; empty means xdg\-open.
+.TP
+\fBhints.rules[].name\fR
+string; default (none). Rule name.
+.TP
+\fBhints.rules[].regex\fR
+string; default (none). Regular expression matching the hint.
+.TP
+\fBhints.rules[].command\fR
+string; default (none). Command template; {} is the match.
+.SS Drop\-down window
+.TP
+\fBquake.height\fR
+number; default 0.45, range 0.05\-1. Fraction of the screen height used by the drop\-down window.
+.TP
+\fBquake.width\fR
+number; default 1.0, range 0.05\-1. Fraction of the screen width used by the drop\-down window.
+.TP
+\fBquake.animate\fR
+bool; default false. Animate the drop\-down window.
+.SS Layouts
+.TP
+\fBlayouts.*.description\fR
+string; default (none). Free description of the layout.
+.TP
+\fBlayouts.*.tab[]\fR
+table; default (none). A tab: optional title and a tree of splits and panes (see docs/LAYOUTS).
+.SS Launcher
+.TP
+\fBssh_hosts_in_launcher\fR
+bool; default true. Show the hosts of ~/.ssh/config in the launcher.
+.TP
+\fBscripting.enabled\fR
+bool; default true. Load and run sandboxed .rhai plugins in the process (docs/PLUGINS.md).
+.TP
+\fBscripting.dir\fR
+string; default "". Directory of the .rhai plugins; empty means <config dir>/plugins.
+.TP
+\fBscripting.timeout_ms\fR
+integer; default 250, range 10\-1000. Wall\-clock budget of one plugin call in milliseconds; the call is killed beyond it.
+.TP
+\fBscripting.max_operations\fR
+integer; default 200000, range 1000\-100000000. Maximum number of operations of one plugin call; the call is killed beyond it.
+.TP
+\fBplugins[].name\fR
+string; default (none). Plugin name shown in the plugins palette.
+.TP
+\fBplugins[].command\fR
+string; default (none). Command run in the background through sh \-c, with TERMIRA_PANE, TERMIRA_SOCKET and the pane directory.
+.TP
+\fBplugins[].description\fR
+string; default (none). Short description.
+.TP
+\fBlaunch_menu[].name\fR
+string; default (none). Entry name.
+.TP
+\fBlaunch_menu[].command\fR
+string; default (none). Command line run through sh \-c.
+.TP
+\fBlaunch_menu[].cwd\fR
+string; default (none). Working directory of the entry.
+.TP
+\fBlaunch_menu[].profile\fR
+string; default (none). Profile used for the entry.
+.TP
+\fBlaunch_menu[].persistent\fR
+bool; default false. Run the entry under a keeper daemon.
+.TP
+\fBdomains[].name\fR
+string; default (none). Domain name (letters, digits, \fB.\fR, \fB_\fR, \fB\-\fR), used by \fBtermira \-\-domain NAME\fR and the launcher.
+.TP
+\fBdomains[].kind\fR
+ssh | tls; default "ssh". Transport: ssh (system ssh runs \fBtermira mux proxy\fR) or tls (direct TLS 1.3 to a daemon started with \-\-listen\-tls).
+.TP
+\fBdomains[].address\fR
+string; default (none). host:port of the daemon (kind = tls).
+.TP
+\fBdomains[].pin\fR
+string; default (none). Expected server fingerprint SHA256:... (kind = tls); without it the mux known_hosts file decides.
+.TP
+\fBdomains[].client_cert\fR
+bool; default false. Present this machine's client certificate (\fBtermira mux tls\-id \-\-client\fR; kind = tls).
+.TP
+\fBdomains[].accept_new\fR
+bool; default false. Trust and record the fingerprint of a server seen for the first time (kind = tls); a changed one is always refused.
+.TP
+\fBdomains[].host\fR
+string; default (none). SSH host (kind = ssh; or a Host alias of ~/.ssh/config, so ProxyJump and known_hosts apply); no space, no \fB@\fR, no leading \fB\-\fR; required for kind = ssh.
+.TP
+\fBdomains[].user\fR
+string; default (none). SSH user (default: the one of ~/.ssh/config).
+.TP
+\fBdomains[].port\fR
+integer; default (none), range 1\-65535. SSH port (default: the one of ~/.ssh/config).
+.TP
+\fBdomains[].identity_file\fR
+string; default (none). Private key or FIDO key handle given to ssh \-i (default: the agent and ~/.ssh/config).
+.TP
+\fBdomains[].remote_command\fR
+list of strings; default []. Command run on the remote side as an argv, never through a shell; empty = \fBtermira mux proxy\fR.
+.SS File structure
+.TP
+\fBversion\fR
+integer; default 1, range 0\-1000000. Format version of this file. Written by the migration tool; absent means 0.
+.TP
+\fBinclude\fR
+list of strings; default (none). Other TOML files merged below this one (relative paths allowed).
+.TP
+\fBprofiles.*.extends\fR
+string; default (none). Name of the profile this profile inherits from.
+.TP
+\fBauto_profile[].name\fR
+string; default (none). Rule label, used in diagnostics.
+.TP
+\fBauto_profile[].profile\fR
+string; default (none). Profile selected when the rule matches.
+.TP
+\fBauto_profile[].host\fR
+string or list of strings; default (none). SSH host glob(s); a single string is accepted.
+.TP
+\fBauto_profile[].user\fR
+string or list of strings; default (none). User name glob(s).
+.TP
+\fBauto_profile[].cwd\fR
+string or list of strings; default (none). Working directory glob(s); ~ is the home directory.
+.TP
+\fBauto_profile[].command\fR
+string or list of strings; default (none). Foreground command line glob(s).
+.TP
+\fBauto_profile[].priority\fR
+integer; default 0, range \-1000\-1000. Higher wins; ties go to the first rule in the file.
+.TP
+\fBauto_profile[].override\fR
+table; default (none). Profile fields applied on top of the selected profile.
+.SH PROFILE DEFAULTS
+.nf
+[profiles.default]
+font_family = "monospace"
+font_size = 10.0
+line_height = 1.0
+cursor_shape = Block
+cursor_blink = false
+theme = None
+opacity = 1.0
+minimum_contrast = 1.0
+scrollback_lines = 10000
+shell = None
+shell_args = []
+login_shell = false
+cwd = "inherit"
+env = {}
+bell = Visual
+copy_on_select = false
+copy_rich = false
+paste_on_middle_click = true
+osc52_write = true
+osc52_read = false
+word_chars = "\-,./?%&#:_=+@~"
+title_template = "{title}"
+scroll_on_output = false
+scroll_on_keystroke = true
+unfocused_dim = 0.15
+bold_is_bright = false
+close_on_exit = Always
+persistent = false
+badge = ""
+badge_style = Tag
+.fi
+.SH ACTIONS
+Names usable in [keybindings] and with termira msg action:
+.TP
+\fBnew\-window\fR
+Open a new window in this process
+.TP
+\fBdetach\-tab\fR
+Move the active tab, with its running programs, into a new window
+.TP
+\fBnew\-tab\fR
+Open a new tab
+.TP
+\fBclose\-tab\fR
+Close the current tab
+.TP
+\fBclose\-pane\fR
+Close the focused pane
+.TP
+\fBsplit\-horizontal\fR
+Split the focused pane top/bottom
+.TP
+\fBsplit\-vertical\fR
+Split the focused pane left/right
+.TP
+\fBfocus\-next\fR
+Focus the next pane
+.TP
+\fBfocus\-prev\fR
+Focus the previous pane
+.TP
+\fBfocus\-up\fR
+Focus the pane above
+.TP
+\fBfocus\-down\fR
+Focus the pane below
+.TP
+\fBfocus\-left\fR
+Focus the pane on the left
+.TP
+\fBfocus\-right\fR
+Focus the pane on the right
+.TP
+\fBresize\-up\fR
+Move the divider up
+.TP
+\fBresize\-down\fR
+Move the divider down
+.TP
+\fBresize\-left\fR
+Move the divider left
+.TP
+\fBresize\-right\fR
+Move the divider right
+.TP
+\fBequalize\-panes\fR
+Give every pane of the tab the same size
+.TP
+\fBswap\-pane\-next\fR
+Swap the focused pane with the next one
+.TP
+\fBswap\-pane\-prev\fR
+Swap the focused pane with the previous one
+.TP
+\fBrotate\-split\fR
+Switch the enclosing split between horizontal and vertical
+.TP
+\fBzoom\-pane\fR
+Toggle zoom (maximise) of the focused pane inside its tab
+.TP
+\fBnext\-tab\fR
+Switch to the next tab
+.TP
+\fBprev\-tab\fR
+Switch to the previous tab
+.TP
+\fBmove\-tab\-left\fR
+Move the tab to the left
+.TP
+\fBmove\-tab\-right\fR
+Move the tab to the right
+.TP
+\fBcopy\fR
+Copy the selection to the clipboard
+.TP
+\fBcopy\-html\fR
+Copy the selection as plain text and styled HTML (colours, bold, italic, underline)
+.TP
+\fBpaste\fR
+Paste the clipboard
+.TP
+\fBpaste\-selection\fR
+Paste the primary selection
+.TP
+\fBselect\-all\fR
+Select the whole scrollback
+.TP
+\fBkeyboard\-select\fR
+Mouse\-less selection mode (hjkl/arrows, v, y)
+.TP
+\fBsearch\fR
+Open the search bar (all matches are highlighted)
+.TP
+\fBsearch\-next\fR
+Go to the next match
+.TP
+\fBsearch\-prev\fR
+Go to the previous match
+.TP
+\fBclear\-scrollback\fR
+Clear the scrollback
+.TP
+\fBreset\-terminal\fR
+Reset the terminal state
+.TP
+\fBscroll\-page\-up\fR
+Scroll one page up
+.TP
+\fBscroll\-page\-down\fR
+Scroll one page down
+.TP
+\fBscroll\-line\-up\fR
+Scroll one line up
+.TP
+\fBscroll\-line\-down\fR
+Scroll one line down
+.TP
+\fBscroll\-top\fR
+Scroll to the top of the scrollback
+.TP
+\fBscroll\-bottom\fR
+Scroll to the bottom
+.TP
+\fBprev\-prompt\fR
+Scroll to the previous shell prompt (needs OSC 133 shell integration)
+.TP
+\fBnext\-prompt\fR
+Scroll to the next shell prompt
+.TP
+\fBcopy\-last\-output\fR
+Copy the output of the last command (needs OSC 133)
+.TP
+\fBfont\-bigger\fR
+Increase the font size
+.TP
+\fBfont\-smaller\fR
+Decrease the font size
+.TP
+\fBfont\-reset\fR
+Reset the font size
+.TP
+\fBtoggle\-fullscreen\fR
+Toggle full screen
+.TP
+\fBtoggle\-tab\-bar\fR
+Show/hide the tab bar
+.TP
+\fBtoggle\-titlebars\fR
+Show/hide pane title bars
+.TP
+\fBtoggle\-readonly\fR
+Make the focused pane read\-only (ignore keyboard input)
+.TP
+\fBbroadcast\-all\fR
+Broadcast typed input to all panes of the window
+.TP
+\fBbroadcast\-tab\fR
+Broadcast typed input to all panes of the tab
+.TP
+\fBbroadcast\-group\fR
+Broadcast typed input to the panes of the focused pane's group
+.TP
+\fBbroadcast\-off\fR
+Stop broadcasting
+.TP
+\fBgroup\-pane\fR
+Put the focused pane in a named group
+.TP
+\fBungroup\-pane\fR
+Remove the focused pane from its group
+.TP
+\fBrename\-pane\fR
+Rename the focused pane
+.TP
+\fBrename\-tab\fR
+Rename the tab
+.TP
+\fBinsert\-pane\-name\fR
+Type the pane name into the terminal
+.TP
+\fBcommand\-palette\fR
+Open the command palette
+.TP
+\fBtmux\-attach\fR
+Attach a tmux session in control mode: each tmux window becomes a tab
+.TP
+\fBinstant\-replay\fR
+Look back at the previous states of the pane screen (snapshots taken while output arrives)
+.TP
+\fBplugins\fR
+Open the plugins palette: commands from [[plugins]] run in the background with the pane context
+.TP
+\fBconnections\fR
+Open the connection manager: saved SSH, serial and command connections, detected serial ports
+.TP
+\fBsetup\-wizard\fR
+Run the first\-launch setup again: theme, font, shortcut style
+.TP
+\fBkeys\-editor\fR
+Open the shortcut editor: every action with its keys, conflicts detected
+.TP
+\fBpreferences\fR
+Open the preferences: every setting of the schema, searchable, saved into the file with its comments kept
+.TP
+\fBhints\fR
+Label every URL/path/hash on screen and open or copy one by typing its label
+.TP
+\fBlayout\-launcher\fR
+Open the layout launcher
+.TP
+\fBsave\-session\fR
+Save the current session now
+.TP
+\fBattach\-session\fR
+Attach a persistent session (keeper) in a new tab
+.TP
+\fBrespawn\-pane\fR
+Restart the program of an exited pane
+.TP
+\fBcopy\-last\-command\fR
+Copy the text of the last command (needs the shell integration)
+.TP
+\fBexport\-last\-block\fR
+Copy the last command and its output as Markdown (needs the shell integration)
+.TP
+\fBtoggle\-agent\-sidebar\fR
+Show/hide the agent sidebar (needs [agents] enabled = true)
+.TP
+\fBlayout\-save\fR
+Save the current tabs and splits as a named layout (layouts/NAME.toml, reusable from the layout launcher)
+.TP
+\fBagent\-worktree\-new\fR
+Create a git worktree and branch for a task (asks for a name, then for confirmation) and open it in a new tab
+.TP
+\fBagent\-worktree\-diff\fR
+Show the diff of the git worktree of this pane against HEAD in a new tab (read\-only)
+.TP
+\fBagent\-worktree\-remove\fR
+Remove the git worktree of this pane (after confirmation; refuses if it has uncommitted changes)
+.TP
+\fBshare\-guests\fR
+List the guests attached to the shared sessions (read\-only or read\-write) and revoke one
+.TP
+\fBask\-assistant\fR
+Ask the built\-in assistant about the selection or the last command block, after a confirmation showing where it goes and a preview of the text (needs [assistant] enabled = true)
+.TP
+\fBsend\-block\-to\-agent\fR
+Type the last command block of this pane into an agent pane, after a preview and a confirmation (never runs it)
+.TP
+\fBblock\-prev\fR
+Select and show the previous command block (needs the shell integration)
+.TP
+\fBblock\-next\fR
+Select and show the next command block
+.TP
+\fBblock\-prev\-failed\fR
+Select the previous failed command block
+.TP
+\fBblock\-next\-failed\fR
+Select the next failed command block
+.TP
+\fBblock\-fold\fR
+Fold the output of the selected command block
+.TP
+\fBblock\-unfold\fR
+Unfold the output of the selected command block
+.TP
+\fBblock\-fold\-all\fR
+Fold the output of every finished command block
+.TP
+\fBblock\-unfold\-all\fR
+Unfold every folded command block
+.TP
+\fBblock\-filter\fR
+List the command blocks, filter them by text or regex (prefix re: ), Enter goes to the block
+.TP
+\fBblock\-label\fR
+Set the label of the selected command block
+.TP
+\fBblock\-note\fR
+Add a note to the selected command block
+.TP
+\fBblock\-marker\fR
+Toggle the bookmark of the selected command block
+.TP
+\fBblock\-copy\-command\fR
+Copy the command of the selected block
+.TP
+\fBblock\-copy\-output\fR
+Copy the output of the selected block
+.TP
+\fBblock\-copy\-both\fR
+Copy the command and the output of the selected block
+.TP
+\fBblock\-copy\-markdown\fR
+Copy the selected block as Markdown
+.TP
+\fBblock\-toggle\-gutter\fR
+Show or hide the command\-block gutter
+.TP
+\fBblock\-toggle\-times\fR
+Show or hide the arrival time of each command block
+.TP
+\fBtoggle\-line\-times\fR
+Show or hide the time each line was written, in the right margin
+.TP
+\fBtoggle\-horizontal\-scroll\fR
+Switch the pane to a no\-wrap view wider than the window, scrolled sideways (Shift+wheel, actions scroll\-left and scroll\-right)
+.TP
+\fBscroll\-left\fR
+Scroll the no\-wrap view of the pane to the left
+.TP
+\fBscroll\-right\fR
+Scroll the no\-wrap view of the pane to the right
+.TP
+\fBtoggle\-passthrough\fR
+Send every key to the program in the pane, with no terminal shortcut (for Neovim or tmux key conflicts), until toggled again
+.TP
+\fBtoggle\-scrollbar\fR
+Cycle the scrollbar: auto, always, never
+.TP
+\fBcontext\-menu\fR
+Open the context menu of the focused pane (keyboard access to the right\-click menu: arrows, Right/Left for submenus, Enter, Esc)
+.TP
+\fBrename\-window\fR
+Set the window title
+.TP
+\fBgroup\-all\fR
+Put every pane of the window in the group \fBall\fR
+.TP
+\fBgroup\-tab\fR
+Put the panes of the tab in a group named after the tab
+.TP
+\fBungroup\-all\fR
+Remove every pane of the window from its group
+.TP
+\fBungroup\-tab\fR
+Remove the panes of the tab from their groups
+.TP
+\fBinsert\-number\fR
+Type the number of the pane (1, 2, 3...)
+.TP
+\fBinsert\-padded\-number\fR
+Type the number of the pane padded to two digits (01, 02...)
+.TP
+\fBnext\-profile\fR
+Switch the focused pane to the next profile
+.TP
+\fBprev\-profile\fR
+Switch the focused pane to the previous profile
+.TP
+\fBhelp\fR
+List the key bindings and run one
+.TP
+\fBlast\-tab\fR
+Switch back to the previously active tab
+.TP
+\fBclipboard\-history\fR
+Pick one of the last copied texts and paste it
+.TP
+\fBpane\-select\fR
+Label every pane; type its label to focus it
+.TP
+\fBpane\-swap\-select\fR
+Label every pane; type its label to swap it with the focused one
+.TP
+\fBtab\-navigator\fR
+Search the tabs by title and jump to one
+.TP
+\fBlauncher\fR
+Open the launcher: configured commands and SSH hosts
+.TP
+\fBmove\-pane\-to\-new\-tab\fR
+Move the focused pane into a tab of its own
+.TP
+\fBmove\-pane\-to\-next\-window\fR
+Move the focused pane, with its running program, into the active tab of the next window
+.TP
+\fBmove\-pane\-to\-prev\-window\fR
+Move the focused pane, with its running program, into the active tab of the previous window
+.TP
+\fBreload\-config\fR
+Reload the configuration file
+.TP
+\fBopen\-config\fR
+Open the configuration file in the default editor
+.TP
+\fBtoggle\-window\fR
+Show or hide the window (drop\-down mode)
+.TP
+\fBglobal\-search\fR
+Search the scrollback of every pane of every tab and jump to a result
+.TP
+\fBtoggle\-triggers\fR
+Enable or disable the [[triggers]] rules
+.TP
+\fBcaptured\-outputs\fR
+List the lines kept by \fBcapture\fR triggers and copy one
+.TP
+\fBquit\fR
+Quit
+.TP
+\fBgoto\-tab\-1 .. goto\-tab\-9\fR
+Switch to tab N.
+.PP
+With a parameter, in [keybindings] and [key_tables] only:
+.TP
+\fBsend:TEXT\fR
+Type text into the terminal (escapes \\n \\t \\e \\xNN).
+.TP
+\fBspawn:COMMAND\fR
+Open a new tab running the command.
+.TP
+\fBrun:COMMAND\fR
+Run the command in the background, with no terminal, in the focused pane's context.
+.TP
+\fBsplit\-right:COMMAND\fR
+Split the focused pane and run the command in the new pane on the right, in the focused pane's directory.
+.TP
+\fBsplit\-down:COMMAND\fR
+Same, in a new pane below.
+.TP
+\fBtable:NAME\fR
+Enter the key table NAME (modal bindings).
+.TP
+\fBpop\-table\fR
+Leave the current key table.
+.SH KEY CHORDS
+A chord is zero or more modifiers followed by a key, joined with +: ctrl, shift, alt, super. Keys are single letters or digits, or one of enter tab escape space backspace delete insert home end pageup pagedown up down left right plus minus equal comma period slash backslash semicolon apostrophe grave bracketleft bracketright f1 .. f24. Example: ctrl+shift+e.
+.SH THEMES
+Built\-in: default\-dark, default\-light, tango, solarized\-dark, solarized\-light, dracula, gruvbox\-dark, nord, one\-dark, tokyo\-night, catppuccin\-mocha, catppuccin\-latte, high\-contrast.
+.SH LAYOUT EXAMPLE
+.nf
+[layouts.dev]
+[[layouts.dev.tab]]
+title = "dev"
+[layouts.dev.tab.root]
+split = "vertical"   # side by side
+ratio = 0.6
+[[layouts.dev.tab.root.children]]
+command = "nvim"
+focus = true
+[[layouts.dev.tab.root.children]]
+cwd = "~/project"
+group = "build"
+.fi
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1)

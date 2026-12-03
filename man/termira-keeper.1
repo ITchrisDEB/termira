@@ -1,0 +1,37 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-KEEPER 1 "December 2026" "termira-keeper 1.1.0" "User Commands"
+.SH NAME
+termira\-keeper \- Persistent terminals: shells that keep running when the window closes or SSH drops
+.SH SYNOPSIS
+\fBtermira keeper\fR [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
+.SH DESCRIPTION
+Persistent terminals: shells that keep running when the window closes or SSH drops
+.SH OPTIONS
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH SUBCOMMANDS
+.TP
+termira\-keeper\-list(1)
+List the persistent sessions of this user
+.TP
+termira\-keeper\-attach(1)
+Attach the current terminal to a persistent session (Ctrl+] detaches). Works over \fBssh \-t host termira keeper attach \-\-create NAME\fR
+.TP
+termira\-keeper\-kill(1)
+Terminate a persistent session and what runs in it
+.SH VERSION
+v1.1.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

@@ -1,0 +1,8 @@
+# Header comment kept
+# second line
+
+default_profile = "default"
+
+# section comment
+[appearance]
+padding = 4.0   # end-of-line comment

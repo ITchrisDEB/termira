@@ -1,0 +1,22 @@
+# Ghostty test theme (made-up palette).
+palette = 0=#1a1b26
+palette = 1=#e06c75
+palette = 2=#8fbf7f
+palette = 3=#e2c275
+palette = 4=#6c9ef0
+palette = 5=#b88be0
+palette = 6=#5ec4c8
+palette = 7=#c5c9d3
+palette = 8=#4a4f60
+palette = 9=#f0868f
+palette = 10=#a6d596
+palette = 11=#f0d38f
+palette = 12=#8bb4f7
+palette = 13=#cfa6ee
+palette = 14=#7bd6d9
+palette = 15=#eef0f6
+background = #1a1b26
+foreground = #c5c9d3
+cursor-color = #c5c9d3
+selection-background = #33384a
+selection-foreground = #eef0f6

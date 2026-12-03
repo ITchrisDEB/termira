@@ -1,0 +1,9 @@
+[package]
+name = "termira-a11y"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+description = "Terminal accessibility for screen readers (in-house D-Bus and AT-SPI client), with no dependencies"
+
+[dependencies]

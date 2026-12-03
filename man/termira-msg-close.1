@@ -1,0 +1,42 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-MSG-CLOSE 1 "December 2026" "termira-msg-close 1.1.0" "User Commands"
+.SH NAME
+termira\-msg\-close \- Close a pane
+.SH SYNOPSIS
+\fBtermira msg close\fR [\fB\-\-pane\fR] [\fB\-\-pane\-title\fR] [\fB\-\-in\-group\fR] [\fB\-\-all\fR] [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-\-timeout\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR]
+.SH DESCRIPTION
+Close a pane
+.SH OPTIONS
+.TP
+\fB\-\-pane\fR \fI<ID>\fR
+Pane id (see \fBmsg list\fR; inside a pane, $TERMIRA_PANE is the default)
+.TP
+\fB\-\-pane\-title\fR \fI<TITLE>\fR
+Pane whose title matches exactly
+.TP
+\fB\-\-in\-group\fR \fI<GROUP>\fR
+Every pane of this broadcast group
+.TP
+\fB\-\-all\fR
+Every pane of every tab
+.TP
+\fB\-\-timeout\fR \fI<SECONDS>\fR [default: 5]
+Seconds to wait for the instance to answer
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH VERSION
+v1.1.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

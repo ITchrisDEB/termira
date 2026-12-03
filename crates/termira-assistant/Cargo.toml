@@ -1,0 +1,29 @@
+[package]
+name = "termira-assistant"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+description = "Optional built-in assistant for termira: HTTP and HTTPS (rustls, verified) client for Ollama or an OpenAI-compatible endpoint, secret redaction"
+
+[dependencies]
+serde_json.workspace = true
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
+rustls-native-certs = "0.8"
+# ECDSA P-521 verification (rustls-rustcrypto has P-256 and P-384 only), see src/p521.rs.
+p521 = { version = "0.14", default-features = false, features = ["ecdsa"] }
+sha2 = { version = "0.11", default-features = false }
+rustls-rustcrypto = { version = "=0.1.0-pre.0", default-features = false, features = ["std", "tls12", "zeroize"] }
+ring = { version = "0.17", optional = true }
+
+[features]
+# Tests only (never in a shipped binary): a rustls + ring peer, to check the pure-Rust provider against an independent implementation.
+interop-ring = ["dep:ring", "rustls/ring"]
+
+[dev-dependencies]
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "pkcs8", "pem", "alloc"] }
+p384 = { version = "0.14", default-features = false, features = ["ecdsa", "pkcs8", "pem", "alloc"] }
+ed25519-dalek = { version = "3", default-features = false, features = ["pkcs8", "alloc"] }
+rsa = { version = "0.10", default-features = false, features = ["encoding", "pkcs1v15"] }
+sha2 = { version = "0.11", default-features = false }
+getrandom = { version = "0.4", default-features = false, features = ["sys_rng"] }

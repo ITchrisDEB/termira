@@ -1,0 +1,52 @@
+{
+  "Profiles": [
+    {
+      "Name": "Travail",
+      "Guid": "6a1e3b52-0c0f-4a55-8a3e-1d9d7f0a0001",
+      "Default Bookmark": "Yes",
+      "Normal Font": "FiraCode-Retina 14",
+      "Columns": 100,
+      "Rows": 30,
+      "Scrollback Lines": 8000,
+      "Cursor Type": 1,
+      "Blinking Cursor": true,
+      "Transparency": 0.15,
+      "Custom Command": "Yes",
+      "Command": "/bin/zsh -l",
+      "Custom Directory": "Yes",
+      "Working Directory": "/Users/example/src",
+      "Silence Bell": false,
+      "Visual Bell": true,
+      "Use Bright Bold": true,
+      "Minimum Contrast": 0.25,
+      "Close Sessions On End": true,
+      "Vertical Spacing": 1.1,
+      "Horizontal Spacing": 1.0,
+      "Badge Text": "WORK",
+      "Triggers": [],
+      "Background Color": { "Red Component": 0.1, "Green Component": 0.11, "Blue Component": 0.14, "Alpha Component": 1, "Color Space": "sRGB" },
+      "Foreground Color": { "Red Component": 0.82, "Green Component": 0.84, "Blue Component": 0.88, "Alpha Component": 1, "Color Space": "sRGB" },
+      "Cursor Color": { "Red Component": 0.96, "Green Component": 0.75, "Blue Component": 0.42, "Alpha Component": 1, "Color Space": "sRGB" },
+      "Ansi 0 Color": { "Red Component": 0.1, "Green Component": 0.11, "Blue Component": 0.14, "Alpha Component": 1, "Color Space": "sRGB" },
+      "Ansi 1 Color": { "Red Component": 0.88, "Green Component": 0.35, "Blue Component": 0.42, "Alpha Component": 1, "Color Space": "sRGB" },
+      "Some Unknown Key": 1,
+      "Another Unknown Key": "x"
+    },
+    {
+      "Name": "Serveur prod (SSH)",
+      "Guid": "6a1e3b52-0c0f-4a55-8a3e-1d9d7f0a0002",
+      "Normal Font": "Menlo-Regular 12",
+      "Unlimited Scrollback": true,
+      "Cursor Type": 2,
+      "Custom Directory": "Recycle",
+      "Silence Bell": true,
+      "Bound Hosts": ["prod-*"]
+    },
+    {
+      "Name": "Travail",
+      "Guid": "6a1e3b52-0c0f-4a55-8a3e-1d9d7f0a0003",
+      "Cursor Type": 0,
+      "Custom Directory": "No"
+    }
+  ]
+}
