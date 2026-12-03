@@ -184,7 +184,9 @@ impl App {
             }
         }
         self.agents_flush();
-        if self.sidebar_on && !self.agents.agents.is_empty() {
+        // The sidebar shows elapsed times: refresh it once a second, not on every wakeup.
+        if self.sidebar_on && !self.agents.agents.is_empty() && now >= self.agents_sidebar_next {
+            self.agents_sidebar_next = now + Duration::from_millis(1000);
             self.request_redraw();
         }
         (!self.agents.agents.is_empty()).then(|| now + Duration::from_millis(1000))

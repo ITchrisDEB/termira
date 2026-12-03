@@ -17,7 +17,7 @@ use crate::render::{self, Px};
 use crate::ui::{Hit, Overlay, SearchBtn};
 
 impl App {
-    pub(super) fn pane_at(&self, x: f32, y: f32) -> Option<(u64, bool)> {
+    pub(crate) fn pane_at(&self, x: f32, y: f32) -> Option<(u64, bool)> {
         let tab = self.ws.tabs.get(self.ws.active)?;
         for id in tab.panes() {
             if let Some((t, c)) = self.pane_boxes.get(&id) {
@@ -32,8 +32,8 @@ impl App {
         None
     }
 
-    pub(super) fn hit_at(&self, x: f32, y: f32) -> Option<Hit> {
-        let start = if matches!(self.overlay, Overlay::Menu { .. } | Overlay::Palette { .. }) { self.overlay_hits_from } else { 0 };
+    pub(crate) fn hit_at(&self, x: f32, y: f32) -> Option<Hit> {
+        let start = if matches!(self.overlay, Overlay::Menu { .. } | Overlay::Palette { .. } | Overlay::Settings(_)) { self.overlay_hits_from } else { 0 };
         self.hits[start.min(self.hits.len())..].iter().find(|(r, _)| r.contains(x, y)).map(|(_, h)| h.clone())
     }
 
@@ -71,7 +71,19 @@ impl App {
     pub(super) fn on_mouse_button(&mut self, button: MouseButton, state: ElementState) {
         let (x, y) = self.mouse.pos;
         let pressed = state == ElementState::Pressed;
+        if pressed && button == MouseButton::Left {
+            self.mouse.press_pos = (x, y);
+        }
         // Overlay clicks.
+        if pressed && matches!(self.overlay, Overlay::Settings(_)) {
+            if button == MouseButton::Left
+                && let Overlay::Settings(st) = std::mem::replace(&mut self.overlay, Overlay::None)
+            {
+                let h = self.hit_at(x, y);
+                self.settings_click(st, h);
+            }
+            return;
+        }
         if pressed && !matches!(self.overlay, Overlay::None | Overlay::Message { .. }) {
             if let Some(h) = self.hit_at(x, y) {
                 match (&mut self.overlay, h) {
@@ -106,6 +118,7 @@ impl App {
             } else {
                 self.overlay = Overlay::None;
             }
+            self.settings_return();
             self.request_redraw();
             return;
         }
@@ -388,16 +401,17 @@ impl App {
                     }
                 }
             }
+            DragKind::PaneMove(_) | DragKind::TabMove(_) if !self.dragged_far(x, y) => self.drop_target = None,
             DragKind::PaneMove(src) => {
-                if let Some((dst, _)) = self.pane_at(x, y)
-                    && dst != src {
-                        let (a, b) = (src, dst);
-                        if let (Some(ta), Some(tb)) = (self.ws.find(a), self.ws.find(b))
-                            && ta == tb {
-                                self.ws.tabs[ta].swap(a, b);
-                                self.layout();
-                            }
-                    }
+                self.drop_target = None;
+                let t = self.pane_drop_target(src, x, y);
+                self.drop_pane(src, t);
+            }
+            DragKind::TabMove(i) => {
+                self.drop_target = None;
+                if self.outside_window(x, y) {
+                    self.drop_outside(crate::app::Dragged::Tab(i));
+                }
             }
             _ => {}
         }
@@ -466,8 +480,29 @@ impl App {
                 self.request_redraw();
             }
             DragKind::Scrollbar(id) => self.scrollbar_to(id, y),
-            DragKind::PaneMove(_) => icon = CursorIcon::Grabbing,
+            DragKind::PaneMove(_) if !self.dragged_far(x, y) => icon = CursorIcon::Grab,
+            DragKind::PaneMove(src) => {
+                let t = self.pane_drop_target(src, x, y);
+                // Over a tab: it opens, so the pane can be dropped next to one of its panes.
+                if let Some(crate::app::DropTarget::Tab(j)) = t
+                    && j != self.ws.active
+                    && j < self.ws.tabs.len()
+                {
+                    self.ws.active = j;
+                    self.layout();
+                }
+                if t != self.drop_target {
+                    self.drop_target = t;
+                    self.request_redraw();
+                }
+                icon = CursorIcon::Grabbing;
+            }
             DragKind::TabMove(i) => {
+                let out = self.outside_window(x, y).then_some(crate::app::DropTarget::Outside);
+                if out != self.drop_target {
+                    self.drop_target = out;
+                    self.request_redraw();
+                }
                 if let Some(Hit::Tab(j)) = self.hit_at(x, y)
                     && j != i && j < self.ws.tabs.len() {
                         let t = self.ws.tabs.remove(i);
@@ -528,6 +563,16 @@ impl App {
             MouseScrollDelta::LineDelta(_, dy) => dy,
             MouseScrollDelta::PixelDelta(p) => p.y as f32 / ch,
         };
+        if let Overlay::Settings(st) = &mut self.overlay {
+            self.mouse.wheel_accum += lines;
+            let whole = self.mouse.wheel_accum.trunc() as i32;
+            self.mouse.wheel_accum -= whole as f32;
+            if whole != 0 {
+                st.scroll_by(-whole * 3);
+                self.request_redraw();
+            }
+            return;
+        }
         // Sideways scrolling of a no-wrap view: horizontal wheel, or Shift + wheel.
         if let Some((id, _)) = self.pane_at(x, y)
             && self.panes.get(&id).is_some_and(|p| p.hscroll)

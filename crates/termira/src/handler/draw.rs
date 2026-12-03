@@ -318,7 +318,18 @@ impl App {
                 frame.fill(Px::new(cx.min(x + bw - 1), y, 1, bh), theme.foreground, 255);
             }
             let (x, y, bw, bh) = crate::ime::cursor_area(g, col, row, self.preedit.as_ref());
-            window.set_ime_cursor_area(winit::dpi::PhysicalPosition::new(x, y), winit::dpi::PhysicalSize::new(bw.max(1) as u32, bh.max(1) as u32));
+            // Only when it moved: ibus answers every update with an empty preedit, and a redraw per preedit made a loop
+            // that kept a CPU core busy while idle.
+            if self.ime_area != Some((x, y, bw, bh)) {
+                self.ime_area = Some((x, y, bw, bh));
+                window.set_ime_cursor_area(winit::dpi::PhysicalPosition::new(x, y), winit::dpi::PhysicalSize::new(bw.max(1) as u32, bh.max(1) as u32));
+            }
+        }
+        // Drag and drop of a pane or tab: where it will land.
+        if let Some(t) = self.drop_target
+            && !matches!(self.mouse.drag, crate::app::DragKind::None)
+        {
+            self.draw_drop_target(&mut frame, &mut painter, &chrome, t, w as i32);
         }
         // Overlay on top.
         let overlay_start = self.hits.len();

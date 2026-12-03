@@ -4,23 +4,14 @@
 //! or the cursor change immediately; an empty prompt restores the default (the key leaves the file).
 //! Only simple keys are offered; tables (profiles, themes, layouts, keys) are edited in the file.
 
-use termira_config::schema::{self, Category, Key, Kind};
+use termira_config::schema;
 
 use super::App;
-use crate::ui::{Cmd, Item, Overlay, PromptKind};
-
-/// Keys editable here: no wildcard, no list of tables, no free subtree, no meta level.
-fn editable(k: &Key) -> bool {
-    !k.path.contains('*') && !k.path.contains("[]") && k.kind != Kind::Any && k.category != Category::Meta
-}
+use crate::ui::{Overlay, PromptKind};
 
 impl App {
     fn effective(&self, key: &str) -> Option<termira_toml::Value> {
         termira_toml::parse(&self.cfg.to_toml()).ok()?.get_path(key).cloned()
-    }
-
-    fn file_has(&self, key: &str) -> bool {
-        std::fs::read_to_string(&self.cfg_path).ok().and_then(|t| termira_toml::Document::parse(&t).ok()).is_some_and(|d| d.contains(key))
     }
 
     /// Action `preferences`.
@@ -29,34 +20,7 @@ impl App {
     }
 
     fn preferences_show(&mut self, status: String) {
-        if !matches!(self.overlay, Overlay::None | Overlay::Message { .. }) {
-            return;
-        }
-        let mut items: Vec<Item> = Vec::new();
-        for (cat, keys) in schema::by_category() {
-            let keys: Vec<&Key> = keys.into_iter().filter(|k| editable(k)).collect();
-            if keys.is_empty() {
-                continue;
-            }
-            items.push(Item::separator());
-            items.push(Item::heading(cat.title()));
-            for k in keys {
-                let now = self.effective(k.path).map(|v| termira_toml::inline_value(&v)).unwrap_or_else(|| "(unset)".into());
-                let modified = self.file_has(k.path);
-                let now: String = now.chars().take(40).collect();
-                let label = format!("{} {} = {now}", if modified { "●" } else { " " }, k.path);
-                // Short: the list shows the hint on the right, the full description is in the prompt.
-                let def: String = k.default.display().chars().take(24).collect();
-                let hint = format!("default {def}");
-                items.push(Item::new(label, hint, Cmd::EditPref(k.path.to_string())));
-            }
-        }
-        self.pref_table_items(&mut items);
-        let filtered: Vec<usize> = (0..items.len()).collect();
-        let first = filtered.iter().position(|i| items[*i].cmd.is_some()).unwrap_or(0);
-        let head = if status.is_empty() { "Preferences".to_string() } else { format!("Preferences — {status}") };
-        self.overlay = Overlay::Palette { title: format!("{head} (● = set in the file, type to search, Enter to edit)"), query: String::new(), items, filtered, sel: first };
-        self.request_redraw();
+        self.settings_show(status);
     }
 
     /// Opens the prompt for a setting.
@@ -120,46 +84,6 @@ impl App {
         }
         self.pref_key = None;
         self.preferences_show(String::new());
-    }
-
-    /// Profiles and themes: each profile and each theme of the configuration with its settings, plus creating and deleting profiles.
-    fn pref_table_items(&self, items: &mut Vec<Item>) {
-        let concrete = |pattern: &str, name: &str| pattern.replacen('*', name, 1);
-        let section = |title: &str, items: &mut Vec<Item>| {
-            items.push(Item::separator());
-            items.push(Item::heading(title));
-        };
-        section("Profiles", items);
-        items.push(Item::new("+ New profile…", "inherits the default profile", Cmd::NewProfile));
-        let mut names: Vec<&String> = self.cfg.profiles.keys().collect();
-        names.sort();
-        for name in names {
-            if *name != self.cfg.default_profile {
-                items.push(Item::new(format!("− Delete profile {name}"), "removes it from the file", Cmd::DeleteProfile(name.clone())));
-            }
-            for k in schema::KEYS.iter().filter(|k| k.path.starts_with("profiles.*.") && k.path.matches('*').count() == 1 && k.kind != Kind::Any) {
-                let path = concrete(k.path, name);
-                let now = self.effective(&path).map(|v| termira_toml::inline_value(&v)).unwrap_or_else(|| "(unset)".into());
-                let now: String = now.chars().take(36).collect();
-                let label = format!("{} {path} = {now}", if self.file_has(&path) { "●" } else { " " });
-                items.push(Item::new(label, format!("default {}", k.default.display().chars().take(20).collect::<String>()), Cmd::EditPref(path)));
-            }
-        }
-        section("Custom themes", items);
-        items.push(Item::new("+ New theme…", "copy of the active theme, then edit its colours", Cmd::NewTheme));
-        if !self.cfg.themes.is_empty() {
-            let mut names: Vec<&String> = self.cfg.themes.keys().collect();
-            names.sort();
-            for name in names {
-                for k in schema::KEYS.iter().filter(|k| k.path.starts_with("themes.*.") && k.path.matches('*').count() == 1 && k.kind != Kind::Any) {
-                    let path = concrete(k.path, name);
-                    let now = self.effective(&path).map(|v| termira_toml::inline_value(&v)).unwrap_or_else(|| "(unset)".into());
-                    let now: String = now.chars().take(36).collect();
-                    let label = format!("{} {path} = {now}", if self.file_has(&path) { "●" } else { " " });
-                    items.push(Item::new(label, if k.required { "required" } else { "optional" }, Cmd::EditPref(path)));
-                }
-            }
-        }
     }
 
     /// `+ New profile…`: asks for the name.

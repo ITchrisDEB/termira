@@ -217,7 +217,7 @@ actions! {
     BroadcastTab => "broadcast-tab", "Broadcast typed input to all panes of the tab";
     BroadcastGroup => "broadcast-group", "Broadcast typed input to the panes of the focused pane's group";
     BroadcastOff => "broadcast-off", "Stop broadcasting";
-    GroupPane => "group-pane", "Put the focused pane in a named group";
+    GroupPane => "group-pane", "Put the focused pane in a group chosen from the list (typing a new name creates it)";
     UngroupPane => "ungroup-pane", "Remove the focused pane from its group";
     RenamePane => "rename-pane", "Rename the focused pane";
     RenameTab => "rename-tab", "Rename the tab";
@@ -229,7 +229,7 @@ actions! {
     Connections => "connections", "Open the connection manager: saved SSH, serial and command connections, detected serial ports";
     SetupWizard => "setup-wizard", "Run the first-launch setup again: theme, font, shortcut style";
     KeysEditor => "keys-editor", "Open the shortcut editor: every action with its keys, conflicts detected";
-    Preferences => "preferences", "Open the preferences: every setting of the schema, searchable, saved into the file with its comments kept";
+    Preferences => "preferences", "Open the settings window: pages, check boxes, lists and arrows, search, saved into the file with its comments kept";
     Hints => "hints", "Label every URL/path/hash on screen and open or copy one by typing its label";
     LayoutLauncher => "layout-launcher", "Open the layout launcher";
     SaveSession => "save-session", "Save the current session now";

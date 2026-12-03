@@ -133,7 +133,15 @@ impl App {
             }
             WindowEvent::KeyboardInput { event, .. } => self.on_key(event),
             WindowEvent::Ime(Ime::Preedit(text, cursor)) => {
-                self.preedit = crate::ime::Preedit::new(text, cursor);
+                // ibus sends the same empty preedit again and again: redraw only on a real change.
+                let pre = crate::ime::Preedit::new(text, cursor);
+                if pre != self.preedit {
+                    self.preedit = pre;
+                    self.request_redraw();
+                }
+            }
+            WindowEvent::Ime(Ime::Enabled) => {
+                self.ime_area = None;
                 self.request_redraw();
             }
             WindowEvent::Ime(Ime::Disabled) => {
@@ -152,6 +160,7 @@ impl App {
             WindowEvent::MouseWheel { delta, .. } => self.on_wheel(delta),
             WindowEvent::Focused(f) => {
                 self.focused = f;
+                self.ime_area = None;
                 if let Some(id) = self.focused_id()
                     && let Some(p) = self.panes.get(&id) {
                         let mut t = p.session.term();

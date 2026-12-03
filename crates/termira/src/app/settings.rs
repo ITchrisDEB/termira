@@ -1,0 +1,464 @@
+//! Settings window (logic): pages built from the configuration schema, changes written to the file with its comments kept
+//! (`termira_config::edit_file`), then the configuration reloaded so the change shows at once. Drawing: `ui/settings.rs`.
+
+use termira_config::keys::Action;
+use termira_config::schema::{self, Category, Key, Kind};
+
+use super::App;
+use crate::ui::settings::{Page, Row, RowKind};
+use crate::ui::{Cmd, Hit, Overlay, SettingsState};
+
+/// Keys shown on the pages of the sections: no wildcard, no list of tables, no free subtree, no meta level.
+fn plain(k: &Key) -> bool {
+    !k.path.contains('*') && !k.path.contains("[]") && k.kind != Kind::Any && k.category != Category::Meta
+}
+
+/// Keys of one table entry (`profiles.*.font_size`): a single wildcard, a value that can be edited.
+fn of_table(k: &Key, prefix: &str) -> bool {
+    k.path.starts_with(prefix) && k.path.matches('*').count() == 1 && k.kind != Kind::Any && k.category != Category::Meta
+}
+
+/// Settings shown at the top of their page.
+const FIRST: &[&str] = &[
+    "appearance.color_mode",
+    "appearance.dark_theme",
+    "appearance.light_theme",
+    "appearance.ui_font_size",
+    "appearance.tab_bar",
+    "appearance.pane_titlebars",
+    "appearance.scrollbar",
+    "appearance.padding",
+    "appearance.separator_width",
+    "appearance.renderer",
+    "default_profile",
+    "general.confirm_close",
+    "general.single_instance",
+    "general.watch_config",
+];
+
+/// `font_size` → `Font size`.
+fn human(seg: &str) -> String {
+    const UPPER: &[&str] = &["ui", "gpu", "url", "urls", "ssh", "osc", "ime", "id", "tty", "dpi", "mcp", "api"];
+    let words: Vec<String> = seg
+        .split('_')
+        .enumerate()
+        .map(|(i, w)| {
+            if UPPER.contains(&w) {
+                w.to_uppercase()
+            } else if i == 0 {
+                let mut c = w.chars();
+                c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+            } else {
+                w.to_string()
+            }
+        })
+        .collect();
+    words.join(" ")
+}
+
+/// Step of the ‹ › arrows of a number from its bounds: about a thousandth of the range for integers, round values for decimals.
+pub(crate) fn num_step(int: bool, min: f64, max: f64) -> f64 {
+    let range = (max - min).abs();
+    if int {
+        return 10f64.powi((range.max(1.0).log10().floor() as i32 - 3).max(0));
+    }
+    match range {
+        r if r <= 1.0 => 0.05,
+        r if r <= 5.0 => 0.1,
+        r if r <= 50.0 => 0.5,
+        _ => 1.0,
+    }
+}
+
+/// Number after `steps` steps, kept in the bounds and rounded to the step (no 0.30000000000000004).
+pub(crate) fn num_next(v: f64, steps: i32, int: bool, min: f64, max: f64, step: f64) -> f64 {
+    let n = ((v + steps as f64 * step) / step).round() * step;
+    let n = n.clamp(min, max);
+    if int { n.round() } else { (n * 1000.0).round() / 1000.0 }
+}
+
+/// TOML text of a number.
+fn num_text(v: f64, int: bool) -> String {
+    if int {
+        format!("{}", v as i64)
+    } else {
+        let s = format!("{v:.3}");
+        let s = s.trim_end_matches('0');
+        if s.ends_with('.') { format!("{s}0") } else { s.to_string() }
+    }
+}
+
+/// Is this key a theme name (to choose from the list of themes)?
+fn is_theme_key(path: &str) -> bool {
+    path.ends_with(".theme") || path.ends_with("_theme")
+}
+
+impl App {
+    fn setting_now(&self, path: &str) -> Option<termira_toml::Value> {
+        termira_toml::parse(&self.cfg.to_toml()).ok()?.get_path(path).cloned()
+    }
+
+    fn setting_in_file(&self, path: &str) -> bool {
+        std::fs::read_to_string(&self.cfg_path).ok().and_then(|t| termira_toml::Document::parse(&t).ok()).is_some_and(|d| d.contains(path))
+    }
+
+    fn theme_names(&self) -> Vec<String> {
+        let mut v: Vec<String> = termira_config::theme::BUILTIN.iter().map(|s| s.to_string()).collect();
+        let mut custom: Vec<String> = self.cfg.themes.keys().cloned().collect();
+        custom.sort();
+        v.extend(custom);
+        v
+    }
+
+    /// Monospace font families installed, read once.
+    fn mono_fonts(&mut self) -> Vec<String> {
+        if self.mono_fonts.is_none() {
+            let mut names: Vec<String> = termira_font::discover::scan_dirs(&termira_font::discover::font_dirs()).into_iter().filter(|f| f.monospaced).map(|f| f.names.family).collect();
+            names.sort();
+            names.dedup();
+            names.insert(0, "monospace".into());
+            self.mono_fonts = Some(names);
+        }
+        self.mono_fonts.clone().unwrap_or_default()
+    }
+
+    /// Row of the setting `path` (described by `k`).
+    fn setting_row(&self, k: &Key, path: String, label: String, section: String) -> Row {
+        let now = self.setting_now(&path);
+        let value = match &now {
+            Some(termira_toml::Value::String(s)) => s.clone(),
+            Some(v) => termira_toml::inline_value(v),
+            None => String::new(),
+        };
+        let kind = match &k.kind {
+            Kind::Bool => RowKind::Bool(matches!(now, Some(termira_toml::Value::Boolean(true)))),
+            Kind::Enum(v) => RowKind::Choice(v.iter().map(|s| s.to_string()).collect()),
+            Kind::Str if is_theme_key(&path) => RowKind::Choice(self.theme_names()),
+            Kind::Str if path == "default_profile" => {
+                let mut v: Vec<String> = self.cfg.profiles.keys().cloned().collect();
+                v.sort();
+                RowKind::Choice(v)
+            }
+            Kind::Str if path.ends_with(".font_family") => RowKind::Choice(self.mono_fonts.clone().unwrap_or_else(|| vec![value.clone()])),
+            Kind::Int | Kind::Float => {
+                let int = k.kind == Kind::Int;
+                let (min, max) = (k.min.unwrap_or(0.0), k.max.unwrap_or(1_000_000.0));
+                RowKind::Num { int, min, max, step: num_step(int, min, max) }
+            }
+            _ => RowKind::Text,
+        };
+        Row { modified: self.setting_in_file(&path), key: path, label, section, value, default: k.default.display(), help: k.description.to_string(), kind }
+    }
+
+    fn button(label: &str, help: &str, cmd: Cmd) -> Row {
+        Row { key: String::new(), label: label.into(), section: String::new(), value: String::new(), default: String::new(), modified: false, help: help.into(), kind: RowKind::Button(cmd) }
+    }
+
+    /// Every page of the window.
+    pub(crate) fn settings_pages(&mut self) -> Vec<Page> {
+        self.mono_fonts();
+        let mut pages = Vec::new();
+        for (cat, keys) in schema::by_category() {
+            let mut keys: Vec<&Key> = keys.into_iter().filter(|k| plain(k)).collect();
+            // The settings people change most come first; the rest keep the order of the schema.
+            keys.sort_by_key(|k| FIRST.iter().position(|f| *f == k.path).unwrap_or(FIRST.len()));
+            let rows: Vec<Row> = keys
+                .into_iter()
+                .map(|k| {
+                    let segs: Vec<&str> = k.path.split('.').collect();
+                    let section = if segs.len() > 1 { human(segs[0]) } else { cat.title().to_string() };
+                    self.setting_row(k, k.path.to_string(), human(segs.last().copied().unwrap_or(k.path)), section)
+                })
+                .collect();
+            if !rows.is_empty() {
+                pages.push(Page { title: cat.title().to_string(), rows });
+            }
+        }
+        // Appearance first: it is the page opened most often.
+        if let Some(i) = pages.iter().position(|p| p.title == Category::Appearance.title()) {
+            let p = pages.remove(i);
+            pages.insert(0, p);
+        }
+        // One page per profile, the default one first.
+        let mut names: Vec<String> = self.cfg.profiles.keys().cloned().collect();
+        names.sort_by_key(|n| (*n != self.cfg.default_profile, n.clone()));
+        for name in names {
+            let mut rows: Vec<Row> = schema::KEYS
+                .iter()
+                .filter(|k| of_table(k, "profiles.*."))
+                .map(|k| {
+                    let path = k.path.replacen('*', &name, 1);
+                    let last = k.path.rsplit('.').next().unwrap_or(k.path);
+                    self.setting_row(k, path, human(last), String::new())
+                })
+                .collect();
+            if name != self.cfg.default_profile {
+                rows.push(Self::button(&format!("Delete profile {name}"), "Removes the profile from the configuration file (asks first).", Cmd::DeleteProfile(name.clone())));
+            }
+            pages.push(Page { title: format!("Profile: {name}"), rows });
+        }
+        // Custom themes.
+        let mut themes: Vec<String> = self.cfg.themes.keys().cloned().collect();
+        themes.sort();
+        for name in themes {
+            let rows = schema::KEYS
+                .iter()
+                .filter(|k| of_table(k, "themes.*."))
+                .map(|k| {
+                    let path = k.path.replacen('*', &name, 1);
+                    let last = k.path.rsplit('.').next().unwrap_or(k.path);
+                    self.setting_row(k, path, human(last), String::new())
+                })
+                .collect();
+            pages.push(Page { title: format!("Theme: {name}"), rows });
+        }
+        // Shortcuts: every action with its keys.
+        let rows = Action::ALL
+            .iter()
+            .map(|a| {
+                let chords = self.keymap.chords_for(*a).join(", ");
+                let path = format!("keybindings.{}", a.name());
+                Row {
+                    modified: self.setting_in_file(&path),
+                    key: path,
+                    label: a.name().to_string(),
+                    section: String::new(),
+                    value: if chords.is_empty() { "(none)".into() } else { chords },
+                    default: String::new(),
+                    help: a.doc().to_string(),
+                    kind: RowKind::Button(Cmd::EditShortcut(*a)),
+                }
+            })
+            .collect();
+        pages.push(Page { title: "Shortcuts".into(), rows });
+        // Profiles, themes and the file itself.
+        pages.push(Page {
+            title: "Profiles, themes, file".into(),
+            rows: vec![
+                Self::button("New profile…", "Creates a profile that inherits the default one; it gets a page of its own.", Cmd::NewProfile),
+                Self::button("New theme…", "Copies the active theme under a new name; its colours get a page of their own.", Cmd::NewTheme),
+                Self::button("Open the configuration file", "Opens config.toml in the default editor; changes are reloaded automatically.", Cmd::Action(Action::OpenConfig)),
+            ],
+        });
+        pages
+    }
+
+    /// Opens (or reopens, after a change) the settings window, on the page and row where it was.
+    pub(crate) fn settings_show(&mut self, status: String) {
+        let pages = self.settings_pages();
+        let mut st = self.settings_saved.take().unwrap_or_else(|| Box::new(SettingsState::new(Vec::new())));
+        st.pages = pages;
+        st.status = status;
+        st.page = st.page.min(st.pages.len().saturating_sub(1));
+        let n = st.visible().len();
+        st.sel = st.sel.min(n.saturating_sub(1));
+        st.follow();
+        self.overlay = Overlay::Settings(st);
+        self.request_redraw();
+    }
+
+    /// Writes `key = value` (TOML text; empty = back to the default), reloads, and comes back to the window.
+    pub(crate) fn settings_write(&mut self, key: &str, value: &str) {
+        let r = if value.is_empty() {
+            termira_config::edit_file::reset_key(&self.cfg_path, key).map(|_| format!("{key}: default restored"))
+        } else {
+            termira_config::edit_file::set_key(&self.cfg_path, key, value).map(|_| format!("{key} = {value}"))
+        };
+        let status = match r {
+            Ok(s) => {
+                self.reload_config(false);
+                s
+            }
+            Err(e) => format!("{key}: {}", e.lines().next().unwrap_or("invalid value")),
+        };
+        self.settings_show(status);
+    }
+
+    /// ← / → or the ‹ › arrows: previous or next value of a choice, a step on a number, a toggle on a check box.
+    fn settings_change(&mut self, st: Box<SettingsState>, dir: i32) {
+        let Some(row) = st.selected().cloned() else { return self.settings_keep(st) };
+        let value = match &row.kind {
+            RowKind::Bool(on) => (!on).to_string(),
+            RowKind::Choice(list) if !list.is_empty() => {
+                let i = list.iter().position(|v| *v == row.value);
+                let n = list.len() as i32;
+                let j = match i {
+                    Some(i) => (i as i32 + dir).rem_euclid(n),
+                    None => if dir > 0 { 0 } else { n - 1 },
+                } as usize;
+                format!("{:?}", list[j])
+            }
+            RowKind::Num { int, min, max, step } => {
+                let v = row.value.parse::<f64>().unwrap_or_else(|_| row.default.parse().unwrap_or(*min));
+                num_text(num_next(v, dir, *int, *min, *max, *step), *int)
+            }
+            _ => return self.settings_keep(st),
+        };
+        self.settings_saved = Some(st);
+        self.settings_write(&row.key, &value);
+    }
+
+    /// Enter, or a click on the value: toggles, opens the list of choices, the prompt, or runs the button.
+    fn settings_activate(&mut self, st: Box<SettingsState>) {
+        let Some(row) = st.selected().cloned() else { return self.settings_keep(st) };
+        match row.kind {
+            RowKind::Bool(_) => self.settings_change(st, 1),
+            RowKind::Choice(list) => {
+                let mut items: Vec<crate::ui::Item> = list
+                    .iter()
+                    .map(|v| crate::ui::Item::new(v.clone(), if *v == row.value { "current" } else { "" }, Cmd::PrefSet(row.key.clone(), format!("{v:?}"))))
+                    .collect();
+                items.push(crate::ui::Item::new("(default)", row.default.clone(), Cmd::PrefSet(row.key.clone(), String::new())));
+                let filtered: Vec<usize> = (0..items.len()).collect();
+                let sel = list.iter().position(|v| *v == row.value).unwrap_or(0);
+                self.settings_saved = Some(st);
+                self.overlay = Overlay::Palette { title: format!("{} (type to filter, Esc back)", row.key), query: String::new(), items, filtered, sel };
+                self.request_redraw();
+            }
+            RowKind::Num { .. } | RowKind::Text => {
+                self.settings_saved = Some(st);
+                self.pref_edit(row.key);
+            }
+            RowKind::Button(cmd) => {
+                self.settings_saved = Some(st);
+                self.run_cmd(cmd);
+            }
+        }
+    }
+
+    fn settings_reset(&mut self, st: Box<SettingsState>) {
+        let Some(row) = st.selected().cloned().filter(|r| r.modified && !r.key.is_empty()) else { return self.settings_keep(st) };
+        self.settings_saved = Some(st);
+        self.settings_write(&row.key, "");
+    }
+
+    fn settings_keep(&mut self, st: Box<SettingsState>) {
+        self.overlay = Overlay::Settings(st);
+        self.request_redraw();
+    }
+
+    /// Keyboard in the window.
+    pub(crate) fn settings_key(&mut self, mut st: Box<SettingsState>, key: Option<winit::keyboard::NamedKey>, text: Option<String>) {
+        use winit::keyboard::NamedKey as K;
+        let shift = self.mods.shift_key();
+        match key {
+            Some(K::Escape) if !st.query.is_empty() => {
+                st.query.clear();
+                st.sel = 0;
+                st.scroll = 0;
+            }
+            Some(K::Escape) => {
+                self.overlay = Overlay::None;
+                self.request_redraw();
+                return;
+            }
+            Some(K::ArrowUp) => st.move_sel(-1),
+            Some(K::ArrowDown) => st.move_sel(1),
+            Some(K::PageUp) if !st.query.is_empty() => st.move_sel(-(st.capacity.get() as i32)),
+            Some(K::PageDown) if !st.query.is_empty() => st.move_sel(st.capacity.get() as i32),
+            Some(K::PageUp) => {
+                let p = st.page.saturating_sub(1);
+                st.set_page(p);
+            }
+            Some(K::PageDown) => {
+                let p = (st.page + 1).min(st.pages.len().saturating_sub(1));
+                st.set_page(p);
+            }
+            Some(K::Tab) => {
+                let n = st.pages.len().max(1);
+                let p = if shift { (st.page + n - 1) % n } else { (st.page + 1) % n };
+                st.set_page(p);
+            }
+            Some(K::Home) => st.move_sel(-(i32::MAX / 2)),
+            Some(K::End) => st.move_sel(i32::MAX / 2),
+            Some(K::ArrowLeft) => return self.settings_change(st, -1),
+            Some(K::ArrowRight) => return self.settings_change(st, 1),
+            Some(K::Enter) => return self.settings_activate(st),
+            Some(K::Delete) => return self.settings_reset(st),
+            Some(K::Backspace) => {
+                st.query.pop();
+                st.sel = 0;
+                st.scroll = 0;
+            }
+            _ => {
+                if let Some(t) = text.filter(|t| !t.chars().any(char::is_control)) {
+                    st.query.push_str(&t);
+                    st.sel = 0;
+                    st.scroll = 0;
+                }
+            }
+        }
+        self.settings_keep(st);
+    }
+
+    /// Click in the window (`hit` under the pointer, or none: outside, which closes it).
+    pub(crate) fn settings_click(&mut self, mut st: Box<SettingsState>, hit: Option<Hit>) {
+        match hit {
+            Some(Hit::SettingsClose) | None => {
+                self.overlay = Overlay::None;
+                self.request_redraw();
+            }
+            Some(Hit::SettingsPage(i)) => {
+                st.set_page(i);
+                self.settings_keep(st);
+            }
+            Some(Hit::SettingsRow(i)) => {
+                st.sel = i;
+                self.settings_keep(st);
+            }
+            Some(Hit::SettingsValue(i)) => {
+                st.sel = i;
+                self.settings_activate(st);
+            }
+            Some(Hit::SettingsPrev(i)) => {
+                st.sel = i;
+                self.settings_change(st, -1);
+            }
+            Some(Hit::SettingsNext(i)) => {
+                st.sel = i;
+                self.settings_change(st, 1);
+            }
+            Some(Hit::SettingsReset(i)) => {
+                st.sel = i;
+                self.settings_reset(st);
+            }
+            Some(_) => self.settings_keep(st),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn steps_follow_the_range() {
+        assert_eq!(num_step(true, 0.0, 100.0), 1.0);
+        assert_eq!(num_step(true, 100.0, 16384.0), 10.0);
+        assert_eq!(num_step(true, 0.0, 10_000_000.0), 10_000.0);
+        assert_eq!(num_step(false, 0.0, 1.0), 0.05);
+        assert_eq!(num_step(false, 4.0, 72.0), 1.0);
+        assert_eq!(num_step(false, 0.5, 3.0), 0.1);
+    }
+
+    #[test]
+    fn numbers_stay_in_bounds_and_round() {
+        assert_eq!(num_next(0.95, 1, false, 0.0, 1.0, 0.05), 1.0);
+        assert_eq!(num_next(1.0, 1, false, 0.0, 1.0, 0.05), 1.0, "upper bound");
+        assert_eq!(num_next(0.1, 2, false, 0.0, 1.0, 0.1), 0.3);
+        assert_eq!(num_next(10_000.0, 1, true, 0.0, 10_000_000.0, 10_000.0), 20_000.0);
+        assert_eq!(num_next(5.0, -9, true, 0.0, 100.0, 1.0), 0.0, "lower bound");
+        assert_eq!(num_text(11.0, false), "11.0");
+        assert_eq!(num_text(0.35, false), "0.35");
+        assert_eq!(num_text(42.0, true), "42");
+    }
+
+    #[test]
+    fn labels_are_readable() {
+        assert_eq!(human("font_size"), "Font size");
+        assert_eq!(human("agents"), "Agents");
+        assert_eq!(human("ui_font_size"), "UI font size");
+        assert_eq!(human("scan_interval_ms"), "Scan interval ms");
+        assert!(is_theme_key("appearance.dark_theme") && is_theme_key("profiles.dev.theme") && !is_theme_key("appearance.padding"));
+    }
+}

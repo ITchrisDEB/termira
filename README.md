@@ -11,11 +11,11 @@
 
 <p align="center">
   <a href="#features">Features</a> ·
+  <a href="#screenshots">Screenshots</a> ·
   <a href="#installation">Installation</a> ·
   <a href="#getting-started">Getting started</a> ·
   <a href="#configuration">Configuration</a> ·
   <a href="#architecture">Architecture</a> ·
-  <a href="#project-status">Project status</a> ·
   <a href="docs/">Documentation</a>
 </p>
 
@@ -33,8 +33,9 @@ per profile, modal shortcuts, kitty-style hints.
 
 Three principles guide the project:
 
-1. **Rust only.** No native toolkit, no C or Zig library, no Python or shell script in the repository
-   (the development tools are in the `xtask` crate).
+1. **Rust only.** No native toolkit, no C or Zig library; the development tools are in the `xtask` crate. The only other
+   files are the shell-integration scripts (they run inside the user's shell), the packaging scripts and one Python
+   script kept as the source of a test font.
 2. **As few dependencies as possible.** The terminal core (`termira-term`) depends only on `libc`. The useful code taken
    from Alacritty, from `vte` and from `portable-pty` is **copied into the repository** with its license, not added as a dependency.
 3. **Traceability.** Every taken file is listed in [`VENDORED.md`](VENDORED.md) with its original commit, its license and
@@ -44,9 +45,9 @@ Three principles guide the project:
 
 | | |
 |---|---|
-| **Layout** | Tabs, nested splits with the mouse or the keyboard, movable separators, pane zoom, drag and drop to swap panes, reorder tabs with the mouse, named layouts in files |
-| **Windows** | **Several windows in a single process** (shared fonts: about 8 MiB per added window); **detachable tab** into a new window, with its running programs (`ctrl+shift+alt+t`) |
-| **Grouped input** | Pane groups, broadcast to all / to the tab / to the group with a permanent indicator, a single send per pane, confirmation before a multi-line paste |
+| **Layout** | Tabs, nested splits with the mouse or the keyboard, movable separators, pane zoom, drag and drop of panes by their title (swap, split beside another pane, into another tab or a new tab, out of the window into a new window), reorder tabs with the mouse and drag one out into a new window, named layouts in files |
+| **Windows** | **Several windows in a single process** (shared fonts: about 8 MiB per added window); **detachable tab or pane** into a new window, with its running programs and scrollback (drag it out of the window, or `ctrl+shift+alt+t`) |
+| **Grouped input** | Pane groups chosen from a list (right click → Broadcast, or `group-pane`: no name to type again), broadcast to all / to the tab / to the group with a permanent indicator, a single send per pane, confirmation before a multi-line paste |
 | **Text** | Search with **every result highlighted** (text or regex), selection **from the keyboard** (vi mode), hints (URL, emails, `file:line`, git hashes, OSC 8 links, custom rules), copy of the last command's output |
 | **Shell** | OSC 133 / OSC 7 integration with the **command line** of each block, tested on a real PTY on **bash, zsh, fish, nushell, elvish and xonsh**; prompt-to-prompt jump, new pane in the same directory |
 | **Unicode** | Character widths measured by `ucs-detect` (100% on the sample), **color emoji** (Noto Color Emoji: flags, families, skin tones), enlarged text (OSC 66), bidirectional text |
@@ -59,9 +60,22 @@ Three principles guide the project:
 | **Accessibility** | AT-SPI written by hand: text, cursor, states, selection and focus readable by screen readers |
 | **Memory** | Compacted scrollback: about **160 bytes per line** instead of 4,850 (−97%); application at idle: **90 MiB and 0% CPU** |
 | **Rendering** | Software by default; optional **GPU** engine (`--features gpu`, wgpu: Vulkan or GLES on Linux, Metal on macOS) |
+| **Settings** | A settings window (`ctrl+comma` or right click → Settings…): pages, check boxes, lists, `‹ ›` arrows, search, shortcuts; every change written into the file with its comments kept |
 
 The default shortcuts follow Terminator's when possible: [`docs/KEYBINDINGS.md`](docs/KEYBINDINGS.md)
 (all reconfigurable, several keys per action).
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/groups.png" alt="Group picker: existing groups in a list, a new name creates one" width="860"><br>
+  <em>Broadcast groups are picked from a list (<code>ctrl+shift+f9</code> or right click → Broadcast); typing a new name creates one.</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/settings.png" alt="Settings window: pages on the left, a control per setting" width="860"><br>
+  <em>The settings window: one page per section, profile and theme, a control per setting, search across every page.</em>
+</p>
 
 ## Installation
 
@@ -143,7 +157,7 @@ key = "ctrl+a"
 "new-tab"       = ["ctrl+a>c"]      # chained shortcut (ctrl+a, then c)
 ```
 
-**Every option** (100 settings, 126 actions with their default shortcuts, built-in themes) is listed in
+**Every option** (175 settings, 136 actions with their default shortcuts, built-in themes) is listed in
 [`docs/OPTIONS.md`](docs/OPTIONS.md) (and [`docs/THEMES.md`](docs/THEMES.md) for a step-by-step custom theme), generated from the schema; the same content is in `man termira.toml` and in
 [`docs/config.schema.json`](docs/config.schema.json). Sections: general, appearance (including `separator_width`, `separator_color`), profiles
 (font, size 10 pt by default, cursor, theme, opacity, contrast, scrolling, shell…), colors and themes, shortcuts (`[keybindings]`,
@@ -181,41 +195,11 @@ A Cargo workspace; each crate has a role, each file stays readable.
 
 Detail of the dependencies and of what remains to replace: [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md).
 
-## Project status
-
-| | Status |
-|---|---|
-| Windows, tabs, splits, broadcast, search, hints, vi mode, palette, sessions, `msg` | ✅ in the application |
-| Several windows in one process, detachable tabs | ✅ seen on screen under virtual KWin; closing a secondary window and the keyboard not tried |
-| Persistent terminals (`keeper` daemon, `termira-mux` as an option) | ✅ tested for real; real SSH domains not tested, no TLS |
-| Integration of the 6 shells (command line in the blocks) | ✅ tested on a real PTY in a Debian 13 container and by CI |
-| Color emoji, Unicode widths (`ucs-detect`) | ✅ seen on screen; GPU engine: silhouette only; COLRv1 not supported |
-| VT conformance (`vttest`, `termira-conformance`, fuzzing) | ✅ menus 1 to 4, 6 to 10, 11.1, 11.3, 11.5, 11.7 walked, VT100 double size done (software rendering); not done: keyboard (menu 5), DECDLD fonts, DECCIR/DECTABSR, ISO colors, xterm functions (11.8) |
-| Compacted scrollback, real load | ✅ 90 MiB and 0% CPU at idle; 10 windows: 169 MiB ([`docs/PERF.md`](docs/PERF.md)) |
-| Tests under AddressSanitizer (libraries) | ✅ 62 suites, 0 errors; full application not run under ASan |
-| GPU engine (wgpu) | ✅ tried under Wayland / Vulkan; optional |
-| Kitty / Sixel / iTerm2 images, Kitty keyboard protocol, file transfer | ✅ tried for real (Sixel verified off screen) |
-| Command blocks, triggers, global search, automatic profile, end-of-command notification | ✅ wired, seen on screen |
-| Agents (Claude Code, Codex, Gemini, OpenCode) | ✅ opt-in; idle verified on Claude Code and OpenCode, "blocked" and "working" patterns not verified |
-| `termira config`, preferences in the application (`ctrl+comma`) | ✅ live preview, shortcut editor, first-launch wizard |
-| Serial / SSH / SFTP connections | ✅ native `ssh` and `sftp`; serial tried for real |
-| tmux control mode | ✅ tried for real with tmux 3.8; windows and messages cleaned, count bounded |
-| MCP server / control API | ✅ tried with a scripted client; no off-the-shelf client tried |
-| Accessibility (AT-SPI, Linux) | ✅ verified with libatspi: [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md) |
-| Automated tests (Debian 13; also Debian 12, Ubuntu 24.04, Fedora 43) | ✅ green on all four (2026-12-02) |
-| macOS | ✅ built and run on a real Mac (Apple M3 Pro, macOS 27): tests green, CoreText text, Metal GPU, `.app` and `.dmg`; several shortcuts not tried by hand, see [`docs/MACOS.md`](docs/MACOS.md) |
-
-What has **not** been verified by hand (no simulated keyboard in the capture environment): interactive typing of chained
-shortcuts, closing a secondary window, vi mode, search bar, palette, launcher, tab drag and drop, clipboard
-history, global search, block filter and preferences (written, tested in logic, not tried on screen). Real latency
-(key → pixel) is not measured. The [roadmap](docs/ROADMAP.md)
-details what comes next and [`docs/COMMUNITY.md`](docs/COMMUNITY.md) ties each feature to requests from the other terminals' communities.
-
 ## Documentation
 
 | | |
 |---|---|
-| [`docs/ROADMAP.md`](docs/ROADMAP.md) | What comes next |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) · [`docs/COMMUNITY.md`](docs/COMMUNITY.md) | What comes next; each feature tied to requests from other terminals' communities |
 | [`docs/THEMES.md`](docs/THEMES.md) | **Creating a custom theme**: complete example, every variable, file names and locations |
 | [`docs/OPTIONS.md`](docs/OPTIONS.md) | **Every option**: settings, actions and shortcuts, themes |
 | [`docs/CONFIG.md`](docs/CONFIG.md) | Configuration files, profiles, GPU |

@@ -1,6 +1,6 @@
 pkgbase = termira
 	pkgdesc = Tiling terminal emulator written in Rust
-	pkgver = 1.1.0
+	pkgver = 1.2.0
 	pkgrel = 1
 	url = https://github.com/ITchrisDEB/termira
 	arch = x86_64
@@ -15,7 +15,7 @@ pkgbase = termira
 	optdepends = ttf-dejavu: a monospace font (any font matching "monospace" works)
 	optdepends = bash-completion: completions for bash
 	options = !lto
-	source = termira-1.1.0.tar.gz::https://github.com/ITchrisDEB/termira/archive/v1.1.0.tar.gz
+	source = termira-1.2.0.tar.gz::https://github.com/ITchrisDEB/termira/archive/v1.2.0.tar.gz
 	sha256sums = SKIP
 
 pkgname = termira

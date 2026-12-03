@@ -430,8 +430,8 @@ Apache License
 ================================================================================
 Apache License 2.0
 Used by:
-  - termira-term 1.1.0
-  - termira-vte 1.1.0
+  - termira-term 1.2.0
+  - termira-vte 1.2.0
   - ab_glyph 0.2.32 (https://github.com/alexheretic/ab-glyph)
   - ab_glyph_rasterizer 0.1.10 (https://github.com/alexheretic/ab-glyph)
   - owned_ttf_parser 0.25.1 (https://github.com/alexheretic/owned-ttf-parser)
@@ -3528,32 +3528,32 @@ SOFTWARE.
 ================================================================================
 MIT License
 Used by:
-  - termira 1.1.0 (https://github.com/ITchrisDEB/termira)
-  - termira-a11y 1.1.0
-  - termira-agent 1.1.0
-  - termira-api 1.1.0
-  - termira-args 1.1.0
-  - termira-assistant 1.1.0
-  - termira-blocks 1.1.0
-  - termira-cli 1.1.0
-  - termira-config 1.1.0
-  - termira-conformance 1.1.0
-  - termira-conn 1.1.0
-  - termira-font 1.1.0
-  - termira-gfx 1.1.0
-  - termira-ipc 1.1.0
-  - termira-json 1.1.0
-  - termira-layout 1.1.0
-  - termira-mux 1.1.0
-  - termira-plugin 1.1.0
-  - termira-shell 1.1.0
-  - termira-term 1.1.0
-  - termira-tmux 1.1.0
-  - termira-toml 1.1.0
-  - termira-unicode 1.1.0
-  - termira-vte 1.1.0
-  - termira-xfer 1.1.0
-  - xtask 1.1.0
+  - termira 1.2.0 (https://github.com/ITchrisDEB/termira)
+  - termira-a11y 1.2.0
+  - termira-agent 1.2.0
+  - termira-api 1.2.0
+  - termira-args 1.2.0
+  - termira-assistant 1.2.0
+  - termira-blocks 1.2.0
+  - termira-cli 1.2.0
+  - termira-config 1.2.0
+  - termira-conformance 1.2.0
+  - termira-conn 1.2.0
+  - termira-font 1.2.0
+  - termira-gfx 1.2.0
+  - termira-ipc 1.2.0
+  - termira-json 1.2.0
+  - termira-layout 1.2.0
+  - termira-mux 1.2.0
+  - termira-plugin 1.2.0
+  - termira-shell 1.2.0
+  - termira-term 1.2.0
+  - termira-tmux 1.2.0
+  - termira-toml 1.2.0
+  - termira-unicode 1.2.0
+  - termira-vte 1.2.0
+  - termira-xfer 1.2.0
+  - xtask 1.2.0
   - block2 0.5.1 (https://github.com/madsmtm/objc2)
   - dispatch 0.2.0 (http://github.com/SSheldon/rust-dispatch)
   - dpi 0.1.2 (https://github.com/rust-windowing/winit)

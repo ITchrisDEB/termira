@@ -177,10 +177,42 @@ pub enum DragKind {
     Scrollbar(u64),
 }
 
+/// Where a pane dragged by its title bar would land.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DropTarget {
+    /// Centre of another pane: the two panes swap places.
+    Swap(u64),
+    /// Edge of another pane: it is split there (orientation, before = left or top) and the dragged pane takes the new half.
+    Split(u64, termira_layout::Orientation, bool),
+    /// A tab of the tab bar: the pane joins that tab.
+    Tab(usize),
+    /// The `+` button: the pane gets a tab of its own.
+    NewTab,
+    /// Outside the window: another window of termira under the pointer, otherwise a new window.
+    Outside,
+}
+
+/// What was dropped outside the window.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Dragged {
+    Pane(u64),
+    Tab(usize),
+}
+
+/// A pane or tab released outside its window; `screen` is the pointer on the screen when the platform tells window
+/// positions (X11, macOS); Wayland does not, so the drop then always gives a new window.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DropOut {
+    pub what: Dragged,
+    pub screen: Option<(f64, f64)>,
+}
+
 pub struct MouseState {
     pub pos: (f32, f32),
     pub left_down: bool,
     pub drag: DragKind,
+    /// Where the left button was pressed: a pane or tab drag acts only once the pointer has left it by a few pixels.
+    pub press_pos: (f32, f32),
     pub last_click: Option<(Instant, u64, usize, usize, u8)>,
     pub hover_hint: Option<(u64, usize)>,
     pub wheel_accum: f32,
@@ -198,6 +230,10 @@ pub struct App {
     pub detach_request: bool,
     /// Pane to move into the next (`true`) or previous window (`move-pane-to-next-window` / `-prev-window`): the main loop hands it over.
     pub pane_window_request: Option<(u64, bool)>,
+    /// Pane or tab dropped outside the window with the mouse, for the main loop.
+    pub drop_out: Option<DropOut>,
+    /// Landing place of the pane being dragged, drawn during the drag.
+    pub drop_target: Option<DropTarget>,
     /// Number of windows open in this process (kept up to date by the main loop; the context menu offers the window moves when > 1).
     pub open_windows: usize,
     /// Tab and panes received from another window, to adopt at its startup instead of opening a shell.
@@ -275,6 +311,10 @@ pub struct App {
     pub pref_key: Option<String>,
     /// Configuration from before a setting preview.
     pub pref_backup: Option<termira_config::Config>,
+    /// Settings window put aside while one of its lists or prompts is open: it comes back when they close.
+    pub settings_saved: Option<Box<crate::ui::SettingsState>>,
+    /// Monospace font families installed (settings window), read once.
+    pub mono_fonts: Option<Vec<String>>,
     /// Action whose shortcuts are being edited.
     pub shortcut_action: Option<termira_config::keys::Action>,
     /// Fixed agent sidebar (`toggle-agent-sidebar` action, `agents.sidebar` setting).
@@ -290,6 +330,10 @@ pub struct App {
     /// Next attempt to start the AT-SPI server, and last publication.
     pub a11y_next: Instant,
     pub a11y_last: Instant,
+    /// Next refresh of the agents sidebar (its elapsed times), at most once a second.
+    pub agents_sidebar_next: Instant,
+    /// Last IME cursor area sent to the input method (sent again only when it moves).
+    pub ime_area: Option<(i32, i32, i32, i32)>,
     /// Last snapshot published (paused panes, OSC 200, keep their old content).
     pub a11y_prev: termira_a11y::atspi::Snapshot,
     /// File-transfer sessions (OSC 5113), one per pane, and pending approval requests.
@@ -349,6 +393,8 @@ impl App {
             new_window_request: None,
             detach_request: false,
             pane_window_request: None,
+            drop_out: None,
+            drop_target: None,
             open_windows: 1,
             adopt: None,
             pending_restore,
@@ -374,7 +420,7 @@ impl App {
             prefers_dark: true,
             font_delta: 0.0,
             mods: ModifiersState::empty(),
-            mouse: MouseState { pos: (0.0, 0.0), left_down: false, drag: DragKind::None, last_click: None, hover_hint: None, wheel_accum: 0.0, hwheel_accum: 0.0 },
+            mouse: MouseState { pos: (0.0, 0.0), left_down: false, drag: DragKind::None, press_pos: (0.0, 0.0), last_click: None, hover_hint: None, wheel_accum: 0.0, hwheel_accum: 0.0 },
             overlay: Overlay::None,
             broadcast: BroadcastMode::Off,
             hits: Vec::new(),
@@ -408,6 +454,8 @@ impl App {
             gutter_boxes: HashMap::new(),
             pref_key: None,
             pref_backup: None,
+            settings_saved: None,
+            mono_fonts: None,
             shortcut_action: None,
             sidebar_on: cfg_sidebar_on,
             sidebar_area: Px::new(0, 0, 0, 0),
@@ -416,6 +464,8 @@ impl App {
             smooth_last: Instant::now(),
             a11y: None,
             a11y_next: Instant::now(),
+            agents_sidebar_next: Instant::now(),
+            ime_area: None,
             a11y_last: Instant::now(),
             a11y_prev: Default::default(),
             xfers: std::collections::HashMap::new(),

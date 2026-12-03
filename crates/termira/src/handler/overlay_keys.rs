@@ -10,6 +10,23 @@ use crate::ui::{self, Overlay, Pending, PromptKind};
 
 impl App {
     pub(super) fn overlay_key(&mut self, ev: &KeyEvent) -> bool {
+        let r = self.overlay_key_inner(ev);
+        self.settings_return();
+        r
+    }
+
+    /// A list or prompt opened from the settings window has closed: the window comes back.
+    pub(crate) fn settings_return(&mut self) {
+        if self.settings_saved.is_some() && matches!(self.overlay, Overlay::None | Overlay::Message { .. }) {
+            let status = match &self.overlay {
+                Overlay::Message { text, .. } => text.clone(),
+                _ => String::new(),
+            };
+            self.settings_show(status);
+        }
+    }
+
+    fn overlay_key_inner(&mut self, ev: &KeyEvent) -> bool {
         let named = match &ev.logical_key {
             Key::Named(n) => Some(*n),
             _ => None,
@@ -37,7 +54,7 @@ impl App {
                 }
                 true
             }
-            Overlay::Palette { title, mut query, items, mut filtered, mut sel } => {
+            Overlay::Palette { title, mut query, mut items, mut filtered, mut sel } => {
                 let mut keep = true;
                 let mut run = None;
                 match named {
@@ -60,9 +77,7 @@ impl App {
                     }
                 }
                 if keep {
-                    let mut scored: Vec<(i32, usize)> = items.iter().enumerate().filter_map(|(i, it)| ui::fuzzy(&query, &it.label).map(|s| (s, i))).collect();
-                    scored.sort();
-                    filtered = scored.into_iter().map(|(_, i)| i).collect();
+                    filtered = ui::palette_filter(&query, &mut items);
                     sel = sel.min(filtered.len().saturating_sub(1));
                     self.overlay = Overlay::Palette { title, query, items, filtered, sel };
                 }
@@ -75,6 +90,7 @@ impl App {
                 match named {
                     Some(NamedKey::Escape) => match kind {
                         PromptKind::Pref => self.pref_cancel(),
+                        PromptKind::Shortcut if self.settings_saved.is_some() => self.settings_show(String::new()),
                         PromptKind::Shortcut => self.shortcuts_open(),
                         _ => {}
                     },
@@ -123,6 +139,10 @@ impl App {
                 } else if let Pending::ShareJoin(hub, req) = then {
                     self.share_answer(hub, req, false);
                 }
+                true
+            }
+            Overlay::Settings(st) => {
+                self.settings_key(st, named, text);
                 true
             }
             Overlay::Answer { title, lines, mut scroll } => {
@@ -241,9 +261,8 @@ impl App {
                 }
             }
             PromptKind::GroupPane => {
-                if let Some(p) = self.panes.get_mut(&f) {
-                    p.group = t;
-                }
+                self.set_focused_group(t.map(|g| g.trim().to_string()).filter(|g| !g.is_empty()));
+                return;
             }
             PromptKind::NewTheme => {
                 self.pref_create_theme(&text);

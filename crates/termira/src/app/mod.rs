@@ -19,6 +19,7 @@ mod plugins;
 mod scripting;
 pub(crate) use scripting::{plugin_dir, plugin_limits};
 mod preferences;
+mod settings;
 mod replay;
 mod a11y;
 #[cfg(unix)]
@@ -28,6 +29,7 @@ mod mux_tree;
 mod file_transfer;
 mod worktree;
 mod panes;
+mod dragdrop;
 mod search;
 mod sessions;
 mod shortcuts;

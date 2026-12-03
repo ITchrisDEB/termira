@@ -1,6 +1,6 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH TERMIRA 1 "December 2026" "termira 1.1.0" "User Commands"
+.TH TERMIRA 1 "December 2026" "termira 1.2.0" "User Commands"
 .SH NAME
 termira \- A tiling terminal emulator written in pure Rust
 .SH SYNOPSIS
@@ -335,7 +335,7 @@ Broadcast typed input to the panes of the focused pane's group (broadcast\-group
 Stop broadcasting (broadcast\-off)
 .TP
 \fBctrl+shift+f9\fR
-Put the focused pane in a named group (group\-pane)
+Put the focused pane in a group chosen from the list (typing a new name creates it) (group\-pane)
 .TP
 \fBctrl+alt+x, ctrl+shift+f2\fR
 Rename the focused pane (rename\-pane)
@@ -353,7 +353,7 @@ Open the command palette (command\-palette)
 Look back at the previous states of the pane screen (snapshots taken while output arrives) (instant\-replay)
 .TP
 \fBctrl+comma\fR
-Open the preferences: every setting of the schema, searchable, saved into the file with its comments kept (preferences)
+Open the settings window: pages, check boxes, lists and arrows, search, saved into the file with its comments kept (preferences)
 .TP
 \fBctrl+shift+u\fR
 Label every URL/path/hash on screen and open or copy one by typing its label (hints)
@@ -592,6 +592,6 @@ Print the last 50 lines of pane 3.
 \fBtermira config validate\fR
 Validate the configuration; exit status 2 on error.
 .SH VERSION
-v1.1.0
+v1.2.0
 .SH SEE ALSO
 \fBtermira.toml\fR(5), \fBtermira-msg\fR(1), \fBterminator\fR(1)

@@ -73,29 +73,35 @@ theme = "default-light"
 known only for a local terminal that launches `ssh` (not for a persistent `keeper` terminal, which does not pass the command line);
 a font override applies only to the focused pane.
 
-## Preferences in the application (`ctrl+comma`, action `preferences`)
+## Settings window (`ctrl+comma`, action `preferences`, or right click → Settings…)
 
-Every simple setting of the schema, by section, searchable as you type. For each: the current value, the default value and
-the help; `●` marks those that are written in the file. Enter opens the input (TOML: `4.0`, `true`, `"text"`; a bare word is a
-string), Enter writes into the file **keeping the comments** and reloads: theme, font or cursor change at once. An empty
-input resets the default (the key leaves the file). An invalid value (out of range, bad value of a closed list) is
-refused with the message, the file stays intact. Writes are atomic (neighboring file then rename).
+A window drawn by termira itself (no external toolkit), used with the mouse or the keyboard:
 
-**Live preview**: while typing a setting, the value is applied to the in-memory configuration (theme, font, cursor… change
-before your eyes) with nothing written; an invalid value leaves the last valid preview, Escape restores the configuration from before.
+* **Pages** on the left: the sections of the configuration (General, Appearance, Keys, Broadcast, Sessions, Hints, Drop-down
+  window, Launcher), one page per profile (`Profile: NAME`), one per custom theme (`Theme: NAME`), **Shortcuts** (every action
+  with its keys) and **Profiles, themes, file** (new profile, new theme, open `config.toml`). The settings changed most often
+  (light/dark mode, themes, interface font size, tab bar…) come first on their page.
+* **A control per kind of setting**: check box (click or Enter toggles), list of values (`‹ ›` or ← → step through it, a click
+  on the value opens the list: themes, installed monospace fonts, profiles, closed lists), number (`‹ ›` or ← → add or remove a
+  step chosen from its range, Enter types an exact value), text (click or Enter opens the input).
+* **Search**: typing searches every page at once (name, key, help); Escape clears the search, a second Escape closes.
+* `●` marks a setting written in the file; `↺` (or Delete) gives it back its default value (the key leaves the file).
+* The footer shows the key, its help, its default value, its range and the result of the last change.
 
-**Shortcut editor** (action `keys-editor`): every action with its keys, search as you type; the input takes keys
-separated by commas, `-` disables the action, an empty input restores the default keys. A key already taken by another action is
-**refused by naming it** (conflict detection). Written into `[keybindings]` keeping the comments.
+Every change is written into the file **keeping the comments**, validated by the real load (includes, `extends`, files dropped
+alongside; an invalid value is refused with its message and the file stays intact, writes are atomic), then the configuration is
+reloaded: theme, fonts or cursor change at once. While typing a value, the **live preview** applies it in memory without writing;
+Escape restores the configuration from before and comes back to the window.
 
-**Profiles and themes in the preferences**: under the simple settings, a "Profiles" section (each profile with all its settings;
-`+ New profile…` creates `[profiles.NAME]` with `extends = "default"`; `− Delete profile NAME` after confirmation) and a "Custom
-themes" section (each custom theme: colors and palette). Everything goes through the same writing that keeps the comments; the result is
-validated by the real load (includes, `extends`, files dropped alongside) before it is written. A profile defined in a file under
-`profiles/` is not deleted from here (explicit message).
+**Shortcuts**: the page lists every action with its keys; Enter or a click opens the input (keys separated by commas, `-`
+disables the action, empty restores the default). A key already taken by another action is **refused by naming it**. Also
+reachable on its own with the action `keys-editor`.
 
-Not done: creating a theme, editing layouts and key tables in the interface (to be done in the file). The interface is
-drawn by the application (no external toolkit).
+**Profiles and themes**: "New profile…" creates `[profiles.NAME]` with `extends = "default"`, "New theme…" copies the active
+theme; each gets a page of its own. A profile other than the default one has "Delete profile NAME" (after confirmation). A profile
+defined in a file under `profiles/` is not deleted from here (explicit message).
+
+Not done in the window: layouts, key tables, trigger and launcher lists (edit them in the file, "Open the configuration file").
 
 ## First-launch wizard
 

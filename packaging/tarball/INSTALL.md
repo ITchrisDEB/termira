@@ -5,8 +5,8 @@ shell completions, the desktop entry and the icons.
 
 ## Quick install
 
-    tar xzf termira-1.1.0-x86_64-linux.tar.gz
-    cd termira-1.1.0-x86_64-linux
+    tar xzf termira-1.2.0-x86_64-linux.tar.gz
+    cd termira-1.2.0-x86_64-linux
     ./install.sh                             # for you only, in ~/.local (no root needed)
     sudo ./install.sh --prefix /usr/local    # or for every user
 

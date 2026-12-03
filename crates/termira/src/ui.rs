@@ -12,9 +12,11 @@ use crate::render::{Frame, Painter, Px};
 mod agents;
 mod replay;
 mod global_search;
+pub mod settings;
 pub use agents::{draw_sidebar, AgentRow};
 pub use replay::ReplayState;
 pub use global_search::{GlobalHit, GlobalSearchState};
+pub use settings::SettingsState;
 
 /// Colours derived from the active theme for the chrome.
 #[derive(Clone, Copy)]
@@ -46,6 +48,9 @@ impl Chrome {
         }
     }
 }
+
+/// Text on an accent background.
+pub const WHITE: Rgb = Rgb(255, 255, 255);
 
 pub fn group_color(name: &str) -> Rgb {
     let mut h: u32 = 2166136261;
@@ -115,8 +120,6 @@ pub enum Cmd {
     GotoTab(usize),
     /// Go to a command block of a pane (block filter).
     GotoBlock(u64, termira_blocks::BlockId),
-    /// Edit a setting in the preferences.
-    EditPref(String),
     /// Preferences: create a profile.
     NewProfile,
     /// Preferences: create a theme (copy of the active theme).
@@ -131,6 +134,14 @@ pub enum Cmd {
     Plugin(String),
     /// Open a saved connection (title, what to launch).
     Connect(String, termira_conn::model::Launch),
+    /// Put the focused pane in a group (`None`: out of any group).
+    SetGroup(Option<String>),
+    /// Move a pane into a new window (its program and scrollback kept).
+    DetachPane(u64),
+    /// Settings: write `key = value` (value in TOML) and come back to the settings.
+    PrefSet(String, String),
+    /// Group list entry created from what is typed: a new group with that name (empty: ask for the name).
+    NewGroup(String),
 }
 
 #[derive(Debug, Clone)]
@@ -168,6 +179,32 @@ impl Item {
         self.cmd.is_some() || !self.sub.is_empty()
     }
 }
+
+/// Entries of a list that match `query`, best first. A `NewGroup` entry is a free entry: it takes the typed text as its name
+/// and comes last, shown only when the text is not already the name of a group of the list.
+pub fn palette_filter(query: &str, items: &mut [Item]) -> Vec<usize> {
+    let is_free = |it: &Item| matches!(it.cmd, Some(Cmd::NewGroup(_)));
+    let mut scored: Vec<(i32, usize)> = items.iter().enumerate().filter(|(_, it)| !is_free(it)).filter_map(|(i, it)| fuzzy(query, &it.label).map(|s| (s, i))).collect();
+    scored.sort();
+    let mut out: Vec<usize> = scored.into_iter().map(|(_, i)| i).collect();
+    if let Some(i) = items.iter().position(is_free) {
+        let q = query.trim();
+        let exists = items.iter().any(|it| matches!(&it.cmd, Some(Cmd::SetGroup(Some(g))) if g == q));
+        if q.is_empty() {
+            items[i].label = NEW_GROUP_LABEL.into();
+            items[i].cmd = Some(Cmd::NewGroup(String::new()));
+            out.push(i);
+        } else if !exists {
+            items[i].label = format!("+ New group \u{201c}{q}\u{201d}");
+            items[i].cmd = Some(Cmd::NewGroup(q.to_string()));
+            out.push(i);
+        }
+    }
+    out
+}
+
+/// Label of the free entry of the group list before anything is typed.
+pub const NEW_GROUP_LABEL: &str = "+ New group… (type its name)";
 
 /// Keys that drive the context menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -305,6 +342,8 @@ pub enum Overlay {
     Replay(Box<ReplayState>),
     /// Read-only answer of the assistant, scrollable.
     Answer { title: String, lines: Vec<String>, scroll: usize },
+    /// Settings window.
+    Settings(Box<SettingsState>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -321,6 +360,14 @@ pub enum Hit {
     Search(u64, SearchBtn),
     /// Agent sidebar row: go to the pane.
     AgentRow(u64),
+    /// Settings window: a page, a row, its value, its ‹ › arrows, its reset button, the close button.
+    SettingsPage(usize),
+    SettingsRow(usize),
+    SettingsValue(usize),
+    SettingsPrev(usize),
+    SettingsNext(usize),
+    SettingsReset(usize),
+    SettingsClose,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -620,6 +667,7 @@ pub fn draw_overlay(f: &mut Frame, p: &mut Painter, c: &Chrome, win: Px, ov: &Ov
         Overlay::Hints { .. } | Overlay::PaneSelect { .. } => {}
         Overlay::GlobalSearch(st) => global_search::draw(f, p, c, win, st),
         Overlay::Replay(st) => replay::draw(f, p, c, win, st),
+        Overlay::Settings(st) => settings::draw(f, p, c, win, st, hits),
         Overlay::Answer { title, lines, scroll } => {
             let rows = (((win.h - 40) / lh.max(1)) - 3).clamp(3, 30) as usize;
             let w = (win.w - 40).clamp(240, p.ui_cw as i32 * 104);
@@ -670,6 +718,24 @@ mod tests {
         assert!(fuzzy("xyz", "split-vertical").is_none());
         assert!(fuzzy("sv", "split-vertical").unwrap() > fuzzy("spl", "split-vertical").unwrap());
         assert_eq!(fuzzy("", "anything"), Some(0));
+    }
+
+    #[test]
+    fn group_list_offers_a_new_group_only_for_a_new_name() {
+        let mut items = vec![
+            Item::new("web", "", Cmd::SetGroup(Some("web".into()))),
+            Item::new("db", "", Cmd::SetGroup(Some("db".into()))),
+            Item::new(NEW_GROUP_LABEL, "", Cmd::NewGroup(String::new())),
+        ];
+        // Nothing typed: every group, then the entry that asks for a name.
+        assert_eq!(palette_filter("", &mut items), vec![0, 1, 2]);
+        // An existing name: no new group offered.
+        assert_eq!(palette_filter("db", &mut items), vec![1]);
+        // A new name: the free entry carries it.
+        assert_eq!(palette_filter("prod", &mut items), vec![2]);
+        assert!(matches!(&items[2].cmd, Some(Cmd::NewGroup(n)) if n == "prod"));
+        // A prefix of an existing group: the group first, the new name last.
+        assert_eq!(palette_filter("we", &mut items), vec![0, 2]);
     }
 
     #[test]

@@ -1,4 +1,4 @@
-.TH TERMIRA.TOML 5 "December 2026" "termira 1.1.0" "File Formats"
+.TH TERMIRA.TOML 5 "December 2026" "termira 1.2.0" "File Formats"
 .SH NAME
 termira.toml \- configuration file of termira
 .SH DESCRIPTION
@@ -752,7 +752,7 @@ Broadcast typed input to the panes of the focused pane's group
 Stop broadcasting
 .TP
 \fBgroup\-pane\fR
-Put the focused pane in a named group
+Put the focused pane in a group chosen from the list (typing a new name creates it)
 .TP
 \fBungroup\-pane\fR
 Remove the focused pane from its group
@@ -788,7 +788,7 @@ Run the first\-launch setup again: theme, font, shortcut style
 Open the shortcut editor: every action with its keys, conflicts detected
 .TP
 \fBpreferences\fR
-Open the preferences: every setting of the schema, searchable, saved into the file with its comments kept
+Open the settings window: pages, check boxes, lists and arrows, search, saved into the file with its comments kept
 .TP
 \fBhints\fR
 Label every URL/path/hash on screen and open or copy one by typing its label

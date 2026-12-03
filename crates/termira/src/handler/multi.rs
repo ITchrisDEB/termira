@@ -67,6 +67,28 @@ impl Multi {
             }
             // Tabs to detach: each one goes into a new window, with its live panes.
             let mut detached = Vec::new();
+            // Panes and tabs dropped outside their window with the mouse: into the window under the pointer when the platform
+            // tells where the windows are, otherwise into a new window.
+            for i in 0..n {
+                let Some(d) = self.apps[i].drop_out.take() else { continue };
+                let target = d.screen.and_then(|(sx, sy)| (0..n).find(|&j| j != i && self.apps[j].contains_screen(sx, sy)));
+                let Some((tab, panes)) = self.apps[i].take_dropped(d.what) else { continue };
+                match target {
+                    Some(j) => {
+                        if matches!(d.what, crate::app::Dragged::Pane(_)) && panes.len() == 1 {
+                            for (id, p) in panes {
+                                self.apps[j].receive_pane_at(id, p, d.screen);
+                            }
+                        } else {
+                            self.apps[j].receive_tab(tab, panes);
+                        }
+                        if let Some(w) = &self.apps[j].window {
+                            w.focus_window();
+                        }
+                    }
+                    None => detached.push((tab, panes)),
+                }
+            }
             for a in &mut self.apps {
                 if std::mem::take(&mut a.detach_request)
                     && let Some(t) = a.take_active_tab()

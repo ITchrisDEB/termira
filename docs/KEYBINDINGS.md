@@ -183,7 +183,7 @@ pane and runs the command in the new pane, right or below, in the focused pane's
 | `broadcast-tab` | Broadcast typed input to all panes of the tab |
 | `broadcast-group` | Broadcast typed input to the panes of the focused pane's group |
 | `broadcast-off` | Stop broadcasting |
-| `group-pane` | Put the focused pane in a named group |
+| `group-pane` | Put the focused pane in a group chosen from the list (typing a new name creates it) |
 | `ungroup-pane` | Remove the focused pane from its group |
 | `rename-pane` | Rename the focused pane |
 | `rename-tab` | Rename the tab |

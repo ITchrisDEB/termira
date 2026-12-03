@@ -209,15 +209,8 @@ impl App {
             Action::BroadcastTab => self.set_broadcast(BroadcastMode::Tab),
             Action::BroadcastGroup => self.set_broadcast(BroadcastMode::Group),
             Action::BroadcastOff => self.set_broadcast(BroadcastMode::Off),
-            Action::GroupPane => {
-                let cur = self.panes.get(&focus).and_then(|p| p.group.clone()).unwrap_or_default();
-                self.overlay = Overlay::Prompt { label: "Group name (empty = none)".into(), text: cur, kind: PromptKind::GroupPane };
-            }
-            Action::UngroupPane => {
-                if let Some(p) = self.panes.get_mut(&focus) {
-                    p.group = None;
-                }
-            }
+            Action::GroupPane => self.open_group_picker(),
+            Action::UngroupPane => self.set_focused_group(None),
             Action::RenamePane => {
                 let cur = self.panes.get(&focus).and_then(|p| p.custom_title.clone()).unwrap_or_default();
                 self.overlay = Overlay::Prompt { label: "Pane title (empty = automatic)".into(), text: cur, kind: PromptKind::RenamePane };

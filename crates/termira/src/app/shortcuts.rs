@@ -70,7 +70,11 @@ impl App {
         match r {
             Ok(()) => {
                 self.reload_config(false);
-                self.shortcuts_open();
+                if self.settings_saved.is_some() {
+                    self.settings_show(format!("{}: keys saved", a.name()));
+                } else {
+                    self.shortcuts_open();
+                }
             }
             Err(e) => self.shortcut_prompt(a, &format!(" — {}", e.lines().next().unwrap_or("invalid")), String::new()),
         }

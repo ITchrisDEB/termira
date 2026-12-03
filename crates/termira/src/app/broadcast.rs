@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use termira_ipc::BroadcastMode;
 
 use super::App;
-use crate::ui::{Overlay, Pending};
+use crate::ui::{Cmd, Item, Overlay, Pending};
 
 impl App {
     pub fn broadcast_targets(&self, focus: u64) -> Vec<u64> {
@@ -158,6 +158,60 @@ pub(crate) fn paste_confirmation(policy: termira_config::PasteConfirm, targets: 
         PasteConfirm::Never => None,
         PasteConfirm::Always => Some(with_notes(head)),
         PasteConfirm::Multiline => ((targets > 1 && multi) || !notes.is_empty()).then(|| with_notes(head)),
+    }
+}
+
+impl App {
+    /// Groups of the window's panes, by name, with their number of panes.
+    pub(crate) fn group_names(&self) -> Vec<(String, usize)> {
+        let mut m: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+        for g in self.panes.values().filter_map(|p| p.group.clone()) {
+            *m.entry(g).or_default() += 1;
+        }
+        m.into_iter().collect()
+    }
+
+    /// `group-pane`: list of the existing groups (type to filter; a name that is not in the list creates the group).
+    pub(crate) fn open_group_picker(&mut self) {
+        let cur = self.focused_pane().and_then(|p| p.group.clone());
+        let mut items: Vec<Item> = self
+            .group_names()
+            .into_iter()
+            .map(|(g, n)| {
+                let hint = if cur.as_deref() == Some(g.as_str()) { format!("current · {n} pane(s)") } else { format!("{n} pane(s)") };
+                Item::new(g.clone(), hint, Cmd::SetGroup(Some(g)))
+            })
+            .collect();
+        items.push(Item::new(crate::ui::NEW_GROUP_LABEL, "", Cmd::NewGroup(String::new())));
+        if cur.is_some() {
+            items.push(Item::new("No group", "leave the current group", Cmd::SetGroup(None)));
+        }
+        let filtered = crate::ui::palette_filter("", &mut items);
+        let sel = cur.as_ref().and_then(|c| filtered.iter().position(|i| matches!(&items[*i].cmd, Some(Cmd::SetGroup(Some(g))) if g == c))).unwrap_or(0);
+        self.overlay = Overlay::Palette { title: "Group (type to filter or name a new group)".into(), query: String::new(), items, filtered, sel };
+        self.request_redraw();
+    }
+
+    /// Puts the focused pane in group `g` (or out of any group) and says how to broadcast to it.
+    pub(crate) fn set_focused_group(&mut self, g: Option<String>) {
+        let Some(f) = self.focused_id() else { return };
+        if let Some(p) = self.panes.get_mut(&f) {
+            p.group = g.clone();
+        }
+        match g {
+            Some(g) => {
+                let n = self.panes.values().filter(|p| p.group.as_deref() == Some(g.as_str())).count();
+                let how = if matches!(self.broadcast, BroadcastMode::Group) {
+                    "broadcast to the group is on".to_string()
+                } else {
+                    let k = self.chords(termira_config::keys::Action::BroadcastGroup);
+                    if k.is_empty() { "broadcast to it: Broadcast ▸ To the group".into() } else { format!("broadcast to it: {k}") }
+                };
+                self.toast(format!("Group {g}: {n} pane(s) — {how}"));
+            }
+            None => self.toast("Pane out of its group"),
+        }
+        self.request_redraw();
     }
 }
 

@@ -179,7 +179,6 @@ impl App {
                 self.toast("Copied");
             }
             Cmd::GotoBlock(pane, block) => self.block_goto(pane, block),
-            Cmd::EditPref(key) => self.pref_edit(key),
             Cmd::NewProfile => self.pref_new_profile(),
             Cmd::NewTheme => self.pref_new_theme(),
             Cmd::DeleteProfile(n) => self.pref_delete_profile(n),
@@ -187,6 +186,13 @@ impl App {
             Cmd::EditShortcut(a) => self.shortcut_edit(a),
             Cmd::Plugin(c) => self.run_plugin(&c),
             Cmd::Connect(title, launch) => self.connect(title, launch),
+            Cmd::SetGroup(g) => self.set_focused_group(g),
+            Cmd::DetachPane(id) => self.drop_outside_at(crate::app::Dragged::Pane(id), None),
+            Cmd::PrefSet(key, value) => self.settings_write(&key, &value),
+            Cmd::NewGroup(name) if name.trim().is_empty() => {
+                self.overlay = Overlay::Prompt { label: "New group name".into(), text: String::new(), kind: crate::ui::PromptKind::GroupPane };
+            }
+            Cmd::NewGroup(name) => self.set_focused_group(Some(name.trim().to_string())),
             Cmd::GotoTab(i) => {
                 if i < self.ws.tabs.len() {
                     self.ws.active = i;
@@ -233,6 +239,11 @@ impl App {
                 it("Read-only", Action::ToggleReadonly).checked(readonly),
                 it("Move to a new tab", Action::MovePaneToNewTab),
             ];
+        if let Some(f) = self.focused_id()
+            && self.ws.all_panes().len() > 1
+        {
+            pane_items.push(Item::new("Detach into a new window", "or drag its title out", Cmd::DetachPane(f)));
+        }
         if self.open_windows > 1 {
             pane_items.push(it("Move to the next window", Action::MovePaneToNextWindow));
             pane_items.push(it("Move to the previous window", Action::MovePaneToPrevWindow));
@@ -262,16 +273,28 @@ impl App {
                 it("Select all", Action::SelectAll),
             ],
         ));
-        items.push(Item::submenu(
-            "Broadcast",
-            vec![
-                it("To all panes", Action::BroadcastAll).checked(bc(BroadcastMode::All)),
-                it("To the group", Action::BroadcastGroup).checked(bc(BroadcastMode::Group)),
-                it("Off", Action::BroadcastOff).checked(bc(BroadcastMode::Off)),
-                Item::separator(),
-                it("Set group…", Action::GroupPane),
-            ],
-        ));
+        let mut bc_items = vec![
+            it("To all panes", Action::BroadcastAll).checked(bc(BroadcastMode::All)),
+            it("To the tab", Action::BroadcastTab).checked(bc(BroadcastMode::Tab)),
+            it("To the group", Action::BroadcastGroup).checked(bc(BroadcastMode::Group)),
+            it("Off", Action::BroadcastOff).checked(bc(BroadcastMode::Off)),
+            Item::separator(),
+        ];
+        // Existing groups are chosen with a click: no name to type again.
+        let cur = self.focused_pane().and_then(|p| p.group.clone());
+        for (g, n) in self.group_names() {
+            let on = cur.as_deref() == Some(g.as_str());
+            bc_items.push(Item::new(format!("Group {g}"), format!("{n} pane(s)"), Cmd::SetGroup(Some(g))).checked(on));
+        }
+        bc_items.push(Item::new("New group…", self.chords(Action::GroupPane), Cmd::NewGroup(String::new())));
+        if cur.is_some() {
+            bc_items.push(Item::new("Leave the group", self.chords(Action::UngroupPane), Cmd::SetGroup(None)));
+        }
+        bc_items.push(Item::separator());
+        bc_items.push(it("Group the tab", Action::GroupTab));
+        bc_items.push(it("Group every pane", Action::GroupAll));
+        bc_items.push(it("Ungroup every pane", Action::UngroupAll));
+        items.push(Item::submenu("Broadcast", bc_items));
         items.push(Item::submenu(
             "Scrollback",
             vec![it("Scroll to top", Action::ScrollTop), it("Scroll to bottom", Action::ScrollBottom), Item::separator(), it("Clear scrollback", Action::ClearScrollback)],
@@ -284,7 +307,8 @@ impl App {
             items.push(it("Shared session guests…", Action::ShareGuests));
         }
         items.push(it("Command palette…", Action::CommandPalette));
-        items.push(it("Open the configuration", Action::OpenConfig));
+        items.push(it("Settings…", Action::Preferences));
+        items.push(it("Open the configuration file", Action::OpenConfig));
         let sel = items.iter().position(|i| i.selectable()).unwrap_or(0);
         self.overlay = Overlay::Menu { items, sel, x, y, open: None, sub_sel: 0 };
         self.request_redraw();

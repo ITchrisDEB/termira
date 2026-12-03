@@ -302,7 +302,7 @@ Each action is bound in `[keybindings]` (`"action-name" = ["ctrl+shift+x"]`, an 
 | `broadcast-tab` | — | Broadcast typed input to all panes of the tab |
 | `broadcast-group` | `alt+g` | Broadcast typed input to the panes of the focused pane's group |
 | `broadcast-off` | `alt+o` | Stop broadcasting |
-| `group-pane` | `ctrl+shift+f9` | Put the focused pane in a named group |
+| `group-pane` | `ctrl+shift+f9` | Put the focused pane in a group chosen from the list (typing a new name creates it) |
 | `ungroup-pane` | — | Remove the focused pane from its group |
 | `rename-pane` | `ctrl+alt+x`, `ctrl+shift+f2` | Rename the focused pane |
 | `rename-tab` | `ctrl+alt+a`, `ctrl+shift+f3` | Rename the tab |
@@ -314,7 +314,7 @@ Each action is bound in `[keybindings]` (`"action-name" = ["ctrl+shift+x"]`, an 
 | `connections` | — | Open the connection manager: saved SSH, serial and command connections, detected serial ports |
 | `setup-wizard` | — | Run the first-launch setup again: theme, font, shortcut style |
 | `keys-editor` | — | Open the shortcut editor: every action with its keys, conflicts detected |
-| `preferences` | `ctrl+comma` | Open the preferences: every setting of the schema, searchable, saved into the file with its comments kept |
+| `preferences` | `ctrl+comma` | Open the settings window: pages, check boxes, lists and arrows, search, saved into the file with its comments kept |
 | `hints` | `ctrl+shift+u` | Label every URL/path/hash on screen and open or copy one by typing its label |
 | `layout-launcher` | `alt+l` | Open the layout launcher |
 | `save-session` | — | Save the current session now |
