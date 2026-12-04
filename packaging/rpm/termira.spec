@@ -5,7 +5,7 @@
 %global _build_id_links none
 
 Name:           termira
-Version:        %{?pkgver}%{!?pkgver:1.2.0}
+Version:        %{?pkgver}%{!?pkgver:1.3.0}
 Release:        1%{?dist}
 Summary:        Tiling terminal emulator written in Rust
 License:        MIT
@@ -67,6 +67,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/termira.desktop
 %{_datadir}/terminfo/t/termira*
 %dir %{_datadir}/terminfo
 %changelog
+* Fri Dec 04 2026 termira contributors <noreply@example.invalid> - 1.3.0-1
+- 1.3.0: WezTerm configuration import (command and settings window), Aider agent tracking, settings search field fix.
+
 * Thu Dec 03 2026 termira contributors <noreply@example.invalid> - 1.2.0-1
 - 1.2.0: settings window, broadcast groups picked from a list, drag and drop of panes and tabs, idle CPU fix with ibus.
 

@@ -1,7 +1,7 @@
 //! Default patterns, in the same format as the user file.
 //!
-//! UNCERTAINTY: the Claude/OpenCode strings come from real runs; the Codex and
-//! Gemini ones come from their open-source code; they change without notice. Check them
+//! UNCERTAINTY: the Claude/OpenCode strings come from real runs; the Codex,
+//! Gemini and Aider ones come from their open-source code; they change without notice. Check them
 //! against the installed versions and correct them in the user's pattern
 //! file. No reliable "done" pattern exists: the end of a turn is inferred
 //! from OSC/`msg notice` hooks or from going idle after a silence
@@ -80,4 +80,24 @@ blocked = "allow once"
 blocked = "allow always"
 running = "esc interrupt"
 idle = "ctrl+p commands"
+
+# Aider (Aider-AI/aider). Strings checked against its source (main branch, 2026-12-04): io.py confirm_ask builds
+# "QUESTION (Y)es/(N)o[/(A)ll][/(S)kip all][/(D)on't ask again] [Yes]: " (anchored at the line end, so an answered
+# prompt "... [Yes]: y" no longer counts), get_input builds the prompt "> " or "<edit format>> " / "multi> ";
+# waiting.py shows "Waiting for <model>" while the LLM answers. Aider is line-based: there is no full-screen dialog.
+# Not verified against a running Aider.
+[aider]
+blocked = "(y)es/(n)o*]:$"
+running = "waiting for *"
+error = "empty response received from llm"
+error = "has hit a token limit!"
+error = "did not conform to the edit format"
+idle = "^>$"
+idle = "^> "
+idle = "^ask>"
+idle = "^architect>"
+idle = "^code>"
+idle = "^context>"
+idle = "^help>"
+idle = "^multi>"
 "#;

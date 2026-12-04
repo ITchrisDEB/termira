@@ -209,7 +209,7 @@ fn set(path: &Path, key: &str, value: &str) -> ExitCode {
 }
 
 /// Usual location of another terminal's file.
-fn default_source(format: &str) -> Option<PathBuf> {
+pub(crate) fn default_source(format: &str) -> Option<PathBuf> {
     let home = PathBuf::from(std::env::var_os("HOME")?);
     let cfg = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".config"));
     let list: Vec<PathBuf> = match format {
@@ -217,6 +217,13 @@ fn default_source(format: &str) -> Option<PathBuf> {
         "ghostty" => vec![cfg.join("ghostty/config")],
         "kitty" => vec![cfg.join("kitty/kitty.conf")],
         "terminator" => vec![cfg.join("terminator/config"), home.join(".terminator/config")],
+        // WezTerm's own search order (wezterm.org, "Configuration Files").
+        "wezterm" => {
+            let mut l: Vec<PathBuf> = std::env::var_os("WEZTERM_CONFIG_FILE").map(PathBuf::from).into_iter().collect();
+            l.push(cfg.join("wezterm/wezterm.lua"));
+            l.push(home.join(".wezterm.lua"));
+            l
+        }
         _ => vec![],
     };
     list.into_iter().find(|p| p.exists())
@@ -234,16 +241,7 @@ fn import(format: &str, file: Option<&Path>) -> ExitCode {
             return ExitCode::from(EXIT_ERROR);
         }
     };
-    let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
-    let resolver = termira_config::import::fs_resolver(&base);
-    let imported = match format {
-        "alacritty" => termira_config::import::alacritty::from_alacritty_with(&text, Some(&resolver)),
-        "ghostty" => Ok(termira_config::import::ghostty::from_ghostty_with(&text, Some(&resolver))),
-        "kitty" => Ok(termira_config::import::kitty::from_kitty_with(&text, Some(&resolver))),
-        "iterm2" => termira_config::import::iterm2::from_iterm2(&text),
-        _ => Ok(termira_config::import::from_terminator(&text)),
-    };
-    match imported {
+    match convert(format, &path, &text) {
         Ok(r) => {
             for w in &r.warnings {
                 eprintln!("termira: note: {w}");
@@ -256,6 +254,55 @@ fn import(format: &str, file: Option<&Path>) -> ExitCode {
             ExitCode::from(EXIT_USAGE)
         }
     }
+}
+
+/// Convert the text of another terminal's file (included files are read next to `path`).
+pub(crate) fn convert(format: &str, path: &Path, text: &str) -> Result<termira_config::import::Imported, String> {
+    let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    let resolver = termira_config::import::fs_resolver(&base);
+    match format {
+        "alacritty" => termira_config::import::alacritty::from_alacritty_with(text, Some(&resolver)),
+        "ghostty" => Ok(termira_config::import::ghostty::from_ghostty_with(text, Some(&resolver))),
+        "kitty" => Ok(termira_config::import::kitty::from_kitty_with(text, Some(&resolver))),
+        "iterm2" => termira_config::import::iterm2::from_iterm2(text),
+        "wezterm" => Ok(termira_config::import::wezterm::from_wezterm(text)),
+        _ => Ok(termira_config::import::from_terminator(text)),
+    }
+}
+
+/// Writes into `cfg_path` every value of an import that differs from the defaults, keeping the file's comments; a copy of the
+/// previous file goes to `config.toml.bak-import-FORMAT` first. All or nothing: on an invalid result the file is unchanged.
+/// Returns the keys written and the ones skipped (arrays of tables such as `[[launcher]]`, which `set` does not write).
+pub(crate) fn apply_import(cfg_path: &Path, fmt: &str, imported: &Config) -> Result<(Vec<String>, Vec<String>), String> {
+    let (Some(new), Some(def)) = (effective_value(imported), effective_value(&Config::default())) else {
+        return Err("cannot read the converted configuration".into());
+    };
+    let (mut a, mut b) = (Default::default(), Default::default());
+    flatten(&def, &mut Vec::new(), &mut a);
+    flatten(&new, &mut Vec::new(), &mut b);
+    let (mut pairs, mut skipped) = (Vec::new(), Vec::new());
+    for (k, v) in &b {
+        if a.get(k) == Some(v) {
+            continue;
+        }
+        if k.contains('[') {
+            skipped.push(k.clone());
+        } else {
+            pairs.push((k.clone(), v.clone()));
+        }
+    }
+    if pairs.is_empty() {
+        return Ok((Vec::new(), skipped));
+    }
+    if cfg_path.exists() {
+        let bak = cfg_path.with_file_name(format!(
+            "{}.bak-import-{fmt}",
+            cfg_path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_else(|| "config.toml".into())
+        ));
+        std::fs::copy(cfg_path, &bak).map_err(|e| format!("cannot back up to {}: {e}", bak.display()))?;
+    }
+    termira_config::edit_file::set_keys(cfg_path, &pairs)?;
+    Ok((pairs.into_iter().map(|(k, _)| k).collect(), skipped))
 }
 
 fn list_fonts() -> ExitCode {
@@ -310,4 +357,31 @@ fn list_keys(c: &Config) -> ExitCode {
         println!("{}\t{}", a.name(), km.chords_for(a).join(", "));
     }
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod import_tests {
+    use super::*;
+
+    #[test]
+    fn import_is_written_into_the_file_with_a_backup() {
+        let dir = std::env::temp_dir().join(format!("termira-import-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("config.toml");
+        std::fs::write(&cfg, "# my comment\n[appearance]\npadding = 7.0\n").unwrap();
+        let lua = "local wezterm = require 'wezterm'\nlocal act = wezterm.action\nlocal config = wezterm.config_builder()\nconfig.font_size = 13\nconfig.colors = { foreground = '#c0c0c0', background = '#101010', split = '#3daee9' }\nconfig.keys = { { key = 'e', mods = 'CTRL|SHIFT', action = act.SplitPane { direction = 'Right' } } }\nreturn config\n";
+        let r = convert("wezterm", &dir.join("wezterm.lua"), lua).unwrap();
+        let (keys, _) = apply_import(&cfg, "wezterm", &r.config).unwrap();
+        assert!(keys.iter().any(|k| k == "profiles.default.font_size"), "{keys:?}");
+        let text = std::fs::read_to_string(&cfg).unwrap();
+        assert!(text.contains("# my comment"));
+        let c = Config::parse(&text).unwrap();
+        assert_eq!(c.profiles["default"].font_size, 13.0);
+        assert_eq!(c.appearance.separator_color, "#3daee9");
+        assert_eq!(c.profiles["default"].theme.as_deref(), Some("imported-wezterm"));
+        assert!(c.keybindings["split-vertical"].contains(&"ctrl+shift+e".to_string()));
+        assert!(std::fs::read_to_string(dir.join("config.toml.bak-import-wezterm")).unwrap().contains("padding = 7.0"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

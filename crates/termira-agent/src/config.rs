@@ -1,7 +1,7 @@
 //! Pattern file in simplified TOML (data only).
 //!
 //! ```text
-//! [claude]            # section = agent identifier (claude, codex, gemini, opencode, generic)
+//! [claude]            # section = agent identifier (claude, codex, gemini, opencode, aider, generic)
 //! window = 20         # number of visible lines examined
 //! replace = true      # ignore this section's default patterns
 //! blocked = "Do you want to proceed?"   # keys: running blocked idle done error
@@ -199,7 +199,7 @@ mod tests {
     #[test]
     fn defaults_parse() {
         let c = PatternConfig::default();
-        for k in [AgentKind::ClaudeCode, AgentKind::Codex, AgentKind::Gemini, AgentKind::OpenCode, AgentKind::Generic] {
+        for k in [AgentKind::ClaudeCode, AgentKind::Codex, AgentKind::Gemini, AgentKind::OpenCode, AgentKind::Aider, AgentKind::Generic] {
             assert!(!c.set(k).unwrap().rules.is_empty(), "{k:?}");
         }
     }
@@ -322,6 +322,22 @@ mod tests {
         let c = PatternConfig::default();
         let s = l(&["Permission required", "bash: git push origin main", "  Allow once   Allow always   Reject"]);
         assert_eq!(c.detect(AgentKind::OpenCode, &s).unwrap().state, AgentState::Blocked);
+    }
+
+    #[test]
+    fn aider_states() {
+        let c = PatternConfig::default();
+        let s = l(&["src/main.rs", "Allow edits to file that has not been added to the chat?", "(Y)es/(N)o/(D)on't ask again [Yes]:"]);
+        assert_eq!(c.detect(AgentKind::Aider, &s).unwrap().state, AgentState::Blocked);
+        // Answered: the line keeps the reply, the agent is no longer blocked.
+        let a = l(&["Create new file? (Y)es/(N)o [Yes]: y", "░█        Waiting for gpt-4o"]);
+        assert_eq!(c.detect(AgentKind::Aider, &a).unwrap().state, AgentState::Running);
+        let i = l(&["Tokens: 1.2k sent, 300 received.", "────────", "> "]);
+        assert_eq!(c.detect(AgentKind::Aider, &i).unwrap().state, AgentState::Idle);
+        let k = l(&["architect> "]);
+        assert_eq!(c.detect(AgentKind::Aider, &k).unwrap().state, AgentState::Idle);
+        let e = l(&["Empty response received from LLM. Check your provider account?"]);
+        assert_eq!(c.detect(AgentKind::Aider, &e).unwrap().state, AgentState::Error);
     }
 
     #[test]

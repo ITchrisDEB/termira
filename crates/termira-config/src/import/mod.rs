@@ -14,6 +14,7 @@ pub mod report;
 pub mod terminator;
 pub mod themes;
 pub mod value;
+pub mod wezterm;
 
 use std::path::{Path, PathBuf};
 

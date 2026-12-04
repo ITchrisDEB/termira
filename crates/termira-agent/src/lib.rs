@@ -1,5 +1,5 @@
 //! Tracking of command-line agents (Claude Code, Codex CLI, Gemini CLI,
-//! OpenCode, generic) in a terminal, per pane.
+//! OpenCode, Aider, generic) in a terminal, per pane.
 //!
 //! Principles:
 //! * everything is opt-in: no LLM, no network, no telemetry;

@@ -1,4 +1,4 @@
-.TH TERMIRA.TOML 5 "December 2026" "termira 1.2.0" "File Formats"
+.TH TERMIRA.TOML 5 "December 2026" "termira 1.3.0" "File Formats"
 .SH NAME
 termira.toml \- configuration file of termira
 .SH DESCRIPTION
@@ -7,60 +7,6 @@ The configuration is a single TOML file. Every key is optional; missing keys tak
 ~/.config/termira/config.toml, or the file given by \-\-config or $TERMIRA_CONFIG. termira config init writes a commented starter file; termira config import terminator converts a Terminator configuration.
 .SH OPTIONS
 .SS General
-.TP
-\fBagents.enabled\fR
-bool; default false. Track AI agents running in panes (state dot, notifications).
-.TP
-\fBagents.desktop_notifications\fR
-bool; default true. Desktop notification through notify\-send when the window is not focused.
-.TP
-\fBagents.notify_focused_pane\fR
-bool; default false. Also notify for the focused pane while the window is active.
-.TP
-\fBagents.command_done_notify\fR
-bool; default true. Notify when a long command ends (OSC 133 D) while the window is not focused.
-.TP
-\fBagents.command_done_min_secs\fR
-integer; default 30, range 0\-86400. Minimum duration in seconds for a command end to be notified.
-.TP
-\fBagents.scan_interval_ms\fR
-integer; default 500, range 50\-60000. Minimum delay between two screen scans of a pane, in milliseconds.
-.TP
-\fBagents.idle_after_ms\fR
-integer; default 8000, range 500\-3600000. Silence after which a working agent is considered idle, in milliseconds.
-.TP
-\fBagents.sidebar\fR
-bool; default false. Show the agent sidebar at start.
-.TP
-\fBagents.click_move_cursor\fR
-bool; default true. A click on the shell input line moves the shell cursor with arrow keys.
-.TP
-\fBagents.patterns_file\fR
-string; default "". User pattern file for agent detection; empty = built\-in patterns only.
-.TP
-\fBagents.persist\fR
-bool; default false. With general.persistence = mux: a pane started directly with an agent command (claude, codex, gemini, opencode) keeps running in the multiplexer daemon when the window closes.
-.TP
-\fBassistant.enabled\fR
-bool; default false. Built\-in assistant (action \fBask\-assistant\fR). Off by default: nothing is ever sent unless you trigger the action and confirm.
-.TP
-\fBassistant.provider\fR
-ollama | openai\-compatible; default "ollama". ollama (native API) or openai\-compatible (local server or gateway). Plain HTTP only, no TLS.
-.TP
-\fBassistant.endpoint\fR
-string; default "http://127.0.0.1:11434". Server URL, http:// only (for openai\-compatible include the base path, e.g. http://127.0.0.1:8080/v1).
-.TP
-\fBassistant.model\fR
-string; default "". Model name (e.g. llama3.2); required.
-.TP
-\fBassistant.api_key_env\fR
-string; default "". Name of the environment variable holding a personal API key (never stored in the config); sent only to a loopback host. Empty = no key.
-.TP
-\fBassistant.max_lines\fR
-integer; default 80, range 1\-2000. Most lines of the selection or last command block shown in the confirmation and sent.
-.TP
-\fBassistant.timeout_secs\fR
-integer; default 60, range 1\-600. Seconds to wait for the answer.
 .TP
 \fBtriggers[].name\fR
 string; default (none). Rule name.
@@ -509,6 +455,61 @@ string; default (none). Private key or FIDO key handle given to ssh \-i (default
 .TP
 \fBdomains[].remote_command\fR
 list of strings; default []. Command run on the remote side as an argv, never through a shell; empty = \fBtermira mux proxy\fR.
+.SS Agents
+.TP
+\fBagents.enabled\fR
+bool; default false. Track AI agents running in panes (state dot, notifications).
+.TP
+\fBagents.desktop_notifications\fR
+bool; default true. Desktop notification through notify\-send when the window is not focused.
+.TP
+\fBagents.notify_focused_pane\fR
+bool; default false. Also notify for the focused pane while the window is active.
+.TP
+\fBagents.command_done_notify\fR
+bool; default true. Notify when a long command ends (OSC 133 D) while the window is not focused.
+.TP
+\fBagents.command_done_min_secs\fR
+integer; default 30, range 0\-86400. Minimum duration in seconds for a command end to be notified.
+.TP
+\fBagents.scan_interval_ms\fR
+integer; default 500, range 50\-60000. Minimum delay between two screen scans of a pane, in milliseconds.
+.TP
+\fBagents.idle_after_ms\fR
+integer; default 8000, range 500\-3600000. Silence after which a working agent is considered idle, in milliseconds.
+.TP
+\fBagents.sidebar\fR
+bool; default false. Show the agent sidebar at start.
+.TP
+\fBagents.click_move_cursor\fR
+bool; default true. A click on the shell input line moves the shell cursor with arrow keys.
+.TP
+\fBagents.patterns_file\fR
+string; default "". User pattern file for agent detection; empty = built\-in patterns only.
+.TP
+\fBagents.persist\fR
+bool; default false. With general.persistence = mux: a pane started directly with an agent command (claude, codex, gemini, opencode, aider) keeps running in the multiplexer daemon when the window closes.
+.TP
+\fBassistant.enabled\fR
+bool; default false. Built\-in assistant (action \fBask\-assistant\fR). Off by default: nothing is ever sent unless you trigger the action and confirm.
+.TP
+\fBassistant.provider\fR
+ollama | openai\-compatible; default "ollama". ollama (native API) or openai\-compatible (local server or gateway). Plain HTTP only, no TLS.
+.TP
+\fBassistant.endpoint\fR
+string; default "http://127.0.0.1:11434". Server URL, http:// only (for openai\-compatible include the base path, e.g. http://127.0.0.1:8080/v1).
+.TP
+\fBassistant.model\fR
+string; default "". Model name (e.g. llama3.2); required.
+.TP
+\fBassistant.api_key_env\fR
+string; default "". Name of the environment variable holding a personal API key (never stored in the config); sent only to a loopback host. Empty = no key.
+.TP
+\fBassistant.max_lines\fR
+integer; default 80, range 1\-2000. Most lines of the selection or last command block shown in the confirmation and sent.
+.TP
+\fBassistant.timeout_secs\fR
+integer; default 60, range 1\-600. Seconds to wait for the answer.
 .SS File structure
 .TP
 \fBversion\fR

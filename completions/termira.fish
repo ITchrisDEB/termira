@@ -390,6 +390,7 @@ complete -c termira -n '__fish_seen_subcommand_from config; and __fish_seen_subc
 complete -c termira -n '__fish_seen_subcommand_from config; and __fish_seen_subcommand_from import' -f -a 'kitty'
 complete -c termira -n '__fish_seen_subcommand_from config; and __fish_seen_subcommand_from import' -f -a 'iterm2'
 complete -c termira -n '__fish_seen_subcommand_from config; and __fish_seen_subcommand_from import' -f -a 'terminator'
+complete -c termira -n '__fish_seen_subcommand_from config; and __fish_seen_subcommand_from import' -f -a 'wezterm'
 complete -c termira -n '__fish_seen_subcommand_from config; and __fish_seen_subcommand_from list-profiles' -s g -l config -d 'Use this configuration file instead of ~/.config/termira/config.toml' -r -F
 complete -c termira -n '__fish_seen_subcommand_from config; and __fish_seen_subcommand_from list-profiles' -l socket -d 'Control socket path (default: $XDG_RUNTIME_DIR/termira.sock)' -r -F
 complete -c termira -n '__fish_seen_subcommand_from config; and __fish_seen_subcommand_from list-layouts' -s g -l config -d 'Use this configuration file instead of ~/.config/termira/config.toml' -r -F

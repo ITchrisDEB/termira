@@ -1,4 +1,4 @@
-//! Tracking of command-line agents (Claude Code, Codex, Gemini, OpenCode) in the panes.
+//! Tracking of command-line agents (Claude Code, Codex, Gemini, OpenCode, Aider) in the panes.
 //! Everything is opt-in (`[agents] enabled = true`). A pane is tracked when its foreground is a known
 //! agent; its state (running, waiting, idle, done, error) comes from analysing the visible screen and from
 //! `termira msg notice --state`. What the agent writes is untrusted data: it is analysed and

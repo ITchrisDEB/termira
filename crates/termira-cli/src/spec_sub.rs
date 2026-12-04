@@ -193,7 +193,7 @@ fn config() -> Command {
                         .positional()
                         .required()
                         .value_name("FORMAT")
-                        .possible(["alacritty", "ghostty", "kitty", "iterm2", "terminator"].into_iter().map(PossibleValue::new).collect())
+                        .possible(["alacritty", "ghostty", "kitty", "iterm2", "terminator", "wezterm"].into_iter().map(PossibleValue::new).collect())
                         .help("Terminal the file comes from"),
                 )
                 .arg(

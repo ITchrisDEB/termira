@@ -182,6 +182,7 @@ impl App {
             Cmd::NewProfile => self.pref_new_profile(),
             Cmd::NewTheme => self.pref_new_theme(),
             Cmd::DeleteProfile(n) => self.pref_delete_profile(n),
+            Cmd::ImportConfig(f) => self.settings_import(&f),
             Cmd::Wizard(step, v) => self.wizard_answer(step, &v),
             Cmd::EditShortcut(a) => self.shortcut_edit(a),
             Cmd::Plugin(c) => self.run_plugin(&c),

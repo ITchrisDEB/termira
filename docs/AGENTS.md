@@ -1,6 +1,6 @@
 # Command-line agents (crate `termira-agent`)
 
-Optional, per-pane tracking of agents such as Claude Code, Codex CLI, Gemini CLI, OpenCode or any other
+Optional, per-pane tracking of agents such as Claude Code, Codex CLI, Gemini CLI, OpenCode, Aider or any other
 interactive program. No LLM, no network, no telemetry: the crate has no dependency and only reads what
 the terminal displays. Pure logic: the time is passed as a parameter, I/O sits behind traits.
 
@@ -25,7 +25,7 @@ for good.
 ### Pattern file
 
 ```
-[claude]                      # claude, codex, gemini, opencode, generic
+[claude]                      # claude, codex, gemini, opencode, aider, generic
 window = 20                   # lines examined (1..200)
 replace = true                # ignore the section's default patterns
 blocked = "Do you want to proceed?"
@@ -39,14 +39,15 @@ running = "esc to interrupt"  # keys: running blocked idle done error (repeatabl
 The texts come from my knowledge of the interfaces (2025-2026), without having rechecked them on each version:
 Claude Code ("Do you want to proceed?", "esc to interrupt"), Codex ("Would you like to run the following
 command?", "Working (… esc to interrupt)"), Gemini ("Allow execution of", "Apply this change?", "(esc to
-cancel"), OpenCode ("Permission required", "Allow once/always"). The most fragile: OpenCode, the
+cancel"), OpenCode ("Permission required", "Allow once/always"), Aider ("(Y)es/(N)o … [Yes]:" at the end of the line,
+"Waiting for <model>", the `>` / `ask>` / `architect>` prompt). The most fragile: OpenCode, the
 `idle` patterns, and `error`. There is no reliable "finished" pattern: the end of a turn comes from the hooks or from silence.
 To validate on the versions actually installed and to correct in the user file.
 
 ## Persistence (`agents.persist`)
 
 With `general.persistence = "mux"` and `agents.enabled`, a pane started directly with an agent command (`claude`, `codex`,
-`gemini`, `opencode`) lives in the `termira-mux` daemon: closing the window leaves the agent running. On the next attach the
+`gemini`, `opencode`, `aider`) lives in the `termira-mux` daemon: closing the window leaves the agent running. On the next attach the
 snapshot restores the screen and the application finds the agent again by reading the command lines under the pane's shell
 (`/proc` on Linux, libproc on macOS), so the state dot comes back. An agent started by hand in an already persistent shell needs no option.
 Tested on a real PTY (`agent_survit_a_la_fermeture_de_la_fenetre`); the GUI cycle with a real agent has not been tried.
@@ -83,7 +84,7 @@ queue, and expose `msg notice` in `termira-cli`/`termira-ipc`. None of that is d
 ## In the application (`[agents] enabled = true`, disabled by default)
 
 * **Tracking**: a pane is tracked when its foreground is a known agent (`AgentKind::detect`: `claude`, `codex`, `gemini`,
-  `opencode`, including behind `sh` or `node …/claude-code/cli.js`). No tracking for a persistent `keeper` terminal (it does not
+  `opencode`, `aider`, including behind `sh`, `node …/claude-code/cli.js`, `python3 …/bin/aider` or `uvx aider-chat`). No tracking for a persistent `keeper` terminal (it does not
   pass the command line); `msg notice` works everywhere.
 * **Visible state**: colored dot in the pane title (running, waiting, idle, done, error), dot on the tab when an
   agent of a hidden tab is waiting, failing or finishing, and `termira msg list` / the API (`agent` = `claude:blocked`).
@@ -103,4 +104,32 @@ Pattern recheck of 2026-11-30 against the installed binaries (strings): Claude C
 "Yes, and don't ask again", "No, and tell Claude what to do differently", "usage limit reached" (the "do you want to make this edit" and "do you want to create"
 strings are no longer literal, the generic "Do you want to proceed?" covers them; "shift+tab to cycle" is assembled at run time, seen on screen); OpenCode 1.17.3 contains
 "Permission required", "Allow once", "Allow always" ("esc interrupt" and "ctrl+p commands" are built from key bindings, seen on screen only). Codex and Gemini CLI are not
-installed here, so their patterns are still unchecked.
+installed here, so their patterns are still unchecked. Aider (2026-12-04): strings read in its source (`aider/io.py` `confirm_ask` and
+`get_input`, `aider/waiting.py`); Aider is line-based (no full-screen dialog), so the question pattern is anchored at the end
+of the line: once answered (`[Yes]: y`) it no longer matches. Not checked against a running Aider.
+
+How other terminals do it (checked 2026-12-04):
+
+| Terminal | How it knows an agent's state |
+|---|---|
+| iTerm2 3.7 | Claude Code integration through its Python API (working, waiting, idle, done, error per tab) and "Set Tab Status" triggers: a regular expression on the output, like termira's patterns |
+| Warp | Claude Code: a plugin (hooks) installed from a chip; Codex: its own notification setting; OpenCode: plugin; Gemini CLI: none yet |
+| cmux | A ring on the pane for OSC 9, 99 and 777, or `cmux notify` called from the agent's hooks (`Stop`, `SubagentStop`) |
+| Ghostty, kitty | Display the agent's own OSC 9 / OSC 99 notifications; Claude Code also sends OSC 9;4 progress to Ghostty 1.2+ and iTerm2 3.6.6+ |
+| tmux dashboards (Herdr, bosun…) | Read the pane text or the foreground process, as termira does |
+
+termira takes all three routes: patterns on the screen, `termira msg notice` from a hook, and OSC 9 / 99 / 777 / 9;4.
+One catch: Claude Code chooses its notification sequence from `TERM_PROGRAM` and only knows iTerm2, kitty and Ghostty, so
+inside termira (`TERM_PROGRAM=termira`) it sends none. Use its hooks instead (`~/.claude/settings.json`):
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "termira msg notice --state working" }] }],
+    "Notification":     [{ "hooks": [{ "type": "command", "command": "termira msg notice --state waiting --title 'Claude Code'" }] }],
+    "Stop":             [{ "hooks": [{ "type": "command", "command": "termira msg notice --state done --title 'Claude Code'" }] }]
+  }
+}
+```
+
+The command runs inside the pane, so `$TERMIRA_PANE` designates the right one; outside termira the command only prints an error (the hook does not block Claude Code).

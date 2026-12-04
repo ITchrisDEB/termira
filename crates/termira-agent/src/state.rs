@@ -10,6 +10,7 @@ pub enum AgentKind {
     Codex,
     Gemini,
     OpenCode,
+    Aider,
     Generic,
 }
 
@@ -21,6 +22,7 @@ impl AgentKind {
             AgentKind::Codex => "codex",
             AgentKind::Gemini => "gemini",
             AgentKind::OpenCode => "opencode",
+            AgentKind::Aider => "aider",
             AgentKind::Generic => "generic",
         }
     }
@@ -31,6 +33,7 @@ impl AgentKind {
             AgentKind::Codex => "Codex CLI",
             AgentKind::Gemini => "Gemini CLI",
             AgentKind::OpenCode => "OpenCode",
+            AgentKind::Aider => "Aider",
             AgentKind::Generic => "Agent",
         }
     }
@@ -41,6 +44,8 @@ impl AgentKind {
             "codex" => AgentKind::Codex,
             "gemini" => AgentKind::Gemini,
             "opencode" => AgentKind::OpenCode,
+            // PyPI distribution `aider-chat`, console script `aider` (pyproject.toml of Aider-AI/aider).
+            "aider" | "aider-chat" => AgentKind::Aider,
             "generic" | "generique" => AgentKind::Generic,
             _ => return None,
         })
@@ -58,7 +63,7 @@ impl AgentKind {
             if let Some(k) = Self::from_id(base).filter(|k| *k != AgentKind::Generic) {
                 return Some(k);
             }
-            for (needle, k) in [("claude-code", AgentKind::ClaudeCode), ("@openai/codex", AgentKind::Codex), ("gemini-cli", AgentKind::Gemini), ("opencode", AgentKind::OpenCode)] {
+            for (needle, k) in [("claude-code", AgentKind::ClaudeCode), ("@openai/codex", AgentKind::Codex), ("gemini-cli", AgentKind::Gemini), ("opencode", AgentKind::OpenCode), ("aider-chat", AgentKind::Aider)] {
                 if lower.contains(needle) {
                     return Some(k);
                 }
@@ -74,7 +79,7 @@ impl AgentKind {
             }
             let base = tok.rsplit('/').next().unwrap_or(tok);
             let base = base.trim_end_matches(".js").trim_end_matches(".exe");
-            if matches!(base, "env" | "npx" | "node" | "bunx" | "pnpm" | "dlx" | "exec") {
+            if matches!(base, "env" | "npx" | "node" | "bunx" | "pnpm" | "dlx" | "exec" | "python" | "python3" | "uv" | "uvx" | "pipx" | "run") {
                 continue;
             }
             if let Some(k) = Self::from_id(base) {
@@ -290,7 +295,10 @@ mod tests {
         assert_eq!(AgentKind::from_command("/usr/bin/codex exec x"), AgentKind::Codex);
         assert_eq!(AgentKind::from_command("env FOO=1 gemini"), AgentKind::Gemini);
         assert_eq!(AgentKind::from_command("npx opencode"), AgentKind::OpenCode);
-        assert_eq!(AgentKind::from_command("aider"), AgentKind::Generic);
+        assert_eq!(AgentKind::from_command("python3 /home/u/.local/bin/aider --model x"), AgentKind::Aider);
+        assert_eq!(AgentKind::from_command("uvx aider-chat"), AgentKind::Aider);
+        assert_eq!(AgentKind::detect("/usr/bin/python3 /home/u/.local/bin/aider"), Some(AgentKind::Aider));
+        assert_eq!(AgentKind::from_command("goose"), AgentKind::Generic);
         assert_eq!(AgentKind::from_command(""), AgentKind::Generic);
     }
 

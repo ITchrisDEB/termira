@@ -93,6 +93,9 @@ fn is_theme_key(path: &str) -> bool {
     path.ends_with(".theme") || path.ends_with("_theme")
 }
 
+/// Formats offered by `Import from …` (`config import` names, label).
+const IMPORT_FORMATS: &[(&str, &str)] = &[("wezterm", "WezTerm"), ("alacritty", "Alacritty"), ("ghostty", "Ghostty"), ("kitty", "kitty"), ("terminator", "Terminator")];
+
 impl App {
     fn setting_now(&self, path: &str) -> Option<termira_toml::Value> {
         termira_toml::parse(&self.cfg.to_toml()).ok()?.get_path(path).cloned()
@@ -232,15 +235,75 @@ impl App {
             .collect();
         pages.push(Page { title: "Shortcuts".into(), rows });
         // Profiles, themes and the file itself.
-        pages.push(Page {
-            title: "Profiles, themes, file".into(),
-            rows: vec![
-                Self::button("New profile…", "Creates a profile that inherits the default one; it gets a page of its own.", Cmd::NewProfile),
-                Self::button("New theme…", "Copies the active theme under a new name; its colours get a page of their own.", Cmd::NewTheme),
-                Self::button("Open the configuration file", "Opens config.toml in the default editor; changes are reloaded automatically.", Cmd::Action(Action::OpenConfig)),
-            ],
-        });
+        let mut rows = vec![
+            Self::button("New profile…", "Creates a profile that inherits the default one; it gets a page of its own.", Cmd::NewProfile),
+            Self::button("New theme…", "Copies the active theme under a new name; its colours get a page of their own.", Cmd::NewTheme),
+            Self::button("Open the configuration file", "Opens config.toml in the default editor; changes are reloaded automatically.", Cmd::Action(Action::OpenConfig)),
+        ];
+        // Another terminal's configuration, where it is usually found (same search as `termira config import`).
+        for (fmt, name) in IMPORT_FORMATS {
+            if let Some(src) = crate::config_cmd::default_source(fmt) {
+                let mut r = Self::button(
+                    &format!("Import from {name}"),
+                    &format!(
+                        "Imports {} into config.toml (comments kept, previous file saved as config.toml.bak-import-{fmt}); what has no equivalent is listed in imported-{fmt}.toml.",
+                        src.display()
+                    ),
+                    Cmd::ImportConfig(fmt.to_string()),
+                );
+                r.value = src.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+                rows.push(r);
+            }
+        }
+        pages.push(Page { title: "Profiles, themes, file".into(), rows });
         pages
+    }
+
+    /// `Import from …`: converts the other terminal's file and writes the result into config.toml (comments kept, backup
+    /// `config.toml.bak-import-FORMAT` first), then reloads. The full report goes to `imported-FORMAT.toml` next to it.
+    pub(crate) fn settings_import(&mut self, fmt: &str) {
+        let name = IMPORT_FORMATS.iter().find(|(f, _)| *f == fmt).map_or(fmt, |(_, n)| *n);
+        let Some(src) = crate::config_cmd::default_source(fmt) else {
+            return self.settings_show(format!("no {name} configuration found"));
+        };
+        let text = match std::fs::read_to_string(&src) {
+            Ok(t) => t,
+            Err(e) => return self.settings_show(format!("cannot read {}: {e}", src.display())),
+        };
+        let r = match crate::config_cmd::convert(fmt, &src, &text) {
+            Ok(r) => r,
+            Err(e) => return self.settings_show(format!("{name}: {}", e.lines().next().unwrap_or("conversion failed"))),
+        };
+        use termira_config::import::Status;
+        let (ok, approx, none) = (r.report.count(Status::Converted), r.report.count(Status::Approximated), r.report.count(Status::Unmapped));
+        let mut out = format!(
+            "# Converted from {} ({name}) by termira {}.\n# Report of the import; the values below were written into config.toml (previous file kept as\n# config.toml.bak-import-{fmt}). termira does not read this file.\n#\n",
+            src.display(),
+            env!("CARGO_PKG_VERSION")
+        );
+        for l in r.report.render().lines() {
+            out.push_str(&format!("# {l}\n").replace("# \n", "#\n"));
+        }
+        out.push('\n');
+        out.push_str(&r.config.to_toml());
+        let dest = self.cfg_path.parent().map(|d| d.join(format!("imported-{fmt}.toml"))).unwrap_or_else(|| format!("imported-{fmt}.toml").into());
+        if let Err(e) = std::fs::write(&dest, out) {
+            return self.settings_show(format!("cannot write {}: {e}", dest.display()));
+        }
+        let applied = crate::config_cmd::apply_import(&self.cfg_path, fmt, &r.config);
+        let report = dest.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+        match applied {
+            Ok((keys, _)) if keys.is_empty() => self.settings_show(format!("{name}: nothing differs from the defaults, config.toml unchanged (report: {report})")),
+            Ok((keys, skipped)) => {
+                self.reload_config(false);
+                let extra = if skipped.is_empty() { String::new() } else { format!(", {} list entries not written", skipped.len()) };
+                self.settings_show(format!(
+                    "{name} imported: {} settings written to config.toml ({ok} converted, {approx} approximated, {none} not translated{extra}); backup config.toml.bak-import-{fmt}, report {report}",
+                    keys.len()
+                ));
+            }
+            Err(e) => self.settings_show(format!("{name}: not imported, config.toml unchanged: {} (report: {report})", e.lines().next().unwrap_or("error"))),
+        }
     }
 
     /// Opens (or reopens, after a change) the settings window, on the page and row where it was.
@@ -394,6 +457,8 @@ impl App {
     /// Click in the window (`hit` under the pointer, or none: outside, which closes it).
     pub(crate) fn settings_click(&mut self, mut st: Box<SettingsState>, hit: Option<Hit>) {
         match hit {
+            // The search field and the empty parts of the window: nothing to do, the window stays (typing searches).
+            Some(Hit::SettingsSearch | Hit::SettingsPanel) => self.settings_keep(st),
             Some(Hit::SettingsClose) | None => {
                 self.overlay = Overlay::None;
                 self.request_redraw();

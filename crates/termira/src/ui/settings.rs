@@ -158,6 +158,7 @@ pub fn draw(f: &mut Frame, p: &mut Painter, c: &Chrome, win: Px, st: &SettingsSt
     let search = Px::new(sx, r.y + 4, (close.x - sx - 12).max(cw * 10), lh - 4);
     f.fill(search, c.bg, 255);
     f.outline(search, c.border, 255);
+    hits.push((search, Hit::SettingsSearch));
     let shown = if st.query.is_empty() { "Type to search every setting…".to_string() } else { format!("{}▏", st.query) };
     p.text(f, search.x + 8, search.y + 2, &p.fit(&shown, search.w - 16), if st.query.is_empty() { c.muted } else { c.fg }, search);
     let top = r.y + lh + 6;
@@ -289,6 +290,8 @@ pub fn draw(f: &mut Frame, p: &mut Painter, c: &Chrome, win: Px, st: &SettingsSt
     }
     let keys = "↑↓ select · ←→ change · Enter edit/toggle · Del reset · Tab/PgUp/PgDn page · type to search · Esc close";
     p.text(f, foot.x + 6, foot.y + 4 + (lh - 4) * 2, &p.fit(keys, foot.w - 12), c.muted, foot);
+    // Last: a click inside the window but on no control keeps it open (only a click outside closes it).
+    hits.push((r, Hit::SettingsPanel));
 }
 
 #[cfg(test)]

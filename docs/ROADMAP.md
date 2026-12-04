@@ -11,6 +11,8 @@ What the community asks for and where termira stands: [`COMMUNITY.md`](COMMUNITY
 4. **Daemon**: native SSH client (today the system `ssh` is launched); TLS for `termira-mux` as an application layer.
 5. **Interface**: several windows in a single process (today `new-window` launches a process); editing layouts and key tables, and
    creating a theme, in the interface; git worktrees and the agent diff view.
-6. **Agents**: "blocked" and "working" default patterns to confirm on real model turns; Codex and Gemini CLI patterns unchecked.
+6. **Agents**: "blocked" and "working" default patterns to confirm on real model turns; Codex, Gemini CLI and Aider patterns unchecked (taken from their source).
 7. **Packages**: aarch64 builds, AppStream metainfo, Flatpak and Homebrew (prepared, not built), AUR publication.
 8. **macOS**: notarization, font smoothing settings, session restore and command palette to try by hand (see [`MACOS.md`](MACOS.md)).
+9. **Memory**: ~100 MB resident at idle, three quarters of it font data read whole into memory (see [`PERF.md`](PERF.md)):
+   map font files instead, load fallback faces on demand.

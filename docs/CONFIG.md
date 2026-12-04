@@ -44,8 +44,21 @@ been removed in favor of these subcommands. `--config FILE` (or `-g`, or `$TERMI
 | `config get KEY` | Effective value of a key, for example `appearance.padding` |
 | `config set KEY VALUE` | Writes a key **keeping comments and formatting**; refuses (file unchanged) an unknown key or an invalid value |
 | `config path` / `config init` | Path of the file; commented starter file (never overwrites) |
-| `config import FORMAT [FILE]` | Converts Alacritty, Ghostty, kitty, iTerm2 or Terminator to TOML on standard output; notes about what has no equivalent go to standard error |
+| `config import FORMAT [FILE]` | Converts Alacritty, Ghostty, kitty, iTerm2, Terminator or WezTerm to TOML on standard output; notes about what has no equivalent go to standard error |
 | `config list-profiles`, `list-layouts`, `list-themes`, `list-keys`, `list-actions`, `list-fonts` | Lists |
+
+From the settings window (page "Profiles, themes, file", "Import from …", one entry per configuration found where that
+terminal keeps it), the import is applied: every converted value that differs from the defaults is written into
+`config.toml`, comments kept, after a copy of the previous file to `config.toml.bak-import-FORMAT`; the report goes to
+`imported-FORMAT.toml`. All or nothing: if the result would be invalid, `config.toml` is left unchanged.
+
+WezTerm: `wezterm.lua` is a Lua program and termira runs no Lua. The importer reads the literal assignments
+(`config.font_size = 12`, `config.keys = { ... }`, `table.insert(config.keys, ...)`, `return { ... }`) and the calls
+`wezterm.font`, `wezterm.font_with_fallback` and `wezterm.action.*`; a value computed at run time (function, condition,
+concatenation, `wezterm.on` handler, `require`d module) is reported as not translated. `color_scheme` maps to a built-in
+theme of the same name only (Tokyo Night, Catppuccin, Dracula, Gruvbox, Nord, One Dark, Solarized, Tango); for another
+scheme, import its file with `termira theme import`. WezTerm's `SplitHorizontal` (new pane on the right) is termira's
+`split-vertical`, and `SplitVertical` is `split-horizontal`.
 
 Not done: import of themes alone (the functions exist in `termira-config`, the command does not), the value of a key of an
 array of tables (`config set` writes simple values).
@@ -77,9 +90,9 @@ a font override applies only to the focused pane.
 
 A window drawn by termira itself (no external toolkit), used with the mouse or the keyboard:
 
-* **Pages** on the left: the sections of the configuration (General, Appearance, Keys, Broadcast, Sessions, Hints, Drop-down
-  window, Launcher), one page per profile (`Profile: NAME`), one per custom theme (`Theme: NAME`), **Shortcuts** (every action
-  with its keys) and **Profiles, themes, file** (new profile, new theme, open `config.toml`). The settings changed most often
+* **Pages** on the left: the sections of the configuration (Appearance, General, Keys, Broadcast, Sessions, Hints, Drop-down
+  window, Launcher, Agents), one page per profile (`Profile: NAME`), one per custom theme (`Theme: NAME`), **Shortcuts** (every action
+  with its keys) and **Profiles, themes, file** (new profile, new theme, open `config.toml`, import from another terminal). The settings changed most often
   (light/dark mode, themes, interface font size, tab bar…) come first on their page.
 * **A control per kind of setting**: check box (click or Enter toggles), list of values (`‹ ›` or ← → step through it, a click
   on the value opens the list: themes, installed monospace fonts, profiles, closed lists), number (`‹ ›` or ← → add or remove a

@@ -626,7 +626,7 @@ _termira() {
         'termira__config__set') opts='-g --config --socket -h --help -V --version'; words='' ;;
         'termira__config__path') opts='-g --config --socket -h --help -V --version'; words='' ;;
         'termira__config__init') opts='-g --config --socket -h --help -V --version'; words='' ;;
-        'termira__config__import') opts='-g --config --socket -h --help -V --version'; words='alacritty ghostty kitty iterm2 terminator' ;;
+        'termira__config__import') opts='-g --config --socket -h --help -V --version'; words='alacritty ghostty kitty iterm2 terminator wezterm' ;;
         'termira__config__list_profiles') opts='-g --config --socket -h --help -V --version'; words='' ;;
         'termira__config__list_layouts') opts='-g --config --socket -h --help -V --version'; words='' ;;
         'termira__config__list_actions') opts='-g --config --socket -h --help -V --version'; words='' ;;

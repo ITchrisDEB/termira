@@ -11,7 +11,7 @@
           "type": "boolean",
           "description": "A click on the shell input line moves the shell cursor with arrow keys.",
           "default": true,
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "command_done_min_secs": {
           "type": "integer",
@@ -19,25 +19,25 @@
           "maximum": 86400.0,
           "description": "Minimum duration in seconds for a command end to be notified.",
           "default": 30,
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "command_done_notify": {
           "type": "boolean",
           "description": "Notify when a long command ends (OSC 133 D) while the window is not focused.",
           "default": true,
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "desktop_notifications": {
           "type": "boolean",
           "description": "Desktop notification through notify-send when the window is not focused.",
           "default": true,
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "enabled": {
           "type": "boolean",
           "description": "Track AI agents running in panes (state dot, notifications).",
           "default": false,
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "idle_after_ms": {
           "type": "integer",
@@ -45,25 +45,25 @@
           "maximum": 3600000.0,
           "description": "Silence after which a working agent is considered idle, in milliseconds.",
           "default": 8000,
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "notify_focused_pane": {
           "type": "boolean",
           "description": "Also notify for the focused pane while the window is active.",
           "default": false,
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "patterns_file": {
           "type": "string",
           "description": "User pattern file for agent detection; empty = built-in patterns only.",
           "default": "",
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "persist": {
           "type": "boolean",
-          "description": "With general.persistence = mux: a pane started directly with an agent command (claude, codex, gemini, opencode) keeps running in the multiplexer daemon when the window closes.",
+          "description": "With general.persistence = mux: a pane started directly with an agent command (claude, codex, gemini, opencode, aider) keeps running in the multiplexer daemon when the window closes.",
           "default": false,
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "scan_interval_ms": {
           "type": "integer",
@@ -71,13 +71,13 @@
           "maximum": 60000.0,
           "description": "Minimum delay between two screen scans of a pane, in milliseconds.",
           "default": 500,
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "sidebar": {
           "type": "boolean",
           "description": "Show the agent sidebar at start.",
           "default": false,
-          "x-category": "General"
+          "x-category": "Agents"
         }
       },
       "additionalProperties": false
@@ -283,19 +283,19 @@
           "type": "string",
           "description": "Name of the environment variable holding a personal API key (never stored in the config); sent only to a loopback host. Empty = no key.",
           "default": "",
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "enabled": {
           "type": "boolean",
           "description": "Built-in assistant (action `ask-assistant`). Off by default: nothing is ever sent unless you trigger the action and confirm.",
           "default": false,
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "endpoint": {
           "type": "string",
           "description": "Server URL, http:// only (for openai-compatible include the base path, e.g. http://127.0.0.1:8080/v1).",
           "default": "http://127.0.0.1:11434",
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "max_lines": {
           "type": "integer",
@@ -303,20 +303,20 @@
           "maximum": 2000.0,
           "description": "Most lines of the selection or last command block shown in the confirmation and sent.",
           "default": 80,
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "model": {
           "type": "string",
           "description": "Model name (e.g. llama3.2); required.",
           "default": "",
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "provider": {
           "type": "string",
           "enum": ["ollama", "openai-compatible"],
           "description": "ollama (native API) or openai-compatible (local server or gateway). Plain HTTP only, no TLS.",
           "default": "ollama",
-          "x-category": "General"
+          "x-category": "Agents"
         },
         "timeout_secs": {
           "type": "integer",
@@ -324,7 +324,7 @@
           "maximum": 600.0,
           "description": "Seconds to wait for the answer.",
           "default": 60,
-          "x-category": "General"
+          "x-category": "Agents"
         }
       },
       "additionalProperties": false

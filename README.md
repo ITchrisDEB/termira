@@ -56,11 +56,11 @@ Three principles guide the project:
 | **Connections** | SSH and SFTP through the system's **native** programs (`ssh`, `sftp`: keys, agent, `ProxyJump` and `~/.ssh/config` as they are), serial port, terminfo install on a remote host |
 | **Ergonomics** | Command palette, launcher (commands, hosts from `~/.ssh/config`, layouts), *leader* key and modal key tables, chained shortcuts (`ctrl+a>c`), clipboard history, rich copy (`copy-html` / `copy_rich`: plain text + styled `text/html`), automatic light/dark theme, guaranteed minimum contrast, background image (PNG/JPEG, theme packs) |
 | **Control** | `termira msg …`: list, split, send text, read a pane's screen, open a window, run an action, over a Unix socket; MCP server for agents |
-| **Agents** | Per-pane state for Claude Code, Codex, Gemini CLI and OpenCode (opt-in), notifications, git worktrees per task |
+| **Agents** | Per-pane state for Claude Code, Codex, Gemini CLI, OpenCode and Aider (opt-in), notifications, git worktrees per task |
 | **Accessibility** | AT-SPI written by hand: text, cursor, states, selection and focus readable by screen readers |
 | **Memory** | Compacted scrollback: about **160 bytes per line** instead of 4,850 (−97%); application at idle: **90 MiB and 0% CPU** |
 | **Rendering** | Software by default; optional **GPU** engine (`--features gpu`, wgpu: Vulkan or GLES on Linux, Metal on macOS) |
-| **Settings** | A settings window (`ctrl+comma` or right click → Settings…): pages, check boxes, lists, `‹ ›` arrows, search, shortcuts; every change written into the file with its comments kept |
+| **Settings** | A settings window (`ctrl+comma` or right click → Settings…): pages, check boxes, lists, `‹ ›` arrows, search, agents, shortcuts, import from WezTerm, Alacritty, Ghostty, kitty or Terminator; every change written into the file with its comments kept |
 
 The default shortcuts follow Terminator's when possible: [`docs/KEYBINDINGS.md`](docs/KEYBINDINGS.md)
 (all reconfigurable, several keys per action).
@@ -109,6 +109,7 @@ termira --persistent                      # shells that survive the window closi
 termira --restore                         # find the previous session again, history included
 termira config init                       # writes a commented config.toml
 termira config import terminator > ~/.config/termira/config.toml
+termira config import wezterm             # TOML of ~/.config/wezterm/wezterm.lua on stdout, report on stderr
 eval "$(termira shell-integration bash)"  # prompts, current directory, last output (bash, zsh, fish;
                                                 # nushell, elvish and xonsh are injected automatically)
 
@@ -163,7 +164,7 @@ key = "ctrl+a"
 (font, size 10 pt by default, cursor, theme, opacity, contrast, scrolling, shell…), colors and themes, shortcuts (`[keybindings]`,
 modal tables, `leader`, chains `ctrl+a>c`), broadcast, sessions, hints, drop-down window, layouts, launcher, agents.
 See [`docs/CONFIG.md`](docs/CONFIG.md) for the examples. `termira config validate` validates, `config show --effective` shows the effective
-configuration, `config import <format>` converts an Alacritty, Ghostty, kitty, iTerm2 or Terminator configuration.
+configuration, `config import <format>` converts an Alacritty, Ghostty, kitty, iTerm2, Terminator or WezTerm configuration.
 
 ## Architecture
 

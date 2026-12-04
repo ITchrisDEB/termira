@@ -5,6 +5,33 @@
 test, and must come with a versioned migration (`version = N` in the file, backup `NAME.bak-vN` before rewriting) and a line
 in the "Default value changes" section below. Added settings keep the previous behavior by default.
 
+## 1.3.0 (2026-12-04)
+
+### New
+
+- **WezTerm configuration import**: `termira config import wezterm [FILE]` reads `wezterm.lua` (found like WezTerm does:
+  `$WEZTERM_CONFIG_FILE`, `~/.config/wezterm/wezterm.lua`, `~/.wezterm.lua`). termira embeds no Lua: the literal part of the
+  file is translated — `config.KEY = VALUE` on the `wezterm.config_builder()` object or a returned table, font, size, colour
+  scheme (when a built-in theme has the same name), `colors`, padding, opacity, tab bar, cursor, shell, environment, window
+  size, leader key and `keys` (split, focus, resize, zoom, tabs, copy/paste, font size, search, scrolling...). Functions,
+  `wezterm.on` handlers and `require`d modules are listed as not translated.
+- **Import from the settings window**: Settings → "Profiles, themes, file" offers "Import from WezTerm / Alacritty / Ghostty /
+  kitty / Terminator" for each configuration found where that terminal keeps it. Every converted value that differs from
+  the defaults is written into `config.toml` (comments kept, previous file saved as `config.toml.bak-import-FORMAT`) and
+  applied at once; the report of what has no equivalent goes to `imported-FORMAT.toml`.
+- **Aider** joins the tracked agents (Claude Code, Codex, Gemini CLI, OpenCode): detected behind `python3 …/aider` or
+  `uvx aider-chat`, blocked on its `(Y)es/(N)o … [Yes]:` questions, working while « Waiting for <model> » shows, idle at
+  its `>` prompt. Patterns from Aider's source, not yet checked against a running Aider.
+
+- **Agents page** in the settings window: the `agents.*` and `assistant.*` settings leave "General" for a page of their own.
+- `docs/AGENTS.md`: how other terminals track agents (iTerm2, Warp, cmux, Ghostty, kitty) and a ready-made Claude Code
+  hook configuration (`termira msg notice`), needed because Claude Code sends no OSC notification to a terminal it does not know.
+
+### Fixed
+
+- Settings window: a click in the search field closed the window (any click on an empty spot of the window did); only a
+  click outside it or on `✕` closes it now.
+
 ## 1.2.0 (2026-12-03)
 
 ### New

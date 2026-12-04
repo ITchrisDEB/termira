@@ -119,3 +119,21 @@ Measured by sampling `/proc/PID` every 2 s during a scenario: idle, `seq 1 30000
 **Bug found and fixed**: each window reread and duplicated the fonts (parsed by fontdue and termira-font): 10 windows cost **1,118 MiB**. A process-wide cache (`FONT_CACHE`, `SHAPE_CACHE`) now shares them: **169 MiB**, seven times less.
 
 Memory errors: library tests (`termira-term`, `termira-unicode`, `termira-gfx`, `termira-font`, `termira-xfer`, `termira-blocks`, `termira-tmux`, `termira-mux`, `termira-conn`, `termira-conformance`, `termira-layout`, `termira-agent`) under AddressSanitizer (Rust nightly, leak detection included): 62 suites, 0 error. The `unsafe` blocks (about sixty, mostly `pty`, `keeper`, serial binding, daemon) are therefore exercised by these tests with no error detected; the full application itself has not been run under AddressSanitizer.
+
+## Memory of the application at idle (2026-12-04, release binary, one window, one shell, empty configuration)
+
+Resident memory (`VmRSS`) four seconds after start, three runs each, KDE Plasma Wayland, x86_64:
+
+| Build | RSS | of which heap |
+|---|---|---|
+| 1.2.0 (installed package) | 102.4 MB | — |
+| 1.3.0 | 102.5 MB | 75.6 MB |
+| 1.3.0, `scrollback_lines = 0` | 102.5 MB | 75.7 MB |
+| 1.3.0, no tab bar, no title bars, no accessibility | 102.5 MB | 75.7 MB |
+| 1.3.0, `font_family = "DejaVu Sans Mono"` | 92.5 MB | 65.5 MB |
+| 1.3.0, `renderer = "software"` | 102.6 MB | — |
+
+1.3.0 adds nothing measurable (+0.1 MB: the WezTerm importer and the Aider patterns are only in the binary). The heap is
+mostly font data: font files are read whole into memory (`Font::from_bytes(std::fs::read(…))`), and the face chosen for
+`monospace` plus its fallbacks weigh tens of megabytes; scrollback, renderer and interface elements barely count at start.
+Next step (roadmap): map font files instead of reading them, and load fallback faces only when a missing glyph asks for one.

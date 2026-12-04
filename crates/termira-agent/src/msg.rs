@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! termira msg notice [--pane N] [--state running|blocked|idle|done|error]
-//!                          [--title TITLE] [--agent claude|codex|gemini|opencode|generic]
+//!                          [--title TITLE] [--agent claude|codex|gemini|opencode|aider|generic]
 //!                          [--] TEXT...
 //! ```
 //! The transport to the terminal (IPC socket) is not here.

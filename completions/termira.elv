@@ -1317,6 +1317,7 @@ set edit:completion:arg-completer[termira] = {|@words|
             candidate 'kitty' ''
             candidate 'iterm2' ''
             candidate 'terminator' ''
+            candidate 'wezterm' ''
         }
         &'termira;config;list-profiles'= {
             candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'

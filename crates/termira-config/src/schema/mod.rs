@@ -122,6 +122,8 @@ pub enum Category {
     Quake,
     Layouts,
     Launcher,
+    /// Tracking of command-line agents (`agents.*`) and the built-in assistant (`assistant.*`).
+    Agents,
     /// Keys handled before deserialisation: `version`, `include`, `extends`, `auto_profile`.
     Meta,
 }
@@ -139,6 +141,7 @@ impl Category {
         Category::Quake,
         Category::Layouts,
         Category::Launcher,
+        Category::Agents,
         Category::Meta,
     ];
     pub fn title(self) -> &'static str {
@@ -154,6 +157,7 @@ impl Category {
             Category::Quake => "Drop-down window",
             Category::Layouts => "Layouts",
             Category::Launcher => "Launcher",
+            Category::Agents => "Agents",
             Category::Meta => "File structure",
         }
     }

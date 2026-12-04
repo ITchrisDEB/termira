@@ -1336,7 +1336,7 @@ _termira__config__import() {
         '--help[Print help]' \
         '-V[Print version]' \
         '--version[Print version]' \
-        ':FORMAT:(alacritty ghostty kitty iterm2 terminator)' \
+        ':FORMAT:(alacritty ghostty kitty iterm2 terminator wezterm)' \
         '::FILE:_files'
 }
 

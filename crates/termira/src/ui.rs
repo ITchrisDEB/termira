@@ -126,6 +126,8 @@ pub enum Cmd {
     NewTheme,
     /// Preferences: delete a profile.
     DeleteProfile(String),
+    /// Settings: convert another terminal's configuration (format name) into a file next to config.toml.
+    ImportConfig(String),
     /// Answer to a first-run wizard question (step, value).
     Wizard(u8, String),
     /// Edit the shortcuts of an action.
@@ -368,6 +370,10 @@ pub enum Hit {
     SettingsNext(usize),
     SettingsReset(usize),
     SettingsClose,
+    /// The search field: typing already searches, a click only must not close the window.
+    SettingsSearch,
+    /// Anywhere else inside the window (pushed last): a click there keeps the window open.
+    SettingsPanel,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
