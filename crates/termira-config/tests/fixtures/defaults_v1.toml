@@ -30,6 +30,7 @@ mux_tls_allow_clients = []
 [appearance]
 color_mode = "auto"
 renderer = "auto"
+gpu = "auto"
 text_engine = "fontdue"
 dark_theme = "default-dark"
 light_theme = "default-light"
@@ -114,6 +115,7 @@ line_height = 1.0
 cursor_shape = "block"
 cursor_blink = false
 opacity = 1.0
+opacity_cells = false
 minimum_contrast = 1.0
 scrollback_lines = 10000
 shell_args = []

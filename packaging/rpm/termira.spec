@@ -5,7 +5,7 @@
 %global _build_id_links none
 
 Name:           termira
-Version:        %{?pkgver}%{!?pkgver:1.3.0}
+Version:        %{?pkgver}%{!?pkgver:1.4.0}
 Release:        1%{?dist}
 Summary:        Tiling terminal emulator written in Rust
 License:        MIT
@@ -19,11 +19,16 @@ Requires:       hicolor-icon-theme
 Recommends:     fontconfig
 Recommends:     dejavu-sans-mono-fonts
 Recommends:     libxkbcommon
+Recommends:     libxkbcommon-x11
 Recommends:     libwayland-client
 Recommends:     libX11
+# GPU renderer (loaded at run time; the CPU renderer takes over without them).
+Recommends:     vulkan-loader
+Recommends:     libglvnd-egl
+Recommends:     mesa-vulkan-drivers
 
 %description
-termira is a GPU-optional terminal emulator with tabs, splits, a multiplexer
+termira is a GPU-accelerated terminal emulator with tabs, splits, a multiplexer
 daemon, shell integration and a command-line control interface.
 
 %prep
@@ -67,6 +72,13 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/termira.desktop
 %{_datadir}/terminfo/t/termira*
 %dir %{_datadir}/terminfo
 %changelog
+* Mon Dec 07 2026 termira contributors <noreply@example.invalid> - 1.4.0-1
+- 1.4.0: Agent menu (launch Claude Code, Codex, Gemini, OpenCode, Aider and others), translucent CPU renderer on Wayland,
+  macOS title bar follows the terminal opacity, clear error when libxkbcommon-x11 is missing.
+
+* Sun Dec 06 2026 termira contributors <noreply@example.invalid> - 1.3.1-1
+- 1.3.1: GPU renderer by default on the GPU that drives the screen, window opacity slider, blur, automatic contrast, termira gpu.
+
 * Fri Dec 04 2026 termira contributors <noreply@example.invalid> - 1.3.0-1
 - 1.3.0: WezTerm configuration import (command and settings window), Aider agent tracking, settings search field fix.
 

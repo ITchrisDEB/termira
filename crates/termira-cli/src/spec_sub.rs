@@ -6,7 +6,7 @@ use crate::enums::ShellArg;
 use crate::spec_msg;
 
 pub fn subcommands() -> Vec<Command> {
-    vec![spec_msg::msg(), completions(), keeper(), mux(), plugin(), shell_integration(), man(), config(), terminfo()]
+    vec![spec_msg::msg(), completions(), keeper(), mux(), plugin(), shell_integration(), man(), config(), terminfo(), gpu()]
 }
 
 fn mux() -> Command {
@@ -106,6 +106,10 @@ fn shell_integration() -> Command {
 Add `eval \"$(termira shell-integration bash)\"` to your shell start-up file",
         )
         .arg(Arg::new("shell").positional().required().help("Target shell").values_of::<ShellArg>())
+}
+
+fn gpu() -> Command {
+    Command::new("gpu").about("List the GPUs, the graphics API of each and whether the window can be translucent with it (opens a hidden window)")
 }
 
 fn man() -> Command {

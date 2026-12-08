@@ -89,4 +89,4 @@ Cargo caches and podman volumes. Run them sequentially.
 ### Status
 
 Verified (podman, x86_64): every Linux package is built, installed in a fresh container and started. Not done: aarch64 build, AppStream metainfo,
-GPU feature (`--features gpu`) variant, signing, update information (zsync).
+signing, update information (zsync).

@@ -37,6 +37,39 @@ impl Px {
     pub fn new(x: i32, y: i32, w: i32, h: i32) -> Px {
         Px { x, y, w, h }
     }
+
+    /// This rectangle without the `holes`, as rectangles that do not overlap (horizontal bands). A translucent window paints its
+    /// background only around the panes: each pane paints its own, and two layers of 50 % would make 75 %.
+    pub fn minus(self, holes: &[Px]) -> Vec<Px> {
+        let holes: Vec<Px> = holes.iter().filter(|h| h.w > 0 && h.h > 0).copied().collect();
+        let mut ys = vec![self.y, self.y + self.h];
+        for h in &holes {
+            ys.extend([h.y.clamp(self.y, self.y + self.h), (h.y + h.h).clamp(self.y, self.y + self.h)]);
+        }
+        ys.sort_unstable();
+        ys.dedup();
+        let mut out = Vec::new();
+        for band in ys.windows(2) {
+            let (y0, y1) = (band[0], band[1]);
+            if y1 <= y0 {
+                continue;
+            }
+            let mut cover: Vec<(i32, i32)> = holes.iter().filter(|h| h.y <= y0 && h.y + h.h >= y1).map(|h| (h.x, h.x + h.w)).collect();
+            cover.sort_unstable();
+            let mut x = self.x;
+            for (a, b) in cover {
+                if a > x {
+                    out.push(Px::new(x, y0, a.min(self.x + self.w) - x, y1 - y0));
+                }
+                x = x.max(b);
+            }
+            if x < self.x + self.w {
+                out.push(Px::new(x, y0, self.x + self.w - x, y1 - y0));
+            }
+        }
+        out.retain(|r| r.w > 0 && r.h > 0);
+        out
+    }
     pub fn contains(&self, x: f32, y: f32) -> bool {
         x >= self.x as f32 && x < (self.x + self.w) as f32 && y >= self.y as f32 && y < (self.y + self.h) as f32
     }
@@ -59,6 +92,29 @@ pub enum DrawCmd {
 /// Identity of a glyph bitmap: (cache generation, data pointer, width, height).
 pub type GlyphKey = (u64, usize, usize, usize);
 
+
+#[cfg(test)]
+mod minus_tests {
+    use super::Px;
+
+    #[test]
+    fn rect_minus_panes_covers_the_rest_once() {
+        let win = Px::new(0, 0, 100, 50);
+        let panes = [Px::new(10, 10, 40, 30), Px::new(55, 10, 40, 30)];
+        let parts = win.minus(&panes);
+        let area: i32 = parts.iter().map(|r| r.w * r.h).sum();
+        assert_eq!(area, 100 * 50 - 2 * 40 * 30);
+        for y in 0..50 {
+            for x in 0..100 {
+                let n = parts.iter().filter(|r| x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h).count();
+                let hole = panes.iter().any(|r| x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+                assert_eq!(n, usize::from(!hole), "({x},{y})");
+            }
+        }
+        assert_eq!(win.minus(&[]), vec![win]);
+        assert!(win.minus(&[win]).is_empty());
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -94,7 +150,7 @@ mod tests {
             let area = Px::new(0, 0, (p.cw * 10) as i32, (p.ch * 2) as i32);
             let mut f = Frame::new(area.w as usize, area.h as usize);
             let st = PaneStyle {
-                theme: &th, opacity: 255, min_contrast: 1.0, bold_is_bright: false, focused: false, cursor_on: false, cursor_shape: None,
+                theme: &th, opacity: 255, opacity_cells: false, min_contrast: 1.0, bold_is_bright: false, focused: false, cursor_on: false, cursor_shape: None,
                 dim: 0.0, padding: 0, matches: &[], marks: &[], current_match: None, hints: &[], hovered_hint: None, flash: false, scrollbar: false, hoff: 0, bg: None,
             };
             draw_term(&mut f, p, &t, area, &st);
@@ -159,7 +215,7 @@ mod tests {
         let area = Px::new(0, 0, (p.cw * 40) as i32, (p.ch * 6) as i32);
         let mut f = Frame::new(area.w as usize, area.h as usize);
         let st = PaneStyle {
-            theme: &th, opacity: 255, min_contrast: 1.0, bold_is_bright: false, focused: true, cursor_on: true, cursor_shape: None,
+            theme: &th, opacity: 255, opacity_cells: false, min_contrast: 1.0, bold_is_bright: false, focused: true, cursor_on: true, cursor_shape: None,
             dim: 0.0, padding: 0, matches: &[], marks: &[], current_match: None, hints: &[], hovered_hint: None, flash: false, scrollbar: false, hoff: 0, bg: None,
         };
         draw_term(&mut f, &mut p, &t, area, &st);
@@ -186,7 +242,7 @@ mod tests {
         let area = Px::new(0, 0, (p.cw * 20) as i32, (p.ch * 4) as i32);
         let mut f = Frame::new(area.w as usize, area.h as usize);
         let st = PaneStyle {
-            theme: &th, opacity: 255, min_contrast: 1.0, bold_is_bright: false, focused: true, cursor_on, cursor_shape: None,
+            theme: &th, opacity: 255, opacity_cells: false, min_contrast: 1.0, bold_is_bright: false, focused: true, cursor_on, cursor_shape: None,
             dim: 0.0, padding: 0, matches: &[], marks: &[], current_match: None, hints: &[], hovered_hint: None, flash: false, scrollbar: false, hoff: 0, bg: None,
         };
         draw_term(&mut f, &mut p, &t, area, &st);
@@ -260,7 +316,7 @@ mod tests {
         let area = Px::new(0, 0, (p.cw * 12) as i32, (p.ch * 8) as i32);
         let mut f = Frame::new(area.w as usize, area.h as usize);
         let st = PaneStyle {
-            theme: &th, opacity: 255, min_contrast: 1.0, bold_is_bright: false, focused: true, cursor_on: false, cursor_shape: None,
+            theme: &th, opacity: 255, opacity_cells: false, min_contrast: 1.0, bold_is_bright: false, focused: true, cursor_on: false, cursor_shape: None,
             dim: 0.0, padding: 0, matches: &[], marks: &[], current_match: None, hints: &[], hovered_hint: None, flash: false, scrollbar: false, hoff: 0, bg: None,
         };
         draw_term(&mut f, &mut p, &t, area, &st);
@@ -329,7 +385,7 @@ mod tests {
         let area = Px::new(0, 0, (p.cw as usize * cols) as i32, (p.ch as usize * rows) as i32);
         let mut f = Frame::new(area.w as usize, area.h as usize);
         let st = PaneStyle {
-            theme: &th, opacity: 255, min_contrast: 1.0, bold_is_bright: false, focused: true, cursor_on: true, cursor_shape: None,
+            theme: &th, opacity: 255, opacity_cells: false, min_contrast: 1.0, bold_is_bright: false, focused: true, cursor_on: true, cursor_shape: None,
             dim: 0.0, padding: 0, matches: &[], marks: &[], current_match: None, hints: &[], hovered_hint: None, flash: false, scrollbar: false, hoff: 0, bg: None,
         };
         // First draw: fills the glyph cache (counted separately).
@@ -358,7 +414,7 @@ mod tests {
         let red = |hoff: usize, p: &mut Painter| -> (usize, bool) {
             let mut f = Frame::new(area.w as usize, area.h as usize);
             let st = PaneStyle {
-                theme: &th, opacity: 255, min_contrast: 1.0, bold_is_bright: false, focused: false, cursor_on: false, cursor_shape: None,
+                theme: &th, opacity: 255, opacity_cells: false, min_contrast: 1.0, bold_is_bright: false, focused: false, cursor_on: false, cursor_shape: None,
                 dim: 0.0, padding: 0, matches: &[], marks: &[], current_match: None, hints: &[], hovered_hint: None, flash: false, scrollbar: false, hoff, bg: None,
             };
             draw_term(&mut f, p, &t, area, &st);

@@ -18,6 +18,12 @@ impl App {
             self.frame.resize(w, h);
             self.layout();
         }
+        // Wayland blur region follows the window size (nothing is sent when it did not change).
+        #[cfg(all(unix, not(target_os = "macos")))]
+        if matches!(self.blur, Some(Some(_))) {
+            let on = self.wants_blur();
+            self.sync_background_effect(on);
+        }
         // Pull the big pieces out of self so drawing can borrow the rest freely.
         let Some(mut painter) = self.painter.take() else { return };
         let mut frame = std::mem::replace(&mut self.frame, Frame::new(0, 0));
@@ -38,7 +44,15 @@ impl App {
         let chrome = self.chrome;
         let prof_focus = self.focused_id().map(|i| self.profile_of(i)).unwrap_or_else(|| self.cfg.profile(None).clone());
         let opacity = (self.cli.opacity.unwrap_or(prof_focus.opacity) * 255.0).round() as u8;
-        frame.fill(Px::new(0, 0, w as i32, h as i32), theme.background, opacity);
+        let whole = Px::new(0, 0, w as i32, h as i32);
+        if opacity == 255 {
+            frame.fill(whole, theme.background, opacity);
+        } else {
+            let holes: Vec<Px> = self.ws.tabs.get(self.ws.active).map(|t| t.panes()).unwrap_or_default().iter().filter_map(|id| self.pane_boxes.get(id).map(|b| b.1)).collect();
+            for r in whole.minus(&holes) {
+                frame.fill(r, theme.background, opacity);
+            }
+        }
 
         // Tab bar
         if self.tab_bar_visible() && self.tab_area.h > 0 {
@@ -127,7 +141,8 @@ impl App {
                 bg: bg_layer.as_deref(),
                 theme: &pth,
                 opacity: (self.cli.opacity.unwrap_or(prof.opacity) * 255.0).round() as u8,
-                min_contrast: prof.minimum_contrast,
+                opacity_cells: prof.opacity_cells,
+                min_contrast: crate::app::effective_contrast(prof.minimum_contrast, self.cli.opacity.unwrap_or(prof.opacity), self.cfg.appearance.blur),
                 bold_is_bright: prof.bold_is_bright,
                 focused: is_focus && self.focused,
                 cursor_on: !prof.cursor_blink || blink_on || !is_focus,
@@ -346,6 +361,11 @@ impl App {
             g.resize(w as u32, h as u32);
             g.render(&mut frame, [0.0, 0.0, 0.0, 0.0]);
         }
+        // Every shared-memory buffer still held by the compositor: this frame is dropped, drawn again on the next turn.
+        #[cfg(target_os = "linux")]
+        let dropped = self.shm.as_mut().is_some_and(|shm| !shm.present(&frame.pix, w as u32, h as u32, opacity == 255));
+        #[cfg(not(target_os = "linux"))]
+        let dropped = false;
         if let Some(surface) = &mut self.surface
             && let (Some(nw), Some(nh)) = (std::num::NonZeroU32::new(w as u32), std::num::NonZeroU32::new(h as u32))
                 && surface.resize(nw, nh).is_ok()
@@ -359,6 +379,9 @@ impl App {
         self.frame = frame;
         self.painter = Some(painter);
         self.redraw = false;
+        if dropped {
+            self.request_redraw();
+        }
         if status_changed {
             self.layout();
         }

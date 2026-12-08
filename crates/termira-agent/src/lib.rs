@@ -19,6 +19,7 @@ pub mod context;
 pub mod defaults;
 pub mod diff;
 pub mod guard;
+pub mod launch;
 pub mod msg;
 pub mod notify;
 pub mod osc;

@@ -369,6 +369,12 @@ impl App {
     }
 
     pub(super) fn on_release(&mut self, button: MouseButton) {
+        if button == MouseButton::Left && self.mouse.drag == DragKind::Slider {
+            self.mouse.drag = DragKind::None;
+            self.mouse.left_down = false;
+            self.slider_end();
+            return;
+        }
         let (x, y) = self.mouse.pos;
         let drag = std::mem::replace(&mut self.mouse.drag, DragKind::None);
         if button == MouseButton::Left {
@@ -421,6 +427,10 @@ impl App {
     pub(super) fn on_cursor_moved(&mut self, x: f32, y: f32) {
         let moved = self.mouse.pos != (x, y);
         self.mouse.pos = (x, y);
+        if self.mouse.drag == DragKind::Slider {
+            self.slider_move(x);
+            return;
+        }
         // Context menu and palette: the line under the mouse takes the selection.
         if moved && matches!(self.overlay, Overlay::Menu { .. } | Overlay::Palette { .. }) {
             let hover = self.hit_at(x, y);
@@ -513,6 +523,7 @@ impl App {
                     }
                 icon = CursorIcon::Grabbing;
             }
+            DragKind::Slider => {}
             DragKind::None => {
                 if self.separators.iter().any(|(_, r)| Px::new(r.x - 3, r.y - 3, r.w + 6, r.h + 6).contains(x, y)) {
                     let vertical = self.separators.iter().find(|(_, r)| Px::new(r.x - 3, r.y - 3, r.w + 6, r.h + 6).contains(x, y)).map(|(s, _)| s.orientation == Orientation::Vertical).unwrap_or(true);

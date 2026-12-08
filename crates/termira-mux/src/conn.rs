@@ -204,7 +204,7 @@ fn spawn_into(
     let id = inner.alloc_pane();
     let pane = match Pane::spawn(id, spec, inner.cfg.scrollback, None, inner.exit_hook()) {
         Ok(p) => p,
-        Err(e) => return Msg::err(ErrCode::Io, format!("lancement impossible : {e}")),
+        Err(e) => return Msg::err(ErrCode::Io, format!("cannot start: {e}")),
     };
     let placed = {
         let mut st = inner.state.lock().unwrap();
@@ -455,7 +455,7 @@ fn handle(inner: &Arc<Inner>, me: &ClientHandle, guest: Option<&Grant>, req: u32
                     }
                     Msg::Ok
                 }
-                Err(e) => Msg::err(ErrCode::Io, format!("lancement impossible : {e}")),
+                Err(e) => Msg::err(ErrCode::Io, format!("cannot start: {e}")),
             }
         }
         Request::SaveNow => match inner.save() {

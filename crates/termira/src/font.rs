@@ -80,7 +80,7 @@ mod nocoretext {
 mod nocosmic {
     use std::path::PathBuf;
     /// Same shape as the real one; never built.
-    #[allow(dead_code)]
+    #[allow(dead_code)] // matched by `font.rs`, never built without the `cosmic` feature
     pub enum Raster {
         Mask { w: usize, h: usize, left: i32, bottom: i32, data: Vec<u8> },
         Color { w: usize, h: usize, rgba: Vec<u8> },

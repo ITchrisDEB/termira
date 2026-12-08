@@ -1,4 +1,4 @@
-.TH TERMIRA.TOML 5 "December 2026" "termira 1.3.0" "File Formats"
+.TH TERMIRA.TOML 5 "December 2026" "termira 1.4.0" "File Formats"
 .SH NAME
 termira.toml \- configuration file of termira
 .SH DESCRIPTION
@@ -109,7 +109,7 @@ bool; default true. Reload the configuration automatically when the file changes
 number; default 5.0, range 0\-50. Width in pixels of the command\-block gutter (0 = off).
 .TP
 \fBappearance.blur\fR
-bool; default false. Blur the desktop behind a translucent window (when the compositor supports it).
+bool; default false. Blur the desktop behind a translucent window (profile opacity below 1), when the desktop supports it: KDE Plasma, GNOME 51+, niri (Wayland), KDE (X11), macOS.
 .TP
 \fBappearance.smooth_scroll\fR
 bool; default false. Spread mouse\-wheel scrolling over a few frames instead of one jump.
@@ -124,7 +124,7 @@ string; default "". Background image (PNG or baseline JPEG) drawn under the text
 center | fit | fill | tile; default "fill". Placement of the background image: center, fit (inside, aspect kept), fill (cover, cropped) or tile.
 .TP
 \fBappearance.background_opacity\fR
-number; default 1.0, range 0\-1. Weight of the background image against the theme background (0 = invisible, 1 = full).
+number; default 1.0, range 0\-1. Weight of the background image against the theme background (0 = invisible, 1 = full). Not the window transparency: that is the profile opacity.
 .TP
 \fBappearance.background_tint\fR
 number; default 0.5, range 0\-1. How much of the theme background is laid back over the image so text stays readable (0 = none, 1 = image hidden).
@@ -145,7 +145,10 @@ integer; default 240, range 20\-2000. Width in columns of a pane in horizontal\-
 auto | dark | light; default "auto". auto follows the desktop light/dark preference.
 .TP
 \fBappearance.renderer\fR
-auto | gpu | software; default "auto". Renderer; gpu needs a build with the gpu feature.
+auto | gpu | software; default "auto". Renderer: auto (GPU when one is usable, else the CPU), gpu or software.
+.TP
+\fBappearance.gpu\fR
+string; default "auto". Which GPU draws the window: auto (the one driving the screen), integrated, discrete, or part of the adapter name (\fBtermira debug gpu\fR lists them). Read when a window opens.
 .TP
 \fBappearance.text_engine\fR
 fontdue | cosmic; default "fontdue". Text engine: fontdue (rasteriser, ligatures and emoji by termira\-font) or cosmic (cosmic\-text: shaping, swash rasteriser, colour outlines; needs a build with the cosmic feature, else fontdue is used). Read at start\-up.
@@ -206,7 +209,10 @@ bool; default false. Blink the cursor.
 string; default (none). Theme name; overrides [appearance] when set.
 .TP
 \fBprofiles.*.opacity\fR
-number; default 1.0, range 0\-1. Background opacity (real alpha on compositors).
+number; default 1.0, range 0\-1. Window opacity: 1 = opaque, lower lets the desktop show through (text stays opaque). Below 0.85 the text contrast is raised automatically. Blur: appearance.blur.
+.TP
+\fBprofiles.*.opacity_cells\fR
+bool; default false. Cells with an explicit background colour (Neovim, tmux status bars) follow the opacity too; off: they stay opaque.
 .TP
 \fBprofiles.*.minimum_contrast\fR
 number; default 1.0, range 1\-21. Minimum WCAG contrast ratio between text and background (1 = off).
@@ -554,6 +560,7 @@ cursor_shape = Block
 cursor_blink = false
 theme = None
 opacity = 1.0
+opacity_cells = false
 minimum_contrast = 1.0
 scrollback_lines = 10000
 shell = None
@@ -970,6 +977,15 @@ Move the focused pane, with its running program, into the active tab of the prev
 .TP
 \fBreload\-config\fR
 Reload the configuration file
+.TP
+\fBincrease\-opacity\fR
+Make the window more opaque by 5 % (profile opacity, written to the file)
+.TP
+\fBdecrease\-opacity\fR
+Make the window more transparent by 5 % (profile opacity, written to the file)
+.TP
+\fBreset\-opacity\fR
+Profile opacity back to its default (opaque)
 .TP
 \fBopen\-config\fR
 Open the configuration file in the default editor

@@ -222,6 +222,8 @@ pub struct Profile {
     pub theme: Option<String>,
     /// Background opacity 0.0..=1.0 (real alpha on Wayland/X11 compositors).
     pub opacity: f32,
+    /// Cells with an explicit background colour (Neovim, tmux) follow `opacity` too; off: they stay opaque.
+    pub opacity_cells: bool,
     /// Minimum WCAG contrast ratio enforced between text and background (1.0 = off).
     pub minimum_contrast: f32,
     pub scrollback_lines: usize,
@@ -279,6 +281,7 @@ impl Default for Profile {
             cursor_blink: false,
             theme: None,
             opacity: 1.0,
+            opacity_cells: false,
             minimum_contrast: 1.0,
             scrollback_lines: 10_000,
             shell: None,
@@ -320,6 +323,8 @@ pub struct Appearance {
     pub color_mode: ColorMode,
     /// auto | gpu | software (gpu needs a build with `--features gpu`).
     pub renderer: Renderer,
+    /// Which GPU: auto (the one driving the screen) | integrated | discrete | part of the adapter name.
+    pub gpu: String,
     /// fontdue | cosmic (cosmic needs a build with `--features cosmic`); read at start-up.
     pub text_engine: TextEngine,
     pub dark_theme: String,
@@ -365,6 +370,7 @@ impl Default for Appearance {
         Appearance {
             color_mode: ColorMode::Auto,
             renderer: Renderer::Auto,
+            gpu: "auto".into(),
             text_engine: TextEngine::Fontdue,
             dark_theme: "default-dark".into(),
             light_theme: "default-light".into(),
@@ -887,7 +893,7 @@ termira_toml::toml_enum!(CloseOnExit { Always = "always", Clean = "clean", Never
 
 termira_toml::toml_struct_default!(Profile {
     font_family: String, font_size: f32, line_height: f32, cursor_shape: CursorShape, cursor_blink: bool,
-    theme: Option<String>, opacity: f32, minimum_contrast: f32, scrollback_lines: usize,
+    theme: Option<String>, opacity: f32, opacity_cells: bool, minimum_contrast: f32, scrollback_lines: usize,
     shell: Option<String>, shell_args: Vec<String>, login_shell: bool, cwd: String,
     env: BTreeMap<String, String>, bell: BellMode, copy_on_select: bool, copy_rich: bool, paste_on_middle_click: bool,
     osc52_write: bool, osc52_read: bool, word_chars: String, title_template: String,
@@ -895,7 +901,7 @@ termira_toml::toml_struct_default!(Profile {
     close_on_exit: CloseOnExit, persistent: bool, badge: String, badge_style: BadgeStyle,
 });
 termira_toml::toml_struct_default!(Appearance {
-    color_mode: ColorMode, renderer: Renderer, text_engine: TextEngine, dark_theme: String, light_theme: String, tab_bar: TabBar,
+    color_mode: ColorMode, renderer: Renderer, gpu: String, text_engine: TextEngine, dark_theme: String, light_theme: String, tab_bar: TabBar,
     pane_titlebars: bool, scrollbar: ScrollbarMode, separator_width: f32, separator_color: String, padding: f32, block_gutter: f32, block_timestamps: bool, line_timestamps: bool, horizontal_scroll_columns: u32, ruler_column: u32, smooth_scroll: bool, blur: bool, borderless: bool,
     background_image: String, background_layout: BackgroundLayout, background_opacity: f32, background_tint: f32, shader: String,
     ui_font_size: f32, window_width: u32, window_height: u32,

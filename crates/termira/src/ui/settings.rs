@@ -57,11 +57,32 @@ pub struct SettingsState {
     pub status: String,
     /// Rows that fit in the list, measured at the last drawing.
     pub capacity: Cell<usize>,
+    /// Slider being dragged: its track (the value follows the pointer, written once on release).
+    pub slider: Option<Px>,
+}
+
+/// Bounds and step of a row drawn as a slider: decimals between 0 and 1 (opacities, weights, dimming).
+pub fn slider_of(kind: &RowKind) -> Option<(f64, f64)> {
+    match *kind {
+        RowKind::Num { int: false, min, max, .. } if min >= 0.0 && max <= 1.0 && max > min => Some((min, max)),
+        _ => None,
+    }
+}
+
+/// Value under the pointer at `x` on a slider track, rounded to the hundredth.
+pub fn slider_value(track: Px, x: f32, min: f64, max: f64) -> f64 {
+    let t = ((x - track.x as f32) / track.w.max(1) as f32).clamp(0.0, 1.0) as f64;
+    ((min + t * (max - min)) * 100.0).round() / 100.0
+}
+
+/// Text of a slider value: a percentage for 0..1.
+pub fn slider_text(v: f64, min: f64, max: f64) -> String {
+    if min == 0.0 && max == 1.0 { format!("{:.0} %", v * 100.0) } else { format!("{v:.2}") }
 }
 
 impl SettingsState {
     pub fn new(pages: Vec<Page>) -> SettingsState {
-        SettingsState { pages, page: 0, sel: 0, scroll: 0, query: String::new(), status: String::new(), capacity: Cell::new(12) }
+        SettingsState { pages, page: 0, sel: 0, scroll: 0, query: String::new(), status: String::new(), capacity: Cell::new(12), slider: None }
     }
 
     /// Visible rows as (page, row): the page, or the search results across every page.
@@ -220,6 +241,24 @@ pub fn draw(f: &mut Frame, p: &mut Painter, c: &Chrome, win: Px, st: &SettingsSt
         let ctrl = Px::new(line.x + list.w - ctrl_w - reset_w - 8, line.y + 2, ctrl_w, lh - 4);
         let txt = p.fit(&control_text(row), ctrl.w - 8);
         match &row.kind {
+            k if slider_of(k).is_some() => {
+                let (min, max) = slider_of(k).unwrap_or((0.0, 1.0));
+                let v = row.value.parse::<f64>().or_else(|_| row.default.parse::<f64>()).unwrap_or(max).clamp(min, max);
+                let label = slider_text(v, min, max);
+                let val_w = cw * 6;
+                let track = Px::new(ctrl.x + cw, ctrl.y, (ctrl.w - val_w - cw * 2).max(cw * 4), ctrl.h);
+                let mid = track.y + track.h / 2;
+                let fill = ((v - min) / (max - min) * track.w as f64).round() as i32;
+                f.fill(Px::new(track.x, mid - 2, track.w, 4), c.border, 255);
+                f.fill(Px::new(track.x, mid - 2, fill, 4), c.accent, 255);
+                let knob = Px::new(track.x + fill - 4, track.y + 2, 8, track.h - 4);
+                f.fill(knob, c.accent, 255);
+                f.outline(knob, c.fg, 255);
+                let tw = p.text_width(&label);
+                p.text(f, ctrl.x + ctrl.w - tw - 4, ctrl.y + 2, &label, c.fg, ctrl);
+                // A little wider than the track so the ends are easy to reach.
+                hits.push((Px::new(track.x - cw, ctrl.y, track.w + cw * 2, ctrl.h), Hit::SettingsSlider(vi, track)));
+            }
             RowKind::Choice(_) | RowKind::Num { .. } => {
                 f.fill(ctrl, c.bg, 255);
                 f.outline(ctrl, c.border, 255);
@@ -279,7 +318,9 @@ pub fn draw(f: &mut Frame, p: &mut Painter, c: &Chrome, win: Px, st: &SettingsSt
         let mut line2 = String::new();
         if !row.key.is_empty() {
             line2 = format!("default: {}", if row.default.is_empty() { "(none)" } else { &row.default });
-            if let RowKind::Num { min, max, .. } = row.kind {
+            if slider_of(&row.kind).is_some() {
+                line2.push_str("   drag the slider, or ←→");
+            } else if let RowKind::Num { min, max, .. } = row.kind {
                 line2.push_str(&format!("   range: {min} … {max}"));
             }
         }

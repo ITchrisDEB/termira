@@ -48,8 +48,9 @@ naga = { version = "30", optional = true, default-features = false, features = [
 wgpu = { version = "30", optional = true, default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "gles"] }
 
 [features]
-default = []
-# Optional GPU rendering (wgpu). Off by default to keep the dependency tree small.
+default = ["gpu"]
+# GPU rendering (wgpu: Vulkan, then OpenGL ES; Metal on macOS), on by default. Vulkan and EGL are loaded at run time: without
+# them, or without a usable GPU, the CPU renderer takes over. `--no-default-features` builds the CPU renderer only.
 gpu = ["dep:wgpu", "dep:naga"]
 # Optional text engine based on cosmic-text (MIT OR Apache-2.0).
 cosmic = ["dep:cosmic-text"]
@@ -58,11 +59,18 @@ cosmic = ["dep:cosmic-text"]
 libc = "0.2"
 termira-mux.workspace = true
 
+# Wayland background blur (`ext-background-effect-v1`) on winit's own connection. Already in the tree through winit (MIT).
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", default-features = false, features = ["client", "staging"] }
+
 # macOS: wgpu's Metal backend (Vulkan and GLES do not exist there). Same optional dependency, features merged by Cargo.
 [target.'cfg(target_os = "macos")'.dependencies]
 wgpu = { version = "30", optional = true, default-features = false, features = ["metal"] }
 # macOS text through the system (CoreText finds fonts and fallbacks, CoreGraphics draws glyphs, colour emoji included), as Alacritty
 # (crossfont) and kitty do. Rust bindings of the system frameworks (MIT/Apache-2.0/Zlib), already in the tree through winit.
+# The Metal layer is opaque by default and wgpu leaves it so: `setOpaque:` through the Objective-C runtime (MIT).
+objc2 = "0.6"
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFString", "CFAttributedString", "CFDictionary", "CFArray", "CFCGTypes", "CFURL"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGContext", "CGBitmapContext", "CGColorSpace", "CGImage", "CGFont"] }
 objc2-core-text = { version = "0.3", default-features = false, features = ["std", "objc2-core-graphics", "CTFont", "CTFontDescriptor", "CTFontTraits", "CTLine", "CTRun", "CTStringAttributes", "CTFontManager"] }

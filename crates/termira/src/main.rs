@@ -2,6 +2,12 @@
 #![allow(clippy::too_many_arguments)]
 
 mod app;
+#[cfg(all(unix, not(target_os = "macos")))]
+mod blur;
+#[cfg(all(unix, not(target_os = "macos")))]
+mod display_libs;
+#[cfg(target_os = "linux")]
+mod shm;
 mod builtin;
 mod clipboard;
 mod font;
@@ -19,6 +25,7 @@ mod gpu_tests;
 mod handler;
 mod ime;
 mod config_cmd;
+mod gpu_cmd;
 mod plugin_cmd;
 mod ipc_server;
 mod keeper_cmd;
@@ -146,6 +153,7 @@ fn main() -> ExitCode {
         Some(Sub::Plugin { cmd }) => return plugin_cmd::run(&cli, cmd),
         Some(Sub::Config(c)) => return config_cmd::run(&cli, c),
         Some(Sub::Terminfo(t)) => return termira_cli::terminfo_cmd::run(t),
+        Some(Sub::Gpu) => return gpu_cmd::run(&cli),
         Some(Sub::Completions { shell }) => {
             out(&termira_cli::man::completion(*shell));
             return ExitCode::SUCCESS;
@@ -196,6 +204,11 @@ fn main() -> ExitCode {
     let socket = cli.socket.clone().unwrap_or_else(|| termira_config::runtime_socket(&cfg.general));
     if let Some(code) = forward_to_running(&cli, &cfg, &socket) {
         return code;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if let Some(m) = display_libs::missing() {
+        eprintln!("termira: {m}");
+        return ExitCode::from(EXIT_ERROR);
     }
     // Make sure panes started by us use the same socket when `msg` runs inside them.
     let event_loop = match EventLoop::<UserEvent>::with_user_event().build() {

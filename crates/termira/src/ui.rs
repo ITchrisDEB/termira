@@ -20,7 +20,6 @@ pub use settings::SettingsState;
 
 /// Colours derived from the active theme for the chrome.
 #[derive(Clone, Copy)]
-#[allow(dead_code)]
 pub struct Chrome {
     pub bg: Rgb,
     pub fg: Rgb,
@@ -144,6 +143,18 @@ pub enum Cmd {
     PrefSet(String, String),
     /// Group list entry created from what is typed: a new group with that name (empty: ask for the name).
     NewGroup(String),
+    /// Agent menu: start an agent command (`installed`: found in the search path).
+    LaunchAgent { command: String, installed: bool },
+    /// Agent menu: where the next launched agent opens.
+    SetAgentPlace(termira_agent::launch::Place),
+    /// Agent menu: copy a summary of the focused pane's agent and its last lines.
+    CopyAgentContext,
+    /// Agent menu: focus the next agent that waits for the user.
+    NextWaitingAgent,
+    /// Agent menu: flip a boolean `[agents]` setting in the configuration file.
+    ToggleAgentSetting(&'static str),
+    /// Agent menu: open the settings window on the "Agents" page.
+    AgentSettings,
 }
 
 #[derive(Debug, Clone)]
@@ -369,6 +380,8 @@ pub enum Hit {
     SettingsPrev(usize),
     SettingsNext(usize),
     SettingsReset(usize),
+    /// Slider of a row: its index and its track.
+    SettingsSlider(usize, Px),
     SettingsClose,
     /// The search field: typing already searches, a click only must not close the window.
     SettingsSearch,

@@ -393,9 +393,6 @@ fn bundled_example_config_loads_through_the_versioned_loader() {
     assert_eq!(l.version, CURRENT_VERSION);
 }
 
-#[allow(dead_code)]
-fn _unused(_: &Path) {}
-
 /// Parse a TOML document into a table (test helper).
 fn parse_table(text: &str) -> termira_toml::Table {
     match termira_toml::parse(text).expect("valid TOML") {

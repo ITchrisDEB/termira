@@ -137,3 +137,24 @@ Resident memory (`VmRSS`) four seconds after start, three runs each, KDE Plasma 
 mostly font data: font files are read whole into memory (`Font::from_bytes(std::fs::read(…))`), and the face chosen for
 `monospace` plus its fallbacks weigh tens of megabytes; scrollback, renderer and interface elements barely count at start.
 Next step (roadmap): map font files instead of reading them, and load fallback faces only when a missing glyph asks for one.
+
+## GPU renderer and window transparency (2026-12-06, 1.3.1)
+
+Release binaries, virtual KWin (`xtask shot`), window 1200x800, `/bin/sh`, sampled from `/proc` (RSS after 7 s idle, CPU over
+5 s idle, CPU over 8 s while `seq 1 1500000` scrolls). Machine: Ryzen 9 9950X (Radeon iGPU, RADV) + RTX 5070 Ti (NVIDIA 615).
+
+| Renderer | GPU | Opacity | RSS | PSS | shared libs | CPU idle | CPU during the flood |
+|---|---|---|---|---|---|---|---|
+| CPU (`--no-default-features`) | – | 1.0 | 51 MiB | 43 MiB | 11 MiB | 0 % | 0.67 s |
+| CPU (`renderer = "software"`, GPU build) | – | 1.0 | 51 MiB | 44 MiB | 11 MiB | 0 % | 0.63 s |
+| GPU | NVIDIA (Vulkan) | 1.0 | 186 MiB | 116 MiB | 85 MiB | 0 % | 0.37 s |
+| GPU | NVIDIA (Vulkan) | 0.8 | 186 MiB | 116 MiB | 85 MiB | 0 % | 0.37 s |
+| GPU | AMD RADV (Vulkan) | 1.0 | 171 MiB | 110 MiB | 87 MiB | 0 % | 0.35 s |
+| GPU | AMD RADV (Vulkan) | 0.8 | 165 MiB | 103 MiB | 87 MiB | 0 % | 0.37 s |
+
+- Transparency costs nothing measurable: same memory, same CPU (the compositor does the blending).
+- The GPU halves the CPU time while text scrolls; idle stays at 0.
+- The GPU's extra memory is mostly the driver: ~85 MiB of shared libraries (counted once for every process using the GPU, see
+  PSS) plus its own allocations. The first start after a driver update is heavier once (NVIDIA built its shader cache: 242 MiB
+  RSS on that run, 186 MiB on the next ones).
+- The GPU build with `renderer = "software"` costs the same as the CPU-only build: wgpu is not loaded until it is used.

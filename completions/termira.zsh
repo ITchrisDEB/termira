@@ -82,6 +82,7 @@ _termira() {
                 'man:Generate the man pages (termira.1, termira-msg.1, termira.toml.5, ...)'
                 'config:Inspect and edit the configuration file (validate, show, diff, get, set, path, init, import, list-*)'
                 'terminfo:Manage the terminfo description `termira`'
+                'gpu:List the GPUs, the graphics API of each and whether the window can be translucent with it (opens a hidden window)'
             )
             _describe -t commands 'termira command' cmds && ret=0
             ;;
@@ -96,6 +97,7 @@ _termira() {
                 man) _termira__man && ret=0 ;;
                 config) _termira__config && ret=0 ;;
                 terminfo) _termira__terminfo && ret=0 ;;
+                gpu) _termira__gpu && ret=0 ;;
             esac
             ;;
     esac
@@ -1457,6 +1459,20 @@ _termira__terminfo() {
 }
 
 _termira__terminfo__install() {
+    local context state state_descr line
+    typeset -A opt_args
+
+    _arguments -s \
+        '-g+[Use this configuration file instead of ~/.config/termira/config.toml]:FILE:_files' \
+        '--config=[Use this configuration file instead of ~/.config/termira/config.toml]:FILE:_files' \
+        '--socket=[Control socket path (default\: $XDG_RUNTIME_DIR/termira.sock)]:PATH:_files' \
+        '-h[Print help]' \
+        '--help[Print help]' \
+        '-V[Print version]' \
+        '--version[Print version]'
+}
+
+_termira__gpu() {
     local context state state_descr line
     typeset -A opt_args
 

@@ -84,6 +84,7 @@ fn global_key<T: termira_term::event::EventListener>(f: &Frame, term: &Term<T>, 
         st.bold_is_bright as u64,
         st.focused as u64,
         st.opacity as u64,
+        st.opacity_cells as u64,
         st.bg.map_or(0, |l| l.id),
         st.cursor_on as u64,
         st.hoff as u64,
@@ -317,7 +318,7 @@ mod tests {
 
     fn style(th: &Theme) -> PaneStyle<'_> {
         PaneStyle {
-            theme: th, opacity: 255, min_contrast: 1.0, bold_is_bright: false, focused: true, cursor_on: true, cursor_shape: None,
+            theme: th, opacity: 255, opacity_cells: false, min_contrast: 1.0, bold_is_bright: false, focused: true, cursor_on: true, cursor_shape: None,
             dim: 0.0, padding: 3, matches: &[], marks: &[], current_match: None, hints: &[], hovered_hint: None, flash: false, scrollbar: false, hoff: 0, bg: None,
         }
     }

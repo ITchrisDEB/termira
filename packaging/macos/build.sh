@@ -5,7 +5,7 @@
 # the build machine (user name) is recorded in it.
 # Usage: packaging/macos/build.sh [universal|native]
 #   universal (default): one Termira.app for Apple silicon (arm64) and Intel (x86_64); native: this Mac's architecture only.
-#   FEATURES=gpu packaging/macos/build.sh: also build the GPU renderer (wgpu on Metal); `renderer = "auto"` then uses it.
+#   The GPU renderer (wgpu on Metal) is built by default; FEATURES=... adds other cargo features.
 set -eu
 cd "$(dirname "$0")/../.."
 MODE="${1:-universal}"

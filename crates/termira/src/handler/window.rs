@@ -16,12 +16,13 @@ impl App {
             w = g.width;
             h = g.height;
         }
-        let transparent = self.cfg.profile(self.cli.profile.as_deref()).opacity < 1.0 || self.cli.opacity.is_some_and(|o| o < 1.0);
+        // Always able to be translucent (as Alacritty does), so the opacity can change while the window is open, X11 included
+        // (there the visual is chosen at creation). Whether it really is translucent is a hint given later (`apply_translucency`):
+        // an opaque window still lets the compositor skip blending.
         let mut attrs = WindowAttributes::default()
             .with_title(self.cli.title.clone().unwrap_or_else(|| "termira".into()))
             .with_inner_size(winit::dpi::LogicalSize::new(w, h))
-            .with_transparent(transparent)
-            .with_blur(a.blur && transparent)
+            .with_transparent(true)
             .with_decorations(!(self.cli.borderless || a.borderless || self.cli.quake))
             .with_maximized(self.cli.maximise)
             .with_visible(!self.cli.hidden);
@@ -80,10 +81,19 @@ impl App {
         #[cfg(feature = "gpu")]
         if want_gpu {
             let transparent = self.cfg.profile(self.cli.profile.as_deref()).opacity < 1.0 || self.cli.opacity.is_some_and(|o| o < 1.0);
-            match crate::gpu::Gpu::new(win.clone(), transparent) {
+            match crate::gpu::Gpu::new(win.clone(), transparent, &crate::gpu::GpuPick::parse(&self.cfg.appearance.gpu)) {
                 Ok(g) => {
                     if self.cli.debug > 0 {
-                        eprintln!("termira: GPU renderer on {}", g.adapter_name);
+                        let i = &g.info;
+                        eprintln!(
+                            "termira: GPU renderer on {} ({}, {}{}), window composition {}, format {}",
+                            i.name,
+                            i.backend,
+                            i.kind,
+                            if i.on_display { ", drives the screen" } else { "" },
+                            i.alpha,
+                            i.format
+                        );
                     }
                     let mut g = g;
                     crate::gpu::apply_shader(&mut g, &self.cfg.appearance.shader);
@@ -100,6 +110,13 @@ impl App {
         let use_cpu_surface = self.gpu.is_none();
         #[cfg(not(feature = "gpu"))]
         let use_cpu_surface = true;
+        // Wayland: our own presentation, which keeps the alpha (softbuffer would draw a translucent window opaque).
+        #[cfg(target_os = "linux")]
+        if use_cpu_surface {
+            self.shm = crate::shm::ShmPresenter::new(&win);
+        }
+        #[cfg(target_os = "linux")]
+        let use_cpu_surface = use_cpu_surface && self.shm.is_none();
         if use_cpu_surface {
             let ctx = match softbuffer::Context::new(win.clone()) {
                 Ok(c) => c,
@@ -139,6 +156,7 @@ impl App {
         let size = win.inner_size();
         self.frame.resize(size.width.max(1) as usize, size.height.max(1) as usize);
         self.window = Some(win.clone());
+        self.apply_translucency();
 
         // Initial content.
         // Only the first window restores the session and saves it.

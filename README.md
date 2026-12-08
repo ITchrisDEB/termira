@@ -59,7 +59,7 @@ Three principles guide the project:
 | **Agents** | Per-pane state for Claude Code, Codex, Gemini CLI, OpenCode and Aider (opt-in), notifications, git worktrees per task |
 | **Accessibility** | AT-SPI written by hand: text, cursor, states, selection and focus readable by screen readers |
 | **Memory** | Compacted scrollback: about **160 bytes per line** instead of 4,850 (−97%); application at idle: **90 MiB and 0% CPU** |
-| **Rendering** | Software by default; optional **GPU** engine (`--features gpu`, wgpu: Vulkan or GLES on Linux, Metal on macOS) |
+| **Rendering** | **GPU** (wgpu: Vulkan, then OpenGL ES on Linux, Metal on macOS) on the GPU that drives the screen; CPU renderer when no GPU is usable. Translucent window with an opacity slider, blur, contrast raised automatically |
 | **Settings** | A settings window (`ctrl+comma` or right click → Settings…): pages, check boxes, lists, `‹ ›` arrows, search, agents, shortcuts, import from WezTerm, Alacritty, Ghostty, kitty or Terminator; every change written into the file with its comments kept |
 
 The default shortcuts follow Terminator's when possible: [`docs/KEYBINDINGS.md`](docs/KEYBINDINGS.md)
@@ -88,7 +88,7 @@ cargo build --release -p termira            # binary: target/release/termira
 cargo run -p xtask -- install /usr/local          # binary, manual pages, completions, .desktop
 ```
 
-With the GPU engine: `cargo build --release -p termira --features gpu`, then `renderer = "gpu"` in the configuration.
+The GPU renderer is built by default (`--no-default-features` builds the CPU renderer only). `termira gpu` lists the GPUs and whether the window can be translucent with each.
 
 **AppImage** (any distribution with glibc 2.36 or newer; needs a monospace font on the host): `packaging/appimage/build.sh`, see [`docs/PACKAGING.md`](docs/PACKAGING.md).
 

@@ -290,6 +290,9 @@ actions! {
     MovePaneToNextWindow => "move-pane-to-next-window", "Move the focused pane, with its running program, into the active tab of the next window";
     MovePaneToPrevWindow => "move-pane-to-prev-window", "Move the focused pane, with its running program, into the active tab of the previous window";
     ReloadConfig => "reload-config", "Reload the configuration file";
+    IncreaseOpacity => "increase-opacity", "Make the window more opaque by 5 % (profile opacity, written to the file)";
+    DecreaseOpacity => "decrease-opacity", "Make the window more transparent by 5 % (profile opacity, written to the file)";
+    ResetOpacity => "reset-opacity", "Profile opacity back to its default (opaque)";
     OpenConfig => "open-config", "Open the configuration file in the default editor";
     ToggleWindow => "toggle-window", "Show or hide the window (drop-down mode)";
     GlobalSearch => "global-search", "Search the scrollback of every pane of every tab and jump to a result";

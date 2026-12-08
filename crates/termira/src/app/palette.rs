@@ -190,6 +190,12 @@ impl App {
             Cmd::SetGroup(g) => self.set_focused_group(g),
             Cmd::DetachPane(id) => self.drop_outside_at(crate::app::Dragged::Pane(id), None),
             Cmd::PrefSet(key, value) => self.settings_write(&key, &value),
+            Cmd::LaunchAgent { command, installed } => self.launch_agent(command, installed),
+            Cmd::SetAgentPlace(p) => self.agent_place = p,
+            Cmd::CopyAgentContext => self.copy_agent_context(),
+            Cmd::NextWaitingAgent => self.next_waiting_agent(),
+            Cmd::ToggleAgentSetting(k) => self.toggle_agent_setting(k),
+            Cmd::AgentSettings => self.agent_settings(),
             Cmd::NewGroup(name) if name.trim().is_empty() => {
                 self.overlay = Overlay::Prompt { label: "New group name".into(), text: String::new(), kind: crate::ui::PromptKind::GroupPane };
             }
@@ -300,6 +306,7 @@ impl App {
             "Scrollback",
             vec![it("Scroll to top", Action::ScrollTop), it("Scroll to bottom", Action::ScrollBottom), Item::separator(), it("Clear scrollback", Action::ClearScrollback)],
         ));
+        items.push(Item::submenu("Agent", self.agent_menu()));
         items.push(Item::separator());
         if self.cfg.assistant.enabled {
             items.push(it("Ask the assistant…", Action::AskAssistant));

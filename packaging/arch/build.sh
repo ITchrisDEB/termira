@@ -25,7 +25,7 @@ fi
 
 # ---- inner part (root in the container, then `builder`) ----------------------------------------------------------
 SRC=${SRC:-$ROOT}
-pacman -Syu --noconfirm --needed base-devel rust git ncurses namcap hicolor-icon-theme >/dev/null
+pacman -Syu --noconfirm --needed base-devel rust git ncurses namcap hicolor-icon-theme vulkan-icd-loader libglvnd libxkbcommon libxkbcommon-x11 >/dev/null
 id builder >/dev/null 2>&1 || useradd -m builder
 mkdir -p "$CARGO_TARGET_DIR" "$CARGO_HOME"; chown -R builder "$CARGO_TARGET_DIR" "$CARGO_HOME"
 # builder owns /target and /cargo (volumes); /src is read-only, so the sources go through a tarball like the GitHub archive.

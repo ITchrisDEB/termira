@@ -155,6 +155,7 @@ struct Slot {
 pub struct Gpu {
     surface: Option<wgpu::Surface<'static>>,
     /// Off-screen render target (headless tests); `None` when drawing to a window.
+    #[cfg(test)]
     offscreen: Option<wgpu::Texture>,
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -177,7 +178,8 @@ pub struct Gpu {
     capacity: usize,
     slots: HashMap<GlyphKey, Slot>,
     shelf: Shelf,
-    pub adapter_name: String,
+    /// What the renderer runs on (adapter, backend, composition mode).
+    pub info: GpuInfo,
     generation: u64,
     /// Number of atlas resets; a reset invalidates the commands of the previous frame.
     atlas_epoch: u64,
@@ -274,40 +276,270 @@ fn damage_between(old: &[DrawCmd], new: &[DrawCmd], w: u32, h: u32) -> Damage {
     Damage::Rect { x0, y0, x1, y1 }
 }
 
+/// What the GPU renderer runs on: shown by `termira debug gpu`, `-d` and the settings window.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GpuInfo {
+    /// Adapter name as the driver reports it.
+    pub name: String,
+    /// `vulkan`, `metal` or `gl`.
+    pub backend: String,
+    /// `discrete`, `integrated`, `virtual` or `other`.
+    pub kind: String,
+    /// Composition mode of the window surface (`premultiplied`, `postmultiplied`, `inherit` or `opaque`).
+    pub alpha: String,
+    /// The window can be translucent with this adapter.
+    pub translucent: bool,
+    /// Pixel format of the window surface (`Bgra8Unorm`…).
+    pub format: String,
+    /// The adapter drives a connected screen (Linux) — the first choice in `auto`.
+    pub on_display: bool,
+}
+
+/// Which GPU to use (`appearance.gpu`).
+#[derive(Clone, Debug, PartialEq)]
+pub enum GpuPick {
+    /// The GPU that drives the screen, then a discrete one.
+    Auto,
+    Integrated,
+    Discrete,
+    /// Adapter whose name contains this text (case ignored).
+    Named(String),
+}
+
+impl GpuPick {
+    pub fn parse(s: &str) -> GpuPick {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "" | "auto" => GpuPick::Auto,
+            "integrated" => GpuPick::Integrated,
+            "discrete" => GpuPick::Discrete,
+            other => GpuPick::Named(other.to_string()),
+        }
+    }
+}
+
+fn kind_name(t: wgpu::DeviceType) -> &'static str {
+    match t {
+        wgpu::DeviceType::DiscreteGpu => "discrete",
+        wgpu::DeviceType::IntegratedGpu => "integrated",
+        wgpu::DeviceType::VirtualGpu => "virtual",
+        wgpu::DeviceType::Cpu => "cpu",
+        wgpu::DeviceType::Other => "other",
+    }
+}
+
+fn backend_name(b: wgpu::Backend) -> &'static str {
+    match b {
+        wgpu::Backend::Vulkan => "vulkan",
+        wgpu::Backend::Metal => "metal",
+        wgpu::Backend::Gl => "gl",
+        wgpu::Backend::Dx12 => "dx12",
+        _ => "other",
+    }
+}
+
+fn alpha_name(m: wgpu::CompositeAlphaMode) -> &'static str {
+    match m {
+        wgpu::CompositeAlphaMode::PreMultiplied => "premultiplied",
+        wgpu::CompositeAlphaMode::PostMultiplied => "postmultiplied",
+        wgpu::CompositeAlphaMode::Inherit => "inherit",
+        wgpu::CompositeAlphaMode::Opaque => "opaque",
+        wgpu::CompositeAlphaMode::Auto => "auto",
+    }
+}
+
+/// Composition mode that lets the window be translucent, best first; `Opaque` when the surface offers none. Our frames are
+/// premultiplied; `PostMultiplied` (the only translucent mode of Metal) is handled by the post pass, which un-premultiplies.
+pub(crate) fn pick_alpha(modes: &[wgpu::CompositeAlphaMode]) -> wgpu::CompositeAlphaMode {
+    [wgpu::CompositeAlphaMode::PreMultiplied, wgpu::CompositeAlphaMode::Inherit, wgpu::CompositeAlphaMode::PostMultiplied]
+        .into_iter()
+        .find(|m| modes.contains(m))
+        .unwrap_or(wgpu::CompositeAlphaMode::Opaque)
+}
+
+/// Window surface format: 8 bits per channel, linear (the colours are already sRGB values). A 10-bit format such as
+/// `Rgb10a2Unorm` (often listed first by Mesa and NVIDIA on Wayland) keeps only 2 bits of alpha: 4 levels, so an opacity of 82 %
+/// is stored as 100 % and the window looks opaque. Then any linear format, then whatever comes first.
+pub(crate) fn pick_format(formats: &[wgpu::TextureFormat]) -> wgpu::TextureFormat {
+    use wgpu::TextureFormat as F;
+    [F::Bgra8Unorm, F::Rgba8Unorm]
+        .into_iter()
+        .find(|f| formats.contains(f))
+        .or_else(|| formats.iter().copied().find(|f| !f.is_srgb()))
+        .or_else(|| formats.first().copied())
+        .unwrap_or(F::Bgra8Unorm)
+}
+
+/// PCI (vendor, device) of the GPUs that drive a connected screen, from `/sys/class/drm`; GPUs marked `boot_vga` when no connector
+/// reports a screen. Empty outside Linux or when sysfs is unreadable.
+pub(crate) fn display_gpus() -> Vec<(u32, u32)> {
+    #[cfg(target_os = "linux")]
+    {
+        display_gpus_in(std::path::Path::new("/sys/class/drm"))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        Vec::new()
+    }
+}
+
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn display_gpus_in(drm: &std::path::Path) -> Vec<(u32, u32)> {
+    let hex = |p: std::path::PathBuf| std::fs::read_to_string(p).ok().and_then(|s| u32::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok());
+    let Ok(dir) = std::fs::read_dir(drm) else { return Vec::new() };
+    let mut cards: Vec<_> = dir.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with("card") && !n.contains('-')).collect();
+    cards.sort();
+    let (mut lit, mut boot) = (Vec::new(), Vec::new());
+    for c in &cards {
+        let dev = drm.join(c).join("device");
+        let (Some(v), Some(d)) = (hex(dev.join("vendor")), hex(dev.join("device"))) else { continue };
+        let connected = std::fs::read_dir(drm)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().starts_with(&format!("{c}-")))
+            .any(|e| std::fs::read_to_string(e.path().join("status")).is_ok_and(|s| s.trim() == "connected"));
+        if connected {
+            lit.push((v, d));
+        }
+        if std::fs::read_to_string(dev.join("boot_vga")).is_ok_and(|s| s.trim() == "1") {
+            boot.push((v, d));
+        }
+    }
+    if lit.is_empty() { boot } else { lit }
+}
+
+/// Ordering key of a candidate adapter, larger is better.
+pub(crate) fn adapter_rank(info: &wgpu::AdapterInfo, translucent: bool, want_alpha: bool, pick: &GpuPick, display: &[(u32, u32)]) -> (u8, u8, u8, u8, u8) {
+    let name = info.name.to_lowercase();
+    let picked = match pick {
+        GpuPick::Auto => 0,
+        GpuPick::Integrated => u8::from(info.device_type == wgpu::DeviceType::IntegratedGpu),
+        GpuPick::Discrete => u8::from(info.device_type == wgpu::DeviceType::DiscreteGpu),
+        GpuPick::Named(n) => u8::from(name.contains(n.as_str())),
+    };
+    let on_display = u8::from(display.contains(&(info.vendor, info.device)));
+    let alpha = u8::from(translucent || !want_alpha);
+    let kind = match info.device_type {
+        wgpu::DeviceType::DiscreteGpu => 3,
+        wgpu::DeviceType::IntegratedGpu => 2,
+        wgpu::DeviceType::VirtualGpu | wgpu::DeviceType::Other => 1,
+        wgpu::DeviceType::Cpu => 0,
+    };
+    let native = u8::from(info.backend != wgpu::Backend::Gl);
+    (picked, on_display, alpha, native, kind)
+}
+
 impl Gpu {
-    pub fn new(window: Arc<winit::window::Window>, transparent: bool) -> Result<Gpu, String> {
+    /// Opens the GPU renderer on `window`. Order: Vulkan (Linux) or Metal (macOS), then OpenGL / OpenGL ES; software rasterisers
+    /// (llvmpipe, lavapipe, SwiftShader) are refused, the caller then uses its own CPU renderer, lighter than those. `want_alpha`:
+    /// the profile asks for a translucent window, so an adapter that can show it is preferred. `WGPU_BACKEND` limits the backends.
+    pub fn new(window: Arc<winit::window::Window>, want_alpha: bool, pick: &GpuPick) -> Result<Gpu, String> {
+        let only = wgpu::Backends::from_env();
+        let mut errors = Vec::new();
+        for backends in [wgpu::Backends::PRIMARY, wgpu::Backends::GL] {
+            let backends = only.map_or(backends, |o| o & backends);
+            if backends.is_empty() {
+                continue;
+            }
+            match Self::open(window.clone(), backends, want_alpha, pick) {
+                Ok(g) => return Ok(g),
+                Err(e) => errors.push(e),
+            }
+        }
+        Err(errors.join("; "))
+    }
+
+    fn open(window: Arc<winit::window::Window>, backends: wgpu::Backends, want_alpha: bool, pick: &GpuPick) -> Result<Gpu, String> {
         let size = window.inner_size();
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let mut desc = wgpu::InstanceDescriptor::new_with_display_handle(Box::new(window.clone()));
+        desc.backends = backends;
+        let instance = wgpu::Instance::new(desc);
         let surface = instance.create_surface(window).map_err(|e| format!("surface: {e}"))?;
-        let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::LowPower,
-            compatible_surface: Some(&surface),
-            force_fallback_adapter: false,
-            apply_limit_buckets: false,
-        }))
-        .map_err(|e| format!("no suitable GPU adapter: {e}"))?;
-        let adapter_name = adapter.get_info().name;
-        let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).map_err(|e| format!("device: {e}"))?;
-        let caps = surface.get_capabilities(&adapter);
-        let format = caps.formats.iter().copied().find(|f| !f.is_srgb()).unwrap_or(caps.formats[0]);
-        let alpha = if transparent && caps.alpha_modes.contains(&wgpu::CompositeAlphaMode::PreMultiplied) {
-            wgpu::CompositeAlphaMode::PreMultiplied
-        } else {
-            caps.alpha_modes[0]
-        };
-        let config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            format,
-            width: size.width.max(1),
-            height: size.height.max(1),
-            present_mode: wgpu::PresentMode::AutoVsync,
-            desired_maximum_frame_latency: 2,
-            alpha_mode: alpha,
-            color_space: wgpu::SurfaceColorSpace::default(),
-            view_formats: vec![],
-        };
-        surface.configure(&device, &config);
-        Ok(Self::assemble(device, queue, Some(surface), config, adapter_name))
+        let display = display_gpus();
+        let mut cands: Vec<(wgpu::Adapter, wgpu::SurfaceCapabilities)> = block_on(instance.enumerate_adapters(backends))
+            .into_iter()
+            .filter(|a| a.get_info().device_type != wgpu::DeviceType::Cpu && a.is_surface_supported(&surface))
+            .map(|a| {
+                let caps = surface.get_capabilities(&a);
+                (a, caps)
+            })
+            .filter(|(_, c)| !c.formats.is_empty())
+            .collect();
+        if cands.is_empty() {
+            return Err(format!("no hardware adapter for {backends:?}"));
+        }
+        cands.sort_by_key(|(a, c)| std::cmp::Reverse(adapter_rank(&a.get_info(), pick_alpha(&c.alpha_modes) != wgpu::CompositeAlphaMode::Opaque, want_alpha, pick, &display)));
+        let mut errors = Vec::new();
+        for (adapter, caps) in cands {
+            let info = adapter.get_info();
+            let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
+            let desc = wgpu::DeviceDescriptor { label: Some("termira"), required_limits: limits, ..Default::default() };
+            let (device, queue) = match block_on(adapter.request_device(&desc)) {
+                Ok(dq) => dq,
+                Err(e) => {
+                    errors.push(format!("{}: {e}", info.name));
+                    continue;
+                }
+            };
+            let format = pick_format(&caps.formats);
+            let alpha = pick_alpha(&caps.alpha_modes);
+            let config = wgpu::SurfaceConfiguration {
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                format,
+                width: size.width.max(1),
+                height: size.height.max(1),
+                present_mode: wgpu::PresentMode::AutoVsync,
+                desired_maximum_frame_latency: 2,
+                alpha_mode: alpha,
+                color_space: wgpu::SurfaceColorSpace::default(),
+                view_formats: vec![],
+            };
+            surface.configure(&device, &config);
+            let report = GpuInfo {
+                name: info.name.clone(),
+                backend: backend_name(info.backend).into(),
+                kind: kind_name(info.device_type).into(),
+                alpha: alpha_name(alpha).into(),
+                translucent: alpha != wgpu::CompositeAlphaMode::Opaque,
+                on_display: display.contains(&(info.vendor, info.device)),
+                format: format!("{format:?}"),
+            };
+            let mut g = Self::assemble(device, queue, Some(surface), config, info.name);
+            g.info = report;
+            return Ok(g);
+        }
+        Err(errors.join("; "))
+    }
+
+    /// Every adapter wgpu sees, with the composition modes a window surface would get: `termira debug gpu`.
+    pub fn probe(window: Arc<winit::window::Window>) -> Vec<(GpuInfo, Vec<String>)> {
+        let mut out = Vec::new();
+        let display = display_gpus();
+        for backends in [wgpu::Backends::PRIMARY, wgpu::Backends::GL] {
+            let mut desc = wgpu::InstanceDescriptor::new_with_display_handle(Box::new(window.clone()));
+            desc.backends = backends;
+            let instance = wgpu::Instance::new(desc);
+            let Ok(surface) = instance.create_surface(window.clone()) else { continue };
+            for a in block_on(instance.enumerate_adapters(backends)) {
+                let info = a.get_info();
+                let supported = a.is_surface_supported(&surface);
+                let caps = if supported { surface.get_capabilities(&a) } else { wgpu::SurfaceCapabilities::default() };
+                let alpha = pick_alpha(&caps.alpha_modes);
+                out.push((
+                    GpuInfo {
+                        name: info.name.clone(),
+                        backend: backend_name(info.backend).into(),
+                        kind: kind_name(info.device_type).into(),
+                        alpha: if supported { alpha_name(alpha).into() } else { "no surface".into() },
+                        translucent: supported && alpha != wgpu::CompositeAlphaMode::Opaque,
+                        on_display: display.contains(&(info.vendor, info.device)),
+                        format: if supported { format!("{:?}", pick_format(&caps.formats)) } else { String::new() },
+                    },
+                    caps.alpha_modes.iter().map(|m| alpha_name(*m).to_string()).collect(),
+                ));
+            }
+        }
+        out
     }
 
     fn assemble(device: wgpu::Device, queue: wgpu::Queue, surface: Option<wgpu::Surface<'static>>, config: wgpu::SurfaceConfiguration, adapter_name: String) -> Gpu {
@@ -432,6 +664,7 @@ impl Gpu {
         });
         let g = Gpu {
             surface,
+            #[cfg(test)]
             offscreen: None,
             device,
             queue,
@@ -454,7 +687,7 @@ impl Gpu {
             capacity,
             slots: HashMap::new(),
             shelf: Shelf::new(WHITE),
-            adapter_name,
+            info: GpuInfo { name: adapter_name, ..GpuInfo::default() },
             generation: 0,
             atlas_epoch: 0,
             post: None,
@@ -566,7 +799,7 @@ impl Gpu {
     }
 
     /// Headless device on the adapter selected by the environment (`WGPU_BACKEND`, `WGPU_ADAPTER_NAME`), for tests. `Err` when there is none.
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn offscreen(w: u32, h: u32) -> Result<Gpu, String> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle().with_env());
         let want = std::env::var("WGPU_ADAPTER_NAME").ok().map(|s| s.to_lowercase());
@@ -603,7 +836,7 @@ impl Gpu {
     }
 
     /// Draw one frame off-screen and read it back as tightly packed RGBA8 (`w * h * 4` bytes, not premultiplied).
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn render_rgba(&mut self, frame: &mut Frame, clear: [f32; 4]) -> Result<Vec<u8>, String> {
         let n = self.prepare(frame);
         let tex = self.offscreen.clone().ok_or("not an off-screen device")?;
@@ -800,7 +1033,10 @@ impl Gpu {
         self.prev = (!self.incomplete).then(|| Prev { cmds: cmds.to_vec(), clear, epoch: self.atlas_epoch, size: (w, h) });
         // Post pass: always replayed in full (the swap chain does not keep the previous image).
         let (Some(post), Some(scene)) = (&self.post, &self.scene) else { return };
-        let g: [f32; 4] = [w as f32, h as f32, self.started.elapsed().as_secs_f32(), 0.0];
+        // Core Animation always composites premultiplied colours, whatever wgpu calls the mode: straight colours there would
+        // brighten the background and hide the desktop more than the opacity says.
+        let straight = if self.config.alpha_mode == wgpu::CompositeAlphaMode::PostMultiplied && !cfg!(target_os = "macos") { 1.0 } else { 0.0 };
+        let g: [f32; 4] = [w as f32, h as f32, self.started.elapsed().as_secs_f32(), straight];
         // SAFETY: [f32; 4] has no padding.
         let gb = unsafe { std::slice::from_raw_parts(g.as_ptr() as *const u8, 16) };
         self.queue.write_buffer(&post.ubo, 0, gb);
@@ -890,7 +1126,7 @@ impl Gpu {
     }
 
     /// Turns the persistent scene and damage tracking on or off (on by default for windows, off for the off-screen test device).
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn set_incremental(&mut self, on: bool) {
         self.incremental = on;
         self.prev = None;
@@ -984,6 +1220,103 @@ pub fn apply_shader(g: &mut Gpu, path: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn adapter(name: &str, vendor: u32, device: u32, t: wgpu::DeviceType, backend: wgpu::Backend) -> wgpu::AdapterInfo {
+        wgpu::AdapterInfo {
+            name: name.into(),
+            vendor,
+            device,
+            device_type: t,
+            device_pci_bus_id: String::new(),
+            driver: String::new(),
+            driver_info: String::new(),
+            backend,
+            subgroup_min_size: 32,
+            subgroup_max_size: 32,
+            transient_saves_memory: None,
+            limit_bucket: None,
+        }
+    }
+
+    fn best<'a>(list: &'a [(wgpu::AdapterInfo, bool)], want_alpha: bool, pick: &GpuPick, display: &[(u32, u32)]) -> &'a str {
+        &list.iter().max_by_key(|(i, t)| adapter_rank(i, *t, want_alpha, pick, display)).map(|(i, _)| i).unwrap().name
+    }
+
+    #[test]
+    fn the_gpu_driving_the_screen_wins() {
+        use wgpu::{Backend::*, DeviceType::*};
+        let nv = adapter("NVIDIA GeForce", 0x10de, 0x2c05, DiscreteGpu, Vulkan);
+        let amd = adapter("AMD Radeon (RADV)", 0x1002, 0x13c0, IntegratedGpu, Vulkan);
+        let nv_gl = adapter("NVIDIA GeForce/PCIe", 0x10de, 0x2c05, Other, Gl);
+        let list = [(amd.clone(), true), (nv.clone(), true), (nv_gl, false)];
+        assert_eq!(best(&list, true, &GpuPick::Auto, &[(0x10de, 0x2c05)]), "NVIDIA GeForce");
+        // Screen on the integrated GPU (laptop): it is used, the discrete one would cost a copy.
+        assert_eq!(best(&list, true, &GpuPick::Auto, &[(0x1002, 0x13c0)]), "AMD Radeon (RADV)");
+        // Unknown screen: discrete before integrated, Vulkan before GL.
+        assert_eq!(best(&list, false, &GpuPick::Auto, &[]), "NVIDIA GeForce");
+        // The setting wins over everything.
+        assert_eq!(best(&list, true, &GpuPick::Integrated, &[(0x10de, 0x2c05)]), "AMD Radeon (RADV)");
+        assert_eq!(best(&list, true, &GpuPick::parse("radv"), &[(0x10de, 0x2c05)]), "AMD Radeon (RADV)");
+        // Unknown screen and a translucent window wanted: the adapter that can show it.
+        let list = [(adapter("NVIDIA X11", 0x10de, 1, DiscreteGpu, Vulkan), false), (amd, true)];
+        assert_eq!(best(&list, true, &GpuPick::Auto, &[]), "AMD Radeon (RADV)");
+        assert_eq!(best(&list, false, &GpuPick::Auto, &[]), "NVIDIA X11");
+        let _ = nv;
+    }
+
+    #[test]
+    fn pick_parses_the_setting() {
+        assert_eq!(GpuPick::parse(" Auto "), GpuPick::Auto);
+        assert_eq!(GpuPick::parse(""), GpuPick::Auto);
+        assert_eq!(GpuPick::parse("DISCRETE"), GpuPick::Discrete);
+        assert_eq!(GpuPick::parse("RTX 5070"), GpuPick::Named("rtx 5070".into()));
+    }
+
+    #[test]
+    fn surface_format_keeps_eight_bits_of_alpha() {
+        use wgpu::TextureFormat::*;
+        assert_eq!(pick_format(&[Rgb10a2Unorm, Bgra8UnormSrgb, Bgra8Unorm]), Bgra8Unorm);
+        assert_eq!(pick_format(&[Rgb10a2Unorm, Rgba8UnormSrgb, Rgba8Unorm]), Rgba8Unorm);
+        assert_eq!(pick_format(&[Bgra8UnormSrgb, Rgb10a2Unorm]), Rgb10a2Unorm);
+        assert_eq!(pick_format(&[Bgra8UnormSrgb]), Bgra8UnormSrgb);
+    }
+
+    #[test]
+    fn alpha_mode_prefers_premultiplied_and_falls_back_to_opaque() {
+        use wgpu::CompositeAlphaMode::*;
+        assert_eq!(pick_alpha(&[Opaque, PreMultiplied]), PreMultiplied);
+        assert_eq!(pick_alpha(&[Opaque, Inherit]), Inherit);
+        assert_eq!(pick_alpha(&[Opaque, PostMultiplied]), PostMultiplied);
+        assert_eq!(pick_alpha(&[Opaque]), Opaque);
+    }
+
+    #[test]
+    fn display_gpu_from_a_fake_sysfs() {
+        let root = std::env::temp_dir().join(format!("termira-drm-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let card = |n: &str, v: &str, d: &str, boot: &str| {
+            let dev = root.join(n).join("device");
+            std::fs::create_dir_all(&dev).unwrap();
+            std::fs::write(dev.join("vendor"), v).unwrap();
+            std::fs::write(dev.join("device"), d).unwrap();
+            std::fs::write(dev.join("boot_vga"), boot).unwrap();
+        };
+        let conn = |n: &str, st: &str| {
+            std::fs::create_dir_all(root.join(n)).unwrap();
+            std::fs::write(root.join(n).join("status"), st).unwrap();
+        };
+        card("card0", "0x1002\n", "0x13c0\n", "0\n");
+        card("card1", "0x10de\n", "0x2c05\n", "1\n");
+        conn("card0-HDMI-A-1", "disconnected\n");
+        // No screen reported yet: the boot GPU.
+        assert_eq!(display_gpus_in(&root), vec![(0x10de, 0x2c05)]);
+        conn("card0-DP-2", "connected\n");
+        assert_eq!(display_gpus_in(&root), vec![(0x1002, 0x13c0)]);
+        conn("card1-DP-1", "connected\n");
+        assert_eq!(display_gpus_in(&root), vec![(0x1002, 0x13c0), (0x10de, 0x2c05)]);
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(display_gpus_in(&root).is_empty());
+    }
 
     fn rect(x: i32, y: i32, w: i32, h: i32, a: u8) -> DrawCmd {
         DrawCmd::Rect { x, y, w, h, rgba: [0, 0, 0, a] }

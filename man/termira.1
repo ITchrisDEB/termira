@@ -1,6 +1,6 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH TERMIRA 1 "December 2026" "termira 1.3.0" "User Commands"
+.TH TERMIRA 1 "December 2026" "termira 1.4.0" "User Commands"
 .SH NAME
 termira \- A tiling terminal emulator written in pure Rust
 .SH SYNOPSIS
@@ -187,6 +187,9 @@ Inspect and edit the configuration file (validate, show, diff, get, set, path, i
 .TP
 termira\-terminfo(1)
 Manage the terminfo description \fBtermira\fR
+.TP
+termira\-gpu(1)
+List the GPUs, the graphics API of each and whether the window can be translucent with it (opens a hidden window)
 .SH DEFAULT KEY BINDINGS
 All bindings can be changed in the \fB[keybindings]\fR table of the configuration file; several chords may be bound to one action.
 .TP
@@ -592,6 +595,6 @@ Print the last 50 lines of pane 3.
 \fBtermira config validate\fR
 Validate the configuration; exit status 2 on error.
 .SH VERSION
-v1.3.0
+v1.4.0
 .SH SEE ALSO
 \fBtermira.toml\fR(5), \fBtermira-msg\fR(1), \fBterminator\fR(1)

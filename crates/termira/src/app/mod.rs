@@ -1,6 +1,7 @@
 //! Application state and related logic, split into submodules (`impl App` spread out).
 
 mod actions;
+mod agent_menu;
 mod agents;
 mod assistant;
 mod auto_profile;
@@ -38,6 +39,8 @@ mod tmux;
 mod wizard;
 pub(crate) mod triggers;
 mod triggers_run;
+mod translucency;
+pub(crate) use translucency::effective_contrast;
 
 pub use state::*;
 pub use global_search::GsKey;

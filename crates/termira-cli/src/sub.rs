@@ -34,6 +34,8 @@ pub enum Sub {
     Config(ConfigArgs),
     /// Install the terminfo description `termira` locally.
     Terminfo(TerminfoCmd),
+    /// List the GPUs, the graphics API of each and whether the window can be translucent with it.
+    Gpu,
 }
 
 #[derive(Debug, Clone)]
@@ -179,6 +181,7 @@ impl Sub {
             "man" => Sub::Man { dir: path(m, "dir") },
             "config" => Sub::Config(ConfigArgs::from_matches(m)?),
             "terminfo" => Sub::Terminfo(TerminfoCmd::from_matches(m)?),
+            "gpu" => Sub::Gpu,
             other => return Err(Error::new(ErrorKind::UnknownSubcommand, format!("error: unrecognized subcommand '{other}'\n"))),
         })
     }

@@ -5,6 +5,50 @@
 test, and must come with a versioned migration (`version = N` in the file, backup `NAME.bak-vN` before rewriting) and a line
 in the "Default value changes" section below. Added settings keep the previous behavior by default.
 
+## 1.4.0 (2026-12-07)
+
+Added:
+- Right-click → **Agent**: launch Claude Code, Codex CLI, Gemini CLI, OpenCode, Aider, Copilot CLI, Cursor Agent, Qwen Code,
+  Amp, Goose or Crush (missing ones marked "not installed") in a split or a new tab; agent context, next waiting agent,
+  worktrees, tracking switches and agent settings in the same menu (`docs/AGENTS.md`).
+
+Fixed:
+- CPU renderer on Wayland: the window is translucent too (own `ARGB8888` shared-memory presentation; softbuffer drew it opaque).
+- macOS: with an opacity below 100 %, the title bar was fully transparent; it now takes the theme background at the window
+  opacity, and the terminal background is composited premultiplied as Core Animation expects.
+- Multiplexer daemon: two error messages were in French.
+- X11 without `libxkbcommon-x11`: termira panicked at start; it now says which package to install, and the packages declare
+  it (deb/rpm Recommends, Arch depends). Found in an Ubuntu 26.04 + XFCE virtual machine without GPU.
+
+Removed: code kept only for tests or the GPU build is now compiled only there (no more `allow(dead_code)` without a reason).
+
+## 1.3.1 (2026-12-06)
+
+### New
+
+- **GPU by default**: every package draws with the GPU (wgpu: Vulkan, then OpenGL ES; Metal on macOS); the CPU renderer takes
+  over when no GPU is usable. termira draws on the GPU that drives the screen (on a machine with two GPUs it used to take the
+  integrated one, whose frames had to be copied to the other); `appearance.gpu` chooses another (`integrated`, `discrete`,
+  part of a name). `termira gpu` lists the GPUs, their API and whether the window can be translucent with each.
+- **Window transparency that works**: `profiles.NAME.opacity` is a slider in Settings (*Window opacity*, on the profile page),
+  applied while it is dragged and written once on release; actions `increase-opacity`, `decrease-opacity`, `reset-opacity`.
+  Text stays opaque; cells with their own background colour too, unless `opacity_cells = true`. Below 85 % opacity the
+  text contrast is raised automatically (4.5:1, 7:1 below 60 % without blur). Where the system cannot show a translucent
+  window (NVIDIA driver on X11, OpenGL fallback, CPU renderer on Wayland), the setting says why.
+- **Blur** through the standard Wayland protocol `ext-background-effect-v1` (KDE Plasma 6.7+, GNOME 51+, niri), KDE's own
+  protocol otherwise, and macOS.
+
+### Fixed
+
+- Opacity between 82 % and 99 % showed an opaque window on every desktop: the GPU surface could get a 10-bit format whose
+  alpha has only 2 bits (4 levels). termira now takes an 8-bit format, as Alacritty does.
+- A translucent window was opaque with the GPU renderer, and twice as opaque as asked with the CPU one (the window background
+  and each pane's background were stacked).
+
+### Default value changes
+
+- New keys `appearance.gpu = "auto"` and `profiles.*.opacity_cells = false` (behaviour unchanged for an opaque window).
+
 ## 1.3.0 (2026-12-04)
 
 ### New
@@ -91,6 +135,6 @@ not supported.
 
 ### Default value changes
 
-Defaults checksum: `c1202c4756a0ceba` (FNV-1a 64 of `defaults_v1.toml`; a test fails when the golden changes without this line being updated, so every default change is announced here).
+Defaults checksum: `a71cb8fe37ead1cf` (FNV-1a 64 of `defaults_v1.toml`; a test fails when the golden changes without this line being updated, so every default change is announced here).
 
 None: this first published version sets the reference defaults (`crates/termira-config/tests/fixtures/defaults_v1.toml`).

@@ -17,6 +17,8 @@ use super::{Frame, Painter, Px};
 pub struct PaneStyle<'a> {
     pub theme: &'a Theme,
     pub opacity: u8,
+    /// Cells with an explicit background follow `opacity` too (`opacity_cells`).
+    pub opacity_cells: bool,
     pub min_contrast: f32,
     pub bold_is_bright: bool,
     pub focused: bool,
@@ -221,7 +223,7 @@ pub(super) fn draw_term_core<T: termira_term::event::EventListener>(f: &mut Fram
             fg = fg.mix(bg, 0.4);
         }
         let mut paint_bg = bg != default_bg || flags.contains(Flags::INVERSE);
-        let mut bg_alpha = if bg == default_bg { st.opacity } else { 255 };
+        let mut bg_alpha = if bg == default_bg || st.opacity_cells { st.opacity } else { 255 };
 
         // Selection
         if sel.is_some_and(|s| s.contains(pt)) {

@@ -48,7 +48,12 @@ fn post_vs(@builtin(vertex_index) vi: u32) -> PostOut {
 
 @fragment
 fn post_fs(i: PostOut) -> @location(0) vec4<f32> {
-  return shade(i.uv, post_globals.size, post_globals.time);
+  let c = shade(i.uv, post_globals.size, post_globals.time);
+  // pad = 1: the window expects straight alpha (Metal offers only post-multiplied composition).
+  if (post_globals.pad > 0.5 && c.a > 0.0) {
+    return vec4<f32>(c.rgb / c.a, c.a);
+  }
+  return c;
 }
 "#;
 

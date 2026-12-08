@@ -25,7 +25,7 @@ const SCREEN_LINES: usize = 40;
 
 pub struct AgentTracker {
     epoch: Instant,
-    agents: HashMap<u64, PaneAgent>,
+    pub(crate) agents: HashMap<u64, PaneAgent>,
     patterns: PatternConfig,
     queue: NotifyQueue,
     scanned: HashMap<u64, Instant>,
@@ -58,7 +58,7 @@ impl Default for AgentTracker {
 }
 
 impl AgentTracker {
-    fn now_ms(&self) -> u64 {
+    pub(crate) fn now_ms(&self) -> u64 {
         self.epoch.elapsed().as_millis() as u64
     }
 }
@@ -100,7 +100,7 @@ impl App {
         self.agents.built_for = Some(a);
     }
 
-    fn screen_lines(&self, id: u64) -> Vec<String> {
+    pub(crate) fn screen_lines(&self, id: u64) -> Vec<String> {
         self.panes.get(&id).map(|p| p.session.all_text(Some(SCREEN_LINES)).lines().map(str::to_string).collect()).unwrap_or_default()
     }
 

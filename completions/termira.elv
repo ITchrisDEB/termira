@@ -84,6 +84,7 @@ set edit:completion:arg-completer[termira] = {|@words|
             candidate 'man' 'Generate the man pages (termira.1, termira-msg.1, termira.toml.5, ...)'
             candidate 'config' 'Inspect and edit the configuration file (validate, show, diff, get, set, path, init, import, list-*)'
             candidate 'terminfo' 'Manage the terminfo description `termira`'
+            candidate 'gpu' 'List the GPUs, the graphics API of each and whether the window can be translucent with it (opens a hidden window)'
         }
         &'termira;msg'= {
             candidate '--timeout' 'Seconds to wait for the instance to answer'
@@ -1384,6 +1385,15 @@ set edit:completion:arg-completer[termira] = {|@words|
             candidate 'install' 'Install the terminfo description `termira` in ~/.terminfo (needs `tic`)'
         }
         &'termira;terminfo;install'= {
+            candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'
+            candidate '--config' 'Use this configuration file instead of ~/.config/termira/config.toml'
+            candidate '--socket' 'Control socket path (default: $XDG_RUNTIME_DIR/termira.sock)'
+            candidate '-h' 'Print help'
+            candidate '--help' 'Print help'
+            candidate '-V' 'Print version'
+            candidate '--version' 'Print version'
+        }
+        &'termira;gpu'= {
             candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'
             candidate '--config' 'Use this configuration file instead of ~/.config/termira/config.toml'
             candidate '--socket' 'Control socket path (default: $XDG_RUNTIME_DIR/termira.sock)'

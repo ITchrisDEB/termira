@@ -102,7 +102,7 @@
           "type": "number",
           "minimum": 0.0,
           "maximum": 1.0,
-          "description": "Weight of the background image against the theme background (0 = invisible, 1 = full).",
+          "description": "Weight of the background image against the theme background (0 = invisible, 1 = full). Not the window transparency: that is the profile opacity.",
           "default": 1.0,
           "x-category": "Appearance"
         },
@@ -130,7 +130,7 @@
         },
         "blur": {
           "type": "boolean",
-          "description": "Blur the desktop behind a translucent window (when the compositor supports it).",
+          "description": "Blur the desktop behind a translucent window (profile opacity below 1), when the desktop supports it: KDE Plasma, GNOME 51+, niri (Wayland), KDE (X11), macOS.",
           "default": false,
           "x-category": "Appearance"
         },
@@ -151,6 +151,12 @@
           "type": "string",
           "description": "Theme used in dark mode (built-in or [themes.*]).",
           "default": "default-dark",
+          "x-category": "Appearance"
+        },
+        "gpu": {
+          "type": "string",
+          "description": "Which GPU draws the window: auto (the one driving the screen), integrated, discrete, or part of the adapter name (`termira debug gpu` lists them). Read when a window opens.",
+          "default": "auto",
           "x-category": "Appearance"
         },
         "horizontal_scroll_columns": {
@@ -190,7 +196,7 @@
         "renderer": {
           "type": "string",
           "enum": ["auto", "gpu", "software"],
-          "description": "Renderer; gpu needs a build with the gpu feature.",
+          "description": "Renderer: auto (GPU when one is usable, else the CPU), gpu or software.",
           "default": "auto",
           "x-category": "Appearance"
         },
@@ -972,8 +978,14 @@
             "type": "number",
             "minimum": 0.0,
             "maximum": 1.0,
-            "description": "Background opacity (real alpha on compositors).",
+            "description": "Window opacity: 1 = opaque, lower lets the desktop show through (text stays opaque). Below 0.85 the text contrast is raised automatically. Blur: appearance.blur.",
             "default": 1.0,
+            "x-category": "Profiles"
+          },
+          "opacity_cells": {
+            "type": "boolean",
+            "description": "Cells with an explicit background colour (Neovim, tmux status bars) follow the opacity too; off: they stay opaque.",
+            "default": false,
             "x-category": "Profiles"
           },
           "osc52_read": {

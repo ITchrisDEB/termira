@@ -223,10 +223,7 @@ impl App {
                 if let Some(g) = &mut self.gpu {
                     crate::gpu::apply_shader(g, &self.cfg.appearance.shader);
                 }
-                if let Some(w) = &self.window {
-                    let translucent = self.cfg.profile(self.cli.profile.as_deref()).opacity < 1.0 || self.cli.opacity.is_some_and(|o| o < 1.0);
-                    w.set_blur(self.cfg.appearance.blur && translucent);
-                }
+                self.apply_translucency();
                 for p in self.panes.values_mut() {
                     p.hints_stale = true;
                 }

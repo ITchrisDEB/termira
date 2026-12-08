@@ -56,6 +56,11 @@ fn human(seg: &str) -> String {
     words.join(" ")
 }
 
+/// The window opacity of a profile (`profiles.NAME.opacity`).
+fn is_opacity_key(path: &str) -> bool {
+    path.starts_with("profiles.") && path.ends_with(".opacity")
+}
+
 /// Step of the ‹ › arrows of a number from its bounds: about a thousandth of the range for integers, round values for decimals.
 pub(crate) fn num_step(int: bool, min: f64, max: f64) -> f64 {
     let range = (max - min).abs();
@@ -127,6 +132,16 @@ impl App {
 
     /// Row of the setting `path` (described by `k`).
     fn setting_row(&self, k: &Key, path: String, label: String, section: String) -> Row {
+        // Two settings are called "opacity": say which is which, so nobody looks for the window transparency in the wrong one.
+        let label = if path.ends_with(".background_opacity") {
+            "Background image weight".to_string()
+        } else if is_opacity_key(&path) {
+            "Window opacity".to_string()
+        } else if path.ends_with(".opacity_cells") {
+            "Coloured cells transparent too".to_string()
+        } else {
+            label
+        };
         let now = self.setting_now(&path);
         let value = match &now {
             Some(termira_toml::Value::String(s)) => s.clone(),
@@ -150,7 +165,13 @@ impl App {
             }
             _ => RowKind::Text,
         };
-        Row { modified: self.setting_in_file(&path), key: path, label, section, value, default: k.default.display(), help: k.description.to_string(), kind }
+        let mut help = k.description.to_string();
+        if (is_opacity_key(&path) || path.ends_with(".opacity_cells") || path == "appearance.blur")
+            && let Err(why) = self.can_be_translucent()
+        {
+            help = format!("Not available here: {why}. {help}");
+        }
+        Row { modified: self.setting_in_file(&path), key: path, label, section, value, default: k.default.display(), help, kind }
     }
 
     fn button(label: &str, help: &str, cmd: Cmd) -> Row {
@@ -389,6 +410,43 @@ impl App {
         }
     }
 
+    /// Pointer at `x` while a slider is dragged: the row shows the value and the window previews it (nothing written yet).
+    pub(crate) fn slider_move(&mut self, x: f32) {
+        let Overlay::Settings(st) = &mut self.overlay else { return };
+        let Some(track) = st.slider else { return };
+        let Some((pi, ri)) = st.visible().get(st.sel).copied() else { return };
+        let row = &mut st.pages[pi].rows[ri];
+        let Some((min, max)) = crate::ui::settings::slider_of(&row.kind) else { return };
+        let v = crate::ui::settings::slider_value(track, x, min, max);
+        let text = num_text(v, false);
+        if row.value == text {
+            return;
+        }
+        row.value = text.clone();
+        let key = row.key.clone();
+        if is_opacity_key(&key) {
+            self.cli.opacity = None;
+        }
+        if let Some(base) = self.pref_backup.as_ref()
+            && let Ok(c) = termira_config::edit_file::preview(base, &key, &text)
+        {
+            self.cfg = c;
+            self.refresh_theme();
+            self.apply_translucency();
+        }
+        self.request_redraw();
+    }
+
+    /// Slider released: the value is written once.
+    pub(crate) fn slider_end(&mut self) {
+        self.pref_backup = None;
+        let Overlay::Settings(mut st) = std::mem::replace(&mut self.overlay, Overlay::None) else { return };
+        st.slider = None;
+        let Some(row) = st.selected().cloned() else { return self.settings_keep(st) };
+        self.settings_saved = Some(st);
+        self.settings_write(&row.key, &row.value);
+    }
+
     fn settings_reset(&mut self, st: Box<SettingsState>) {
         let Some(row) = st.selected().cloned().filter(|r| r.modified && !r.key.is_empty()) else { return self.settings_keep(st) };
         self.settings_saved = Some(st);
@@ -487,6 +545,14 @@ impl App {
                 st.sel = i;
                 self.settings_reset(st);
             }
+            Some(Hit::SettingsSlider(i, track)) => {
+                st.sel = i;
+                st.slider = Some(track);
+                self.pref_backup = Some(self.cfg.clone());
+                self.mouse.drag = crate::app::DragKind::Slider;
+                self.overlay = Overlay::Settings(st);
+                self.slider_move(self.mouse.pos.0);
+            }
             Some(_) => self.settings_keep(st),
         }
     }
@@ -504,6 +570,25 @@ mod tests {
         assert_eq!(num_step(false, 0.0, 1.0), 0.05);
         assert_eq!(num_step(false, 4.0, 72.0), 1.0);
         assert_eq!(num_step(false, 0.5, 3.0), 0.1);
+    }
+
+    #[test]
+    fn opacity_rows_are_sliders() {
+        use crate::render::Px;
+        use crate::ui::settings::{slider_of, slider_text, slider_value};
+        let k = RowKind::Num { int: false, min: 0.0, max: 1.0, step: 0.05 };
+        assert_eq!(slider_of(&k), Some((0.0, 1.0)));
+        assert_eq!(slider_of(&RowKind::Num { int: true, min: 0.0, max: 1.0, step: 1.0 }), None);
+        assert_eq!(slider_of(&RowKind::Num { int: false, min: 4.0, max: 72.0, step: 1.0 }), None);
+        let track = Px::new(100, 0, 200, 20);
+        assert_eq!(slider_value(track, 50.0, 0.0, 1.0), 0.0);
+        assert_eq!(slider_value(track, 200.0, 0.0, 1.0), 0.5);
+        assert_eq!(slider_value(track, 999.0, 0.0, 1.0), 1.0);
+        assert_eq!(slider_value(track, 233.0, 0.0, 1.0), 0.67);
+        assert_eq!(slider_text(0.67, 0.0, 1.0), "67 %");
+        assert!(is_opacity_key("profiles.default.opacity"));
+        assert!(!is_opacity_key("appearance.background_opacity"));
+        assert!(!is_opacity_key("profiles.default.opacity_cells"));
     }
 
     #[test]

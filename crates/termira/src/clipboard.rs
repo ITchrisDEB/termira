@@ -230,7 +230,7 @@ impl Clipboard {
         self.set(text, primary);
     }
 
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn describe(&self) -> &'static str {
         match self.backend {
             Backend::Wayland => "wl-clipboard",

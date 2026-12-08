@@ -11,7 +11,7 @@ Goal: as few as possible, and never for what is simple to write.
 | `termira-ipc` | control protocol (JSON per line) | `serde`, `serde_json` |
 | `termira-cli` | command line, manual pages, completions | none (parsing, help, manual and completions: `termira-args`) |
 | `termira-plugin` | in-process script plugins (sandbox, limits, host API) | **`rhai`** (see below) |
-| `termira` | window and rendering | `winit`, `softbuffer`, `fontdue`, `skrifa` + `tiny-skia` (COLRv1 colour glyphs); with `--features gpu`: `wgpu`, `naga` (shader validation); optional (`--features cosmic`): `cosmic-text` |
+| `termira` | window and rendering | `winit`, `softbuffer`, `fontdue`, `skrifa` + `tiny-skia` (COLRv1 colour glyphs); GPU renderer (default feature `gpu`): `wgpu`, `naga` (shader validation); Wayland blur: `wayland-client`, `wayland-protocols` (already in the tree through winit); optional (`--features cosmic`): `cosmic-text` |
 
 Deliberate choices:
 

@@ -25,11 +25,31 @@ See `man termira.toml` for every key and `termira config validate` to validate.
 
 # GPU rendering
 
-    cargo build --release -p termira --features gpu
+`[appearance] renderer = "auto" | "gpu" | "software"` (`--software-rendering` forces software). The GPU engine (wgpu: Vulkan,
+then OpenGL ES; Metal on macOS) replays the draw commands of the software engine: one textured quad per rectangle or glyph, R8
+glyph atlas, premultiplied alpha blend. It is built by default; `--no-default-features` builds the CPU renderer only.
 
-`[appearance] renderer = "auto" | "gpu" | "software"` (`--software-rendering` forces software). The GPU engine (wgpu, Vulkan/GL)
-replays the draw commands of the software engine: one textured quad per rectangle or glyph, R8 glyph atlas, premultiplied
-alpha blend. It is disabled by default to keep the dependency tree short (wgpu adds about a hundred crates).
+`appearance.gpu = "auto"` draws on the GPU that drives the screen (on a laptop or a desktop with an integrated and a discrete
+GPU, the other one would cost a copy between them); `integrated`, `discrete` or part of an adapter name choose another.
+`termira gpu` lists the adapters, their API, the window composition modes they offer and whether the window can be translucent.
+
+## Window transparency
+
+`profiles.NAME.opacity` (Settings › profile › *Window opacity*, a slider; actions `increase-opacity`, `decrease-opacity`,
+`reset-opacity`): 1 = opaque. Text stays opaque, and so do cells with their own background colour unless
+`opacity_cells = true`. Below 0.85 the contrast between text and background is raised to at least 4.5:1, below 0.6 without blur
+to 7:1 (`minimum_contrast` wins when higher). `appearance.blur` asks the compositor to blur what is behind the window:
+`ext-background-effect-v1` (KDE Plasma 6.7+, GNOME 51+, niri), else KDE's own protocol, macOS, nothing elsewhere.
+`appearance.background_opacity` is something else: the weight of the background image.
+
+| System | Translucent window |
+|---|---|
+| Wayland, Vulkan (AMD, Intel, NVIDIA) | yes |
+| X11, Vulkan on Mesa (AMD, Intel) | yes |
+| X11, NVIDIA driver | no: its Vulkan offers only opaque windows on X11 (the slider says so) |
+| macOS, Metal | yes |
+| OpenGL ES fallback (old GPUs) | no (wgpu's GL backend is opaque) |
+| CPU renderer | X11 (32-bit visual) and Wayland (`ARGB8888` shared memory, `shm.rs`); not macOS |
 
 ## `termira config` subcommands
 

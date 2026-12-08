@@ -89,10 +89,6 @@ fn key_of(kind: Kind) -> Key {
     }
 }
 
-#[allow(dead_code)]
-fn key() -> Key {
-    key_of(Kind::P256)
-}
 
 impl Key {
     /// (AlgorithmIdentifier DER, signature value) of `msg`.

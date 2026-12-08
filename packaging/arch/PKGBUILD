@@ -2,15 +2,17 @@
 # Release package: builds the tagged source archive of the GitHub repository.
 # Arch ships Rust >= 1.100 (the toolchain pinned by the CI), so the distribution `rust` package is used.
 pkgname=termira
-pkgver=1.3.0
+pkgver=1.4.0
 pkgrel=1
 pkgdesc='Tiling terminal emulator written in Rust'
 arch=('x86_64' 'aarch64')
 url='https://github.com/ITchrisDEB/termira'
 license=('MIT')
-depends=('gcc-libs' 'glibc' 'hicolor-icon-theme')
+# Vulkan and EGL are loaded at run time by the GPU renderer (the CPU renderer takes over without them).
+depends=('gcc-libs' 'glibc' 'hicolor-icon-theme' 'vulkan-icd-loader' 'libglvnd' 'libxkbcommon' 'libxkbcommon-x11')
 makedepends=('rust' 'cargo' 'pkgconf')
 optdepends=('ttf-dejavu: a monospace font (any font matching "monospace" works)'
+            'vulkan-driver: the Vulkan driver of the GPU (mesa vulkan-radeon / vulkan-intel, nvidia-utils)'
             'bash-completion: completions for bash')
 options=('!lto')
 # The GitHub archive has the top-level directory "termira-<version>". Its checksum is not pinned:

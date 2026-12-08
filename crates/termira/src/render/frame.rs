@@ -241,37 +241,37 @@ impl Frame {
     }
 
     /// Bitmaps the GPU atlas has not seen yet. A generation change drops the known set.
-    #[allow(dead_code)]
+    #[cfg(feature = "gpu")]
     pub fn take_new_glyphs(&mut self) -> Vec<(GlyphKey, Vec<u8>)> {
         std::mem::take(&mut self.new_glyphs)
     }
 
     /// Colour bitmaps the GPU colour atlas has not seen yet.
-    #[allow(dead_code)]
+    #[cfg(feature = "gpu")]
     pub fn take_new_colour_glyphs(&mut self) -> Vec<(GlyphKey, Vec<u8>)> {
         std::mem::take(&mut self.new_colour)
     }
 
     /// The recorded background layer `id` as (width, height, RGB), if it is the one last drawn.
-    #[allow(dead_code)]
+    #[cfg(any(test, feature = "gpu"))]
     pub fn layer_data(&self, id: u64) -> Option<(usize, usize, &[u8])> {
         self.layer.as_ref().filter(|k| k.0 == id).map(|k| (k.1, k.2, k.3.as_slice()))
     }
 
     /// Keep only the announced bitmaps of generation `g` (older ones are gone from the cache).
-    #[allow(dead_code)]
+    #[cfg(feature = "gpu")]
     pub fn retain_generation(&mut self, g: u64) {
         self.known.retain(|k| k.0 == g);
     }
 
     /// Forget which bitmaps were announced (after the atlas was reset).
-    #[allow(dead_code)]
+    #[cfg(feature = "gpu")]
     pub fn forget_glyphs(&mut self) {
         self.known.clear();
     }
 
     /// Binary PPM (for tests and screenshots).
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn to_ppm(&self) -> Vec<u8> {
         let mut out = format!("P6\n{} {}\n255\n", self.w, self.h).into_bytes();
         for p in &self.pix {

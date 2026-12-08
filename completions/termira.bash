@@ -111,6 +111,7 @@ _termira() {
             'termira__config:list-keys') cmd='termira__config__list_keys' ;;
             'termira:terminfo') cmd='termira__terminfo' ;;
             'termira__terminfo:install') cmd='termira__terminfo__install' ;;
+            'termira:gpu') cmd='termira__gpu' ;;
         esac
     done
 
@@ -529,10 +530,12 @@ _termira() {
         'termira__terminfo:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__terminfo__install:--config'|'termira__terminfo__install:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__terminfo__install:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
+        'termira__gpu:--config'|'termira__gpu:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
+        'termira__gpu:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
     esac
 
     case "$cmd" in
-        'termira') opts='-m --maximise -f --fullscreen -b --borderless -H --hidden --always-on-top --quake -T --title --geometry -r --role -c --classname -i --icon --opacity -p --profile -l --layout -s --select-layout -t --new-tab --split -e --command --working-directory --group --broadcast --restore --no-restore --persistent --domain --session --theme --color-mode --font --font-size -g --config -u --no-ipc --socket -d --debug --log-file --software-rendering -h --help -V --version'; words='msg remote completions keeper mux plugin shell-integration man config terminfo' ;;
+        'termira') opts='-m --maximise -f --fullscreen -b --borderless -H --hidden --always-on-top --quake -T --title --geometry -r --role -c --classname -i --icon --opacity -p --profile -l --layout -s --select-layout -t --new-tab --split -e --command --working-directory --group --broadcast --restore --no-restore --persistent --domain --session --theme --color-mode --font --font-size -g --config -u --no-ipc --socket -d --debug --log-file --software-rendering -h --help -V --version'; words='msg remote completions keeper mux plugin shell-integration man config terminfo gpu' ;;
         'termira__msg') opts='--timeout -g --config --socket -h --help -V --version'; words='ping list new-tab new-window split focus focus-direction send-text get-text set-title set-group close close-tab zoom script plugin tmux-attach connect layout broadcast readonly overlay-key set-tab-title set-window-title move-pane-to-new-tab adjust-pane-size notice action reload-config save-session quit' ;;
         'termira__msg__ping') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__msg__list') opts='--json -g --config --socket --timeout -h --help -V --version'; words='' ;;
@@ -635,6 +638,7 @@ _termira() {
         'termira__config__list_keys') opts='-g --config --socket -h --help -V --version'; words='' ;;
         'termira__terminfo') opts='-g --config --socket -h --help -V --version'; words='install' ;;
         'termira__terminfo__install') opts='-g --config --socket -h --help -V --version'; words='' ;;
+        'termira__gpu') opts='-g --config --socket -h --help -V --version'; words='' ;;
     esac
 
     if [[ "$cur" == -* ]]; then

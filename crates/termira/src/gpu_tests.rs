@@ -70,7 +70,7 @@ fn env(cols: usize, rows: usize) -> Option<Env> {
             return None;
         }
     };
-    eprintln!("GPU adapter: {}", gpu.adapter_name);
+    eprintln!("GPU adapter: {}", gpu.info.name);
     let theme = termira_config::theme::builtin("default-dark").unwrap();
     Some(Env { gpu, painter, theme, cols, rows })
 }
@@ -84,7 +84,7 @@ fn term(cols: usize, rows: usize, input: &str) -> Term<VoidListener> {
 
 fn style<'a>(theme: &'a Theme, cursor_on: bool, bg: Option<&'a BgLayer>) -> PaneStyle<'a> {
     PaneStyle {
-        theme, opacity: 255, min_contrast: 1.0, bold_is_bright: false, focused: true, cursor_on, cursor_shape: None,
+        theme, opacity: 255, opacity_cells: false, min_contrast: 1.0, bold_is_bright: false, focused: true, cursor_on, cursor_shape: None,
         dim: 0.0, padding: 0, matches: &[], marks: &[], current_match: None, hints: &[], hovered_hint: None, flash: false, scrollbar: false, hoff: 0, bg,
     }
 }

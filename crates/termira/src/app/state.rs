@@ -175,6 +175,8 @@ pub enum DragKind {
     Separator(usize),
     PaneMove(u64),
     Scrollbar(u64),
+    /// Slider of the settings window (its track is in the window's state).
+    Slider,
 }
 
 /// Where a pane dragged by its title bar would land.
@@ -320,6 +322,8 @@ pub struct App {
     /// Fixed agent sidebar (`toggle-agent-sidebar` action, `agents.sidebar` setting).
     pub sidebar_on: bool,
     pub sidebar_area: Px,
+    /// Where an agent started from the context menu opens.
+    pub agent_place: termira_agent::launch::Place,
     /// The first-run wizard waits for a pane to exist before opening.
     pub wizard_pending: bool,
     /// Smooth scrolling in progress: (pane, lines left to scroll) and time of the last step.
@@ -362,6 +366,12 @@ pub struct App {
     pub last_tab: Option<usize>,
     #[cfg(feature = "gpu")]
     pub gpu: Option<crate::gpu::Gpu>,
+    /// Wayland blur (`ext-background-effect-v1`): `None` not tried yet, `Some(None)` unavailable.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    pub blur: Option<Option<crate::blur::Blur>>,
+    /// CPU renderer on Wayland: our own `ARGB8888` presentation (softbuffer has no alpha there); `surface` stays `None` then.
+    #[cfg(target_os = "linux")]
+    pub shm: Option<crate::shm::ShmPresenter>,
 }
 
 pub fn prefers_dark_from(window: &Window) -> bool {
@@ -458,6 +468,7 @@ impl App {
             mono_fonts: None,
             shortcut_action: None,
             sidebar_on: cfg_sidebar_on,
+            agent_place: Default::default(),
             sidebar_area: Px::new(0, 0, 0, 0),
             wizard_pending: false,
             smooth: None,
@@ -485,6 +496,10 @@ impl App {
             last_tab: None,
             #[cfg(feature = "gpu")]
             gpu: None,
+            #[cfg(all(unix, not(target_os = "macos")))]
+            blur: None,
+            #[cfg(target_os = "linux")]
+            shm: None,
         }
     }
 
@@ -550,6 +565,9 @@ impl App {
             }
         }
         self.chrome = Chrome::from_theme(&self.current_theme());
+        // macOS: the title bar takes the theme's background (see `apply_translucency`).
+        #[cfg(target_os = "macos")]
+        self.apply_translucency();
     }
 
     pub fn font_pt(&self) -> f32 {

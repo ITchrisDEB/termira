@@ -241,6 +241,9 @@ impl App {
                 self.toast("Session saved");
             }
             Action::ReloadConfig => self.reload_config(true),
+            Action::IncreaseOpacity => self.step_opacity(Some(0.05)),
+            Action::DecreaseOpacity => self.step_opacity(Some(-0.05)),
+            Action::ResetOpacity => self.step_opacity(None),
             Action::OpenConfig => {
                 let _ = std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }).arg(&self.cfg_path).spawn();
             }

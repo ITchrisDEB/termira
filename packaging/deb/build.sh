@@ -81,7 +81,8 @@ install -m644 LICENSE "$STAGE/usr/share/doc/termira/copyright"
 SIZE=$(du -sk "$STAGE" | cut -f1)
 install -d "$STAGE/DEBIAN"
 # Depends: the binary links only libc, libm and libgcc_s (checked with ldd in the build log). The windowing, keyboard and
-# clipboard libraries are loaded at run time if present; they are Recommends. A monospace font is a Recommends too.
+# clipboard libraries are loaded at run time if present; they are Recommends. A monospace font is a Recommends too. So are
+# Vulkan and EGL with the Mesa drivers, loaded by the GPU renderer (the CPU renderer takes over without them).
 cat > "$STAGE/DEBIAN/control" <<CTL
 Package: termira
 Version: $VERSION-1
@@ -92,9 +93,9 @@ Installed-Size: $SIZE
 Maintainer: termira contributors <noreply@example.invalid>
 Homepage: https://github.com/ITchrisDEB/termira
 Depends: libc6 (>= 2.35), libgcc-s1
-Recommends: fonts-dejavu-core | fonts-noto-mono, libxkbcommon0, libwayland-client0, libx11-6, libxcb1, fontconfig
+Recommends: fonts-dejavu-core | fonts-noto-mono, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libx11-6, libxcb1, fontconfig, libvulkan1, libegl1, mesa-vulkan-drivers
 Description: Tiling terminal emulator written in Rust
- termira is a GPU-optional terminal emulator with tabs, splits, a multiplexer
+ termira is a GPU-accelerated terminal emulator with tabs, splits, a multiplexer
  daemon, shell integration and a command-line control interface.
 CTL
 find "$STAGE" -type d -exec chmod 755 {} +

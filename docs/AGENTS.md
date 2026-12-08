@@ -95,11 +95,24 @@ queue, and expose `msg notice` in `termira-cli`/`termira-ipc`. None of that is d
 * **Action `send-block-to-agent`**: preview of the last command block of the focused pane, confirmation, then the text is **typed**
   (bracketed paste) into an agent's pane, **without ever pressing Enter**.
 
+* **Right-click → Agent** (also `shift+f10`), available even with tracking off:
+  * *Launch …*: Claude Code (`claude`), Codex CLI (`codex`), Gemini CLI (`gemini`), OpenCode (`opencode`), Aider (`aider`),
+    GitHub Copilot CLI (`copilot`), Cursor Agent (`cursor-agent`), Qwen Code (`qwen`), Amp (`amp`), Goose (`goose`), Crush
+    (`crush`). Each is looked up in `PATH` plus `~/.local/bin`, `~/.cargo/bin`, `~/.npm-global/bin`, `~/.opencode/bin` and
+    `~/.bun/bin` (a desktop session often lacks them); a missing one says "not installed". It runs in the directory of the
+    focused pane. `[[launch_menu]]` entries whose command starts an agent are listed too (e.g. `claude --permission-mode plan`).
+  * *Open in*: split right (default), split down or new tab, for the next launches.
+  * With tracking on: *Copy the agent context* (summary and last 20 lines of the focused pane's agent), *Send the last block
+    to an agent…*, *Go to the next waiting agent*.
+  * *New worktree for a task… / Show the worktree diff / Remove the worktree…* (the `agent-worktree-*` actions).
+  * *Track agents* (`agents.enabled`), *Agent sidebar*, *Desktop notifications* (written to the file, comments kept),
+    *Agent settings…* (the "Agents" page of the settings window).
+
 * **OSC 9, 99 and 777** emitted by a program in the pane: read, sanitized and limited to 20 per minute per pane. With
   `[agents] enabled = true` they declare an agent's state (like `msg notice`); without, they only mark the tab and show a
   message in the window. Multi-chunk OSC 99 is assembled; `p=?` queries receive no reply.
 
-Not done: git worktree per task and diff view in the interface (the crate handles them), built-in assistant.
+Not done: built-in assistant.
 Pattern recheck of 2026-11-30 against the installed binaries (strings): Claude Code 2.1.332 still contains "Do you want to proceed?", "esc to interrupt",
 "Yes, and don't ask again", "No, and tell Claude what to do differently", "usage limit reached" (the "do you want to make this edit" and "do you want to create"
 strings are no longer literal, the generic "Do you want to proceed?" covers them; "shift+tab to cycle" is assembled at run time, seen on screen); OpenCode 1.17.3 contains

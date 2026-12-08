@@ -217,6 +217,9 @@ pane and runs the command in the new pane, right or below, in the focused pane's
 | `move-pane-to-next-window` | Move the focused pane, with its running program, into the active tab of the next window |
 | `move-pane-to-prev-window` | Move the focused pane, with its running program, into the active tab of the previous window |
 | `reload-config` | Reload the configuration file |
+| `increase-opacity` | Make the window more opaque by 5 % (profile opacity, written to the file) |
+| `decrease-opacity` | Make the window more transparent by 5 % (profile opacity, written to the file) |
+| `reset-opacity` | Profile opacity back to its default (opaque) |
 | `open-config` | Open the configuration file in the default editor |
 | `toggle-window` | Show or hide the window (drop-down mode) |
 | `quit` | Quit |
