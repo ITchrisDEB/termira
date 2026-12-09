@@ -82,206 +82,6 @@
       },
       "additionalProperties": false
     },
-    "appearance": {
-      "type": "object",
-      "properties": {
-        "background_image": {
-          "type": "string",
-          "description": "Background image (PNG or baseline JPEG) drawn under the text on the default background; empty = none. Software renderer only. `~/` is expanded.",
-          "default": "",
-          "x-category": "Appearance"
-        },
-        "background_layout": {
-          "type": "string",
-          "enum": ["center", "fit", "fill", "tile"],
-          "description": "Placement of the background image: center, fit (inside, aspect kept), fill (cover, cropped) or tile.",
-          "default": "fill",
-          "x-category": "Appearance"
-        },
-        "background_opacity": {
-          "type": "number",
-          "minimum": 0.0,
-          "maximum": 1.0,
-          "description": "Weight of the background image against the theme background (0 = invisible, 1 = full). Not the window transparency: that is the profile opacity.",
-          "default": 1.0,
-          "x-category": "Appearance"
-        },
-        "background_tint": {
-          "type": "number",
-          "minimum": 0.0,
-          "maximum": 1.0,
-          "description": "How much of the theme background is laid back over the image so text stays readable (0 = none, 1 = image hidden).",
-          "default": 0.5,
-          "x-category": "Appearance"
-        },
-        "block_gutter": {
-          "type": "number",
-          "minimum": 0.0,
-          "maximum": 50.0,
-          "description": "Width in pixels of the command-block gutter (0 = off).",
-          "default": 5.0,
-          "x-category": "Appearance"
-        },
-        "block_timestamps": {
-          "type": "boolean",
-          "description": "Show the arrival time of each command block in the margin.",
-          "default": false,
-          "x-category": "Appearance"
-        },
-        "blur": {
-          "type": "boolean",
-          "description": "Blur the desktop behind a translucent window (profile opacity below 1), when the desktop supports it: KDE Plasma, GNOME 51+, niri (Wayland), KDE (X11), macOS.",
-          "default": false,
-          "x-category": "Appearance"
-        },
-        "borderless": {
-          "type": "boolean",
-          "description": "Remove the window decorations.",
-          "default": false,
-          "x-category": "Appearance"
-        },
-        "color_mode": {
-          "type": "string",
-          "enum": ["auto", "dark", "light"],
-          "description": "auto follows the desktop light/dark preference.",
-          "default": "auto",
-          "x-category": "Appearance"
-        },
-        "dark_theme": {
-          "type": "string",
-          "description": "Theme used in dark mode (built-in or [themes.*]).",
-          "default": "default-dark",
-          "x-category": "Appearance"
-        },
-        "gpu": {
-          "type": "string",
-          "description": "Which GPU draws the window: auto (the one driving the screen), integrated, discrete, or part of the adapter name (`termira debug gpu` lists them). Read when a window opens.",
-          "default": "auto",
-          "x-category": "Appearance"
-        },
-        "horizontal_scroll_columns": {
-          "type": "integer",
-          "minimum": 20.0,
-          "maximum": 2000.0,
-          "description": "Width in columns of a pane in horizontal-scroll (no-wrap) mode; the pane shows a window of it (action `toggle-horizontal-scroll`).",
-          "default": 240,
-          "x-category": "Appearance"
-        },
-        "light_theme": {
-          "type": "string",
-          "description": "Theme used in light mode (built-in or [themes.*]).",
-          "default": "default-light",
-          "x-category": "Appearance"
-        },
-        "line_timestamps": {
-          "type": "boolean",
-          "description": "Show the time each line was first written, in the right margin of every line (action `toggle-line-times`).",
-          "default": false,
-          "x-category": "Appearance"
-        },
-        "padding": {
-          "type": "number",
-          "minimum": 0.0,
-          "maximum": 200.0,
-          "description": "Padding around the terminal grid, in pixels.",
-          "default": 2.0,
-          "x-category": "Appearance"
-        },
-        "pane_titlebars": {
-          "type": "boolean",
-          "description": "Show a title bar on every pane.",
-          "default": true,
-          "x-category": "Appearance"
-        },
-        "renderer": {
-          "type": "string",
-          "enum": ["auto", "gpu", "software"],
-          "description": "Renderer: auto (GPU when one is usable, else the CPU), gpu or software.",
-          "default": "auto",
-          "x-category": "Appearance"
-        },
-        "ruler_column": {
-          "type": "integer",
-          "minimum": 0.0,
-          "maximum": 1000.0,
-          "description": "Column of a vertical ruler (0 = none).",
-          "default": 0,
-          "x-category": "Appearance"
-        },
-        "scrollbar": {
-          "type": "string",
-          "enum": ["auto", "always", "never"],
-          "description": "Scrollbar visibility.",
-          "default": "auto",
-          "x-category": "Appearance"
-        },
-        "separator_color": {
-          "type": "string",
-          "description": "Colour of the dividers between panes (#rrggbb); empty = derived from the theme.",
-          "default": "",
-          "x-category": "Appearance"
-        },
-        "separator_width": {
-          "type": "number",
-          "minimum": 0.0,
-          "maximum": 50.0,
-          "description": "Width of the dividers between panes, in pixels.",
-          "default": 3.0,
-          "x-category": "Appearance"
-        },
-        "shader": {
-          "type": "string",
-          "description": "WGSL post-processing shader file applied to the whole window (`fn shade(uv, size, time)`, see docs/GPU_TESTING.md and data/shaders). GPU renderer only; an invalid file is reported and ignored. `~/` is expanded.",
-          "default": "",
-          "x-category": "Appearance"
-        },
-        "smooth_scroll": {
-          "type": "boolean",
-          "description": "Spread mouse-wheel scrolling over a few frames instead of one jump.",
-          "default": false,
-          "x-category": "Appearance"
-        },
-        "tab_bar": {
-          "type": "string",
-          "enum": ["auto", "always", "never"],
-          "description": "When the tab bar is shown; auto = two or more tabs.",
-          "default": "auto",
-          "x-category": "Appearance"
-        },
-        "text_engine": {
-          "type": "string",
-          "enum": ["fontdue", "cosmic"],
-          "description": "Text engine: fontdue (rasteriser, ligatures and emoji by termira-font) or cosmic (cosmic-text: shaping, swash rasteriser, colour outlines; needs a build with the cosmic feature, else fontdue is used). Read at start-up.",
-          "default": "fontdue",
-          "x-category": "Appearance"
-        },
-        "ui_font_size": {
-          "type": "number",
-          "minimum": 4.0,
-          "maximum": 72.0,
-          "description": "Font size of the interface (tabs, title bars), in points.",
-          "default": 11.0,
-          "x-category": "Appearance"
-        },
-        "window_height": {
-          "type": "integer",
-          "minimum": 100.0,
-          "maximum": 16384.0,
-          "description": "Initial window height in pixels.",
-          "default": 640,
-          "x-category": "Appearance"
-        },
-        "window_width": {
-          "type": "integer",
-          "minimum": 100.0,
-          "maximum": 16384.0,
-          "description": "Initial window width in pixels.",
-          "default": 1000,
-          "x-category": "Appearance"
-        }
-      },
-      "additionalProperties": false
-    },
     "assistant": {
       "type": "object",
       "properties": {
@@ -861,6 +661,35 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
+          "background_image": {
+            "type": "string",
+            "description": "Background image (PNG or baseline JPEG) drawn under the text on the default background; empty = none. Software renderer only. `~/` is expanded.",
+            "default": "",
+            "x-category": "Profiles"
+          },
+          "background_layout": {
+            "type": "string",
+            "enum": ["center", "fit", "fill", "tile"],
+            "description": "Placement of the background image: center, fit (inside, aspect kept), fill (cover, cropped) or tile.",
+            "default": "fill",
+            "x-category": "Profiles"
+          },
+          "background_opacity": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "description": "Weight of the background image against the theme background (0 = invisible, 1 = full). Not the window transparency: that is `opacity`.",
+            "default": 1.0,
+            "x-category": "Profiles"
+          },
+          "background_tint": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "description": "How much of the theme background is laid back over the image so text stays readable (0 = none, 1 = image hidden).",
+            "default": 0.5,
+            "x-category": "Profiles"
+          },
           "badge": {
             "type": "string",
             "description": "Badge drawn in a corner of the pane; {title}, {cwd} and {profile} are replaced (empty = none).",
@@ -881,6 +710,20 @@
             "default": "visual",
             "x-category": "Profiles"
           },
+          "block_gutter": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 50.0,
+            "description": "Width in pixels of the command-block gutter (0 = off).",
+            "default": 5.0,
+            "x-category": "Profiles"
+          },
+          "block_timestamps": {
+            "type": "boolean",
+            "description": "Show the arrival time of each command block in the margin.",
+            "default": false,
+            "x-category": "Profiles"
+          },
           "bold_is_bright": {
             "type": "boolean",
             "description": "Draw bold text with the bright colours.",
@@ -892,6 +735,13 @@
             "enum": ["always", "clean", "never"],
             "description": "What happens when the child process exits.",
             "default": "always",
+            "x-category": "Profiles"
+          },
+          "color_mode": {
+            "type": "string",
+            "enum": ["auto", "dark", "light"],
+            "description": "auto follows the desktop light/dark preference; dark or light always uses dark_theme or light_theme.",
+            "default": "auto",
             "x-category": "Profiles"
           },
           "copy_on_select": {
@@ -925,6 +775,12 @@
             "default": "inherit",
             "x-category": "Profiles"
           },
+          "dark_theme": {
+            "type": "string",
+            "description": "Theme used in dark mode (built-in or [themes.*]).",
+            "default": "default-dark",
+            "x-category": "Profiles"
+          },
           "env": {
             "type": "object",
             "additionalProperties": {
@@ -952,12 +808,32 @@
             "default": 10.0,
             "x-category": "Profiles"
           },
+          "horizontal_scroll_columns": {
+            "type": "integer",
+            "minimum": 20.0,
+            "maximum": 2000.0,
+            "description": "Width in columns of a pane in horizontal-scroll (no-wrap) mode; the pane shows a window of it (action `toggle-horizontal-scroll`).",
+            "default": 240,
+            "x-category": "Profiles"
+          },
+          "light_theme": {
+            "type": "string",
+            "description": "Theme used in light mode (built-in or [themes.*]).",
+            "default": "default-light",
+            "x-category": "Profiles"
+          },
           "line_height": {
             "type": "number",
             "minimum": 0.5,
             "maximum": 3.0,
             "description": "Line height factor applied to the cell height.",
             "default": 1.0,
+            "x-category": "Profiles"
+          },
+          "line_timestamps": {
+            "type": "boolean",
+            "description": "Show the time each line was first written, in the right margin of every line that leaves room for it (action `toggle-line-times`).",
+            "default": false,
             "x-category": "Profiles"
           },
           "login_shell": {
@@ -978,7 +854,7 @@
             "type": "number",
             "minimum": 0.0,
             "maximum": 1.0,
-            "description": "Window opacity: 1 = opaque, lower lets the desktop show through (text stays opaque). Below 0.85 the text contrast is raised automatically. Blur: appearance.blur.",
+            "description": "Window opacity: 1 = opaque, lower lets the desktop show through (text stays opaque). Below 0.85 the text contrast is raised automatically. Blur: window.blur.",
             "default": 1.0,
             "x-category": "Profiles"
           },
@@ -1000,6 +876,14 @@
             "default": true,
             "x-category": "Profiles"
           },
+          "padding": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 200.0,
+            "description": "Padding around the terminal grid, in pixels.",
+            "default": 2.0,
+            "x-category": "Profiles"
+          },
           "paste_on_middle_click": {
             "type": "boolean",
             "description": "Paste the primary selection on middle click.",
@@ -1010,6 +894,14 @@
             "type": "boolean",
             "description": "Run the terminals under a keeper daemon so they survive closing the window.",
             "default": false,
+            "x-category": "Profiles"
+          },
+          "ruler_column": {
+            "type": "integer",
+            "minimum": 0.0,
+            "maximum": 1000.0,
+            "description": "Column of a vertical ruler (0 = none).",
+            "default": 0,
             "x-category": "Profiles"
           },
           "scroll_on_keystroke": {
@@ -1032,6 +924,13 @@
             "default": 10000,
             "x-category": "Profiles"
           },
+          "scrollbar": {
+            "type": "string",
+            "enum": ["auto", "always", "never"],
+            "description": "Scrollbar visibility.",
+            "default": "auto",
+            "x-category": "Profiles"
+          },
           "shell": {
             "type": "string",
             "description": "Shell program; default is $SHELL.",
@@ -1046,9 +945,10 @@
             "default": [],
             "x-category": "Profiles"
           },
-          "theme": {
-            "type": "string",
-            "description": "Theme name; overrides [appearance] when set.",
+          "smooth_scroll": {
+            "type": "boolean",
+            "description": "Spread mouse-wheel scrolling over a few frames instead of one jump.",
+            "default": false,
             "x-category": "Profiles"
           },
           "title_template": {
@@ -1190,7 +1090,7 @@
           },
           "background_image": {
             "type": "string",
-            "description": "Background image of the theme (a theme pack directory fills it in, relative to the pack); overrides [appearance].",
+            "description": "Background image of the theme (a theme pack directory fills it in, relative to the pack); overrides the profile's.",
             "x-category": "Colours and themes"
           },
           "background_layout": {
@@ -1344,6 +1244,101 @@
       "description": "Format version of this file. Written by the migration tool; absent means 0.",
       "default": 1,
       "x-category": "File structure"
+    },
+    "window": {
+      "type": "object",
+      "properties": {
+        "blur": {
+          "type": "boolean",
+          "description": "Blur the desktop behind a translucent window (profile opacity below 1), when the desktop supports it: KDE Plasma, GNOME 51+, niri (Wayland), KDE (X11), macOS.",
+          "default": false,
+          "x-category": "Window"
+        },
+        "borderless": {
+          "type": "boolean",
+          "description": "Remove the window decorations.",
+          "default": false,
+          "x-category": "Window"
+        },
+        "gpu": {
+          "type": "string",
+          "description": "Which GPU draws the window: auto (the one driving the screen), integrated, discrete, or part of the adapter name (`termira debug gpu` lists them). Read when a window opens.",
+          "default": "auto",
+          "x-category": "Window"
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 100.0,
+          "maximum": 16384.0,
+          "description": "Initial window height in pixels.",
+          "default": 640,
+          "x-category": "Window"
+        },
+        "pane_titlebars": {
+          "type": "boolean",
+          "description": "Show a title bar on every pane.",
+          "default": true,
+          "x-category": "Window"
+        },
+        "renderer": {
+          "type": "string",
+          "enum": ["auto", "gpu", "software"],
+          "description": "Renderer: auto (GPU when one is usable, else the CPU), gpu or software.",
+          "default": "auto",
+          "x-category": "Window"
+        },
+        "separator_color": {
+          "type": "string",
+          "description": "Colour of the dividers between panes (#rrggbb); empty = derived from the theme.",
+          "default": "",
+          "x-category": "Window"
+        },
+        "separator_width": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 50.0,
+          "description": "Width of the dividers between panes, in pixels.",
+          "default": 3.0,
+          "x-category": "Window"
+        },
+        "shader": {
+          "type": "string",
+          "description": "WGSL post-processing shader file applied to the whole window (`fn shade(uv, size, time)`, see docs/GPU_TESTING.md and data/shaders). GPU renderer only; an invalid file is reported and ignored. `~/` is expanded.",
+          "default": "",
+          "x-category": "Window"
+        },
+        "tab_bar": {
+          "type": "string",
+          "enum": ["auto", "always", "never"],
+          "description": "When the tab bar is shown; auto = two or more tabs.",
+          "default": "auto",
+          "x-category": "Window"
+        },
+        "text_engine": {
+          "type": "string",
+          "enum": ["fontdue", "cosmic"],
+          "description": "Text engine: fontdue (rasteriser, ligatures and emoji by termira-font) or cosmic (cosmic-text: shaping, swash rasteriser, colour outlines; needs a build with the cosmic feature, else fontdue is used). Read at start-up.",
+          "default": "fontdue",
+          "x-category": "Window"
+        },
+        "ui_font_size": {
+          "type": "number",
+          "minimum": 4.0,
+          "maximum": 72.0,
+          "description": "Font size of the interface (tabs, title bars), in points.",
+          "default": 11.0,
+          "x-category": "Window"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 100.0,
+          "maximum": 16384.0,
+          "description": "Initial window width in pixels.",
+          "default": 1000,
+          "x-category": "Window"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

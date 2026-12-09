@@ -194,7 +194,7 @@ fn example_toml_roundtrips_byte_for_byte() {
 #[test]
 fn example_toml_edit_changes_one_line() {
     let mut d = doc(EXAMPLE);
-    d.set("appearance.renderer", "gpu").unwrap();
+    d.set("window.renderer", "gpu").unwrap();
     let new = d.to_string();
     let a: Vec<&str> = EXAMPLE.lines().collect();
     let b: Vec<&str> = new.lines().collect();

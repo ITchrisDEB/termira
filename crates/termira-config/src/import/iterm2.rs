@@ -100,7 +100,7 @@ pub fn from_iterm2(text: &str) -> Result<Imported, String> {
         if theme.touched() {
             let th = theme.finish(&mut c.rep);
             c.cfg.themes.insert(tname.clone(), th);
-            prof.theme = Some(tname);
+            prof.set_theme(&tname);
         }
         if i == default_index {
             c.cfg.profiles.insert("default".into(), prof.clone());

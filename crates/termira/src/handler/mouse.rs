@@ -41,7 +41,7 @@ impl App {
         let (_, content) = self.pane_boxes.get(&id)?;
         let p = self.painter.as_ref()?;
         let pane = self.panes.get(&id)?;
-        let pad = self.cfg.appearance.padding.round() as i32;
+        let pad = self.pane_padding(id);
         // No-wrap view: the pixel column counts from the first visible column.
         let vis = ((content.w - pad * 2) / (p.cw as i32).max(1)).max(1) as usize;
         let (col, row, right) = render::cell_at(*content, pad, p.cw as i32, p.ch as i32, x, y, vis.min(pane.cols as usize), pane.rows as usize);
@@ -461,7 +461,7 @@ impl App {
         match self.mouse.drag {
             DragKind::Separator(i) => {
                 if let Some((sep, _)) = self.separators.get(i).cloned() {
-                    let w = self.cfg.appearance.separator_width.max(1.0);
+                    let w = self.cfg.window.separator_width.max(1.0);
                     let ratio = match sep.orientation {
                         Orientation::Vertical => (x - sep.parent.x - w / 2.0) / (sep.parent.w - w).max(1.0),
                         Orientation::Horizontal => (y - sep.parent.y - w / 2.0) / (sep.parent.h - w).max(1.0),
@@ -615,6 +615,7 @@ impl App {
         }
         self.mouse.wheel_accum -= whole as f32;
         let Some((id, _)) = self.pane_at(x, y) else { return };
+        let smooth = self.profile_ref(id).smooth_scroll;
         let Some(p) = self.panes.get(&id) else { return };
         let mode = p.session.mode();
         let up = whole > 0;
@@ -626,7 +627,7 @@ impl App {
         } else if mode.contains(TermMode::ALT_SCREEN) && mode.contains(TermMode::ALTERNATE_SCROLL) && !self.mods.shift_key() {
             p.session.write(&input::alternate_scroll(up, n, mode));
         } else {
-            if self.cfg.appearance.smooth_scroll {
+            if smooth {
                 // Spread over several frames (see `smooth_tick`).
                 let rest = match self.smooth {
                     Some((pid, r)) if pid == id => r,

@@ -32,14 +32,14 @@ fn get_quoted_path() {
 fn set_existing_keeps_trailing_comment() {
     let mut d = doc(BASE);
     d.set("appearance.renderer", "gpu").unwrap();
-    assert_eq!(d.to_string(), BASE.replace("\"auto\"  # auto", "\"gpu\"  # auto"));
+    assert_eq!(d.to_string(), BASE.replace("\"auto\"  # auto", "\"gpu\"   # auto"), "the comment keeps its column");
 }
 
 #[test]
 fn set_root_key_keeps_comment_and_spacing() {
     let mut d = doc(BASE);
     d.set("default_profile", "x").unwrap();
-    assert_eq!(d.to_string(), BASE.replace("\"default\"   # profile", "\"x\"   # profile"));
+    assert_eq!(d.to_string(), BASE.replace("\"default\"   # profile", "\"x\"         # profile"));
 }
 
 #[test]
@@ -157,7 +157,7 @@ fn set_literal_string_style_kept() {
     d.set("a", "y").unwrap();
     assert_eq!(d.as_str(), "a = 'y'  # c\n");
     d.set("a", "it's").unwrap();
-    assert_eq!(d.as_str(), "a = \"it's\"  # c\n");
+    assert_eq!(d.as_str(), "a = \"it's\" # c\n", "longer: one space left");
 }
 
 #[test]
@@ -382,4 +382,18 @@ fn display_matches_as_str() {
 fn from_str_trait() {
     let d: Document = "a = 1\n".parse().unwrap();
     assert!(d.contains("a"));
+}
+
+#[test]
+fn a_changed_value_keeps_the_end_of_line_comment_aligned() {
+    let src = "[a]\nenabled        = true     # first\nmode           = \"ctrl\"   # second\nn = 1 # tight\n";
+    let mut d = Document::parse(src).unwrap();
+    d.set("a.enabled", false).unwrap();
+    d.set("a.mode", "alternative").unwrap();
+    d.set("a.n", 12345).unwrap();
+    let out = d.to_string();
+    let col = |l: &str| out.lines().find(|x| x.contains(l)).and_then(|x| x.find('#')).unwrap();
+    assert_eq!(col("first"), src.lines().nth(1).unwrap().find('#').unwrap(), "{out}");
+    assert!(out.contains("mode           = \"alternative\" # second"), "too long: one space left\n{out}");
+    assert!(out.contains("n = 12345 # tight"), "{out}");
 }

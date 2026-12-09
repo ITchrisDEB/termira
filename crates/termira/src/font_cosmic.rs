@@ -1,4 +1,4 @@
-//! `cosmic` text engine (`appearance.text_engine = "cosmic"`, needs the `cosmic` feature): font matching, shaping (harfrust)
+//! `cosmic` text engine (`window.text_engine = "cosmic"`, needs the `cosmic` feature): font matching, shaping (harfrust)
 //! and rasterisation (swash, including colour outlines and colour bitmaps) done by `cosmic-text`.
 //!
 //! The files are the ones `font.rs` already resolved (fontconfig or directory scan), so both engines draw the same fonts; the

@@ -197,7 +197,7 @@ impl App {
             Cmd::ToggleAgentSetting(k) => self.toggle_agent_setting(k),
             Cmd::AgentSettings => self.agent_settings(),
             Cmd::NewGroup(name) if name.trim().is_empty() => {
-                self.overlay = Overlay::Prompt { label: "New group name".into(), text: String::new(), kind: crate::ui::PromptKind::GroupPane };
+                self.overlay = Overlay::Prompt { label: "New group name".into(), text: String::new(), kind: crate::ui::PromptKind::GroupPane, back: 0 };
             }
             Cmd::NewGroup(name) => self.set_focused_group(Some(name.trim().to_string())),
             Cmd::GotoTab(i) => {
@@ -208,8 +208,15 @@ impl App {
             Cmd::Theme(t) => {
                 if let Some(id) = self.focused_id() {
                     let pname = self.panes.get(&id).map(|p| p.profile.clone()).unwrap_or_else(|| "default".into());
+                    let prefers_dark = self.prefers_dark;
+                    // The theme of the mode in use is replaced; the other one stays.
                     if let Some(pr) = self.cfg.profiles.get_mut(&pname) {
-                        pr.theme = Some(t);
+                        let dark = match pr.color_mode {
+                            termira_config::ColorMode::Dark => true,
+                            termira_config::ColorMode::Light => false,
+                            termira_config::ColorMode::Auto => prefers_dark,
+                        };
+                        if dark { pr.dark_theme = t } else { pr.light_theme = t }
                     }
                     self.refresh_theme();
                 }

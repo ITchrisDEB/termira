@@ -62,7 +62,7 @@ impl App {
 
     /// `agent-worktree-new`: asks for the task name.
     pub(crate) fn worktree_prompt(&mut self) {
-        self.overlay = Overlay::Prompt { label: "New git worktree for task:".into(), text: String::new(), kind: PromptKind::Worktree };
+        self.overlay = Overlay::Prompt { label: "New git worktree for task:".into(), text: String::new(), kind: PromptKind::Worktree, back: 0 };
         self.request_redraw();
     }
 

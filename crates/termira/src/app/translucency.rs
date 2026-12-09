@@ -123,7 +123,7 @@ impl App {
             let alpha = if translucent { self.window_opacity() } else { 1.0 };
             set_window_background(&w, self.current_theme().background, alpha);
         }
-        let blur = self.cfg.appearance.blur && translucent;
+        let blur = self.cfg.window.blur && translucent;
         // The standard protocol when the compositor has it; otherwise winit (KDE's protocol on Wayland, the system call on macOS).
         let standard = self.sync_background_effect(blur);
         w.set_blur(blur && !standard);
@@ -158,7 +158,7 @@ impl App {
     /// Blur wish of the window as it is now (for the per-frame size check).
     #[cfg(all(unix, not(target_os = "macos")))]
     pub(crate) fn wants_blur(&self) -> bool {
-        self.cfg.appearance.blur && self.window_opacity() < 1.0 && self.can_be_translucent().is_ok()
+        self.cfg.window.blur && self.window_opacity() < 1.0 && self.can_be_translucent().is_ok()
     }
 
     /// `increase-opacity` / `decrease-opacity` (`Some(step)`) and `reset-opacity` (`None`): writes the opacity of the focused
@@ -172,9 +172,9 @@ impl App {
         let r = match delta {
             Some(d) => {
                 let v = opacity_step(now, d);
-                termira_config::edit_file::set_key(&self.cfg_path, &key, &format!("{v:.2}")).map(|_| v)
+                termira_config::edit_file::set_setting(&self.cfg_path, &key, &format!("{v:.2}")).map(|_| v)
             }
-            None => termira_config::edit_file::reset_key(&self.cfg_path, &key).map(|_| 1.0),
+            None => termira_config::edit_file::reset_setting(&self.cfg_path, &key).map(|_| 1.0),
         };
         match r {
             Ok(v) => {

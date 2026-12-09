@@ -1,4 +1,4 @@
-//! Background image (`appearance.background_image`): decoded once, composed once per window
+//! Background image (`background_image` of the profile): decoded once, composed once per window
 //! size and theme, then copied under the cells of the software renderer.
 
 use std::collections::HashMap;

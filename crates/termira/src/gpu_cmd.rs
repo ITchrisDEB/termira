@@ -1,5 +1,5 @@
 //! `termira gpu`: the GPUs wgpu sees, the graphics API of each, whether the window can be translucent with it, and the one
-//! `appearance.gpu` picks. A hidden window is opened because the answer depends on the window system (Wayland, X11, macOS).
+//! `window.gpu` picks. A hidden window is opened because the answer depends on the window system (Wayland, X11, macOS).
 
 use std::process::ExitCode;
 
@@ -66,7 +66,7 @@ pub fn run(cli: &termira_cli::Cli) -> ExitCode {
     }
 
     let cfg = crate::load_config(cli).unwrap_or_default();
-    let mut probe = Probe { pick: crate::gpu::GpuPick::parse(&cfg.appearance.gpu), out: None };
+    let mut probe = Probe { pick: crate::gpu::GpuPick::parse(&cfg.window.gpu), out: None };
     #[cfg(all(unix, not(target_os = "macos")))]
     if let Some(m) = crate::display_libs::missing() {
         eprintln!("termira: {m}");

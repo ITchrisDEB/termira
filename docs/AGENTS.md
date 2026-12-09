@@ -96,11 +96,23 @@ queue, and expose `msg notice` in `termira-cli`/`termira-ipc`. None of that is d
   (bracketed paste) into an agent's pane, **without ever pressing Enter**.
 
 * **Right-click → Agent** (also `shift+f10`), available even with tracking off:
-  * *Launch …*: Claude Code (`claude`), Codex CLI (`codex`), Gemini CLI (`gemini`), OpenCode (`opencode`), Aider (`aider`),
-    GitHub Copilot CLI (`copilot`), Cursor Agent (`cursor-agent`), Qwen Code (`qwen`), Amp (`amp`), Goose (`goose`), Crush
-    (`crush`). Each is looked up in `PATH` plus `~/.local/bin`, `~/.cargo/bin`, `~/.npm-global/bin`, `~/.opencode/bin` and
-    `~/.bun/bin` (a desktop session often lacks them); a missing one says "not installed". It runs in the directory of the
-    focused pane. `[[launch_menu]]` entries whose command starts an agent are listed too (e.g. `claude --permission-mode plan`).
+  * *Launch …*: only the agents found on this machine, each with the full path of its program. Known agents: Claude Code
+    (`claude`), Codex CLI (`codex`), Gemini CLI (`gemini`), Antigravity CLI (`agy`), OpenCode (`opencode`), Aider (`aider`),
+    GitHub Copilot CLI (`copilot`), Cursor Agent (`cursor-agent`), Kiro CLI (`kiro-cli`), Qwen Code (`qwen`), Amp (`amp`),
+    Goose (`goose`), Crush (`crush`), Factory Droid (`droid`), Cline (`cline`), Augment (`auggie`), Kimi Code (`kimi`),
+    Continue (`cn`), Qoder CLI (`qodercli`). No directory is hard-coded; they are searched in this order:
+    1. the `PATH` of your login shell (`$SHELL -l -i -c env`, read once in the background at start-up, 5 s at most), so
+       Homebrew/Linuxbrew, nvm, mise or asdf set up in `.zshrc`/`.bashrc` are seen even when termira is started from the
+       desktop;
+    2. termira's own `PATH`;
+    3. the directories named by the usual variables, in either environment: `HOMEBREW_PREFIX/bin`, `XDG_BIN_HOME`,
+       `XDG_BIN_DIR`, `UV_TOOL_BIN_DIR`, `PIPX_BIN_DIR`, `CARGO_HOME/bin`, `BUN_INSTALL/bin`, `PNPM_HOME`, `VOLTA_HOME/bin`,
+       `NPM_CONFIG_PREFIX/bin`, `GOBIN`, `GOPATH/bin`, `OPENCODE_INSTALL_DIR`, `AMP_HOME/bin`, `GOOSE_BIN_DIR`;
+    4. `$HOME/.local/bin` (the XDG default, where most standalone installers write).
+
+    The agent runs in the directory of the focused pane with that same search path as `PATH` (an npm or Homebrew agent finds
+    `node`). When nothing is found the menu says "No agent found". `[[launch_menu]]` entries whose command starts an agent
+    are listed too (e.g. `claude --permission-mode plan`).
   * *Open in*: split right (default), split down or new tab, for the next launches.
   * With tracking on: *Copy the agent context* (summary and last 20 lines of the focused pane's agent), *Send the last block
     to an agent…*, *Go to the next waiting agent*.

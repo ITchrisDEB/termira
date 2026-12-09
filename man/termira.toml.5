@@ -1,4 +1,4 @@
-.TH TERMIRA.TOML 5 "December 2026" "termira 1.4.0" "File Formats"
+.TH TERMIRA.TOML 5 "December 2026" "termira 1.6.0" "File Formats"
 .SH NAME
 termira.toml \- configuration file of termira
 .SH DESCRIPTION
@@ -103,90 +103,45 @@ bool; default false. A second launch opens a window or tab in the running instan
 .TP
 \fBgeneral.watch_config\fR
 bool; default true. Reload the configuration automatically when the file changes.
-.SS Appearance
+.SS Window
 .TP
-\fBappearance.block_gutter\fR
-number; default 5.0, range 0\-50. Width in pixels of the command\-block gutter (0 = off).
-.TP
-\fBappearance.blur\fR
-bool; default false. Blur the desktop behind a translucent window (profile opacity below 1), when the desktop supports it: KDE Plasma, GNOME 51+, niri (Wayland), KDE (X11), macOS.
-.TP
-\fBappearance.smooth_scroll\fR
-bool; default false. Spread mouse\-wheel scrolling over a few frames instead of one jump.
-.TP
-\fBappearance.ruler_column\fR
-integer; default 0, range 0\-1000. Column of a vertical ruler (0 = none).
-.TP
-\fBappearance.background_image\fR
-string; default "". Background image (PNG or baseline JPEG) drawn under the text on the default background; empty = none. Software renderer only. \fB~/\fR is expanded.
-.TP
-\fBappearance.background_layout\fR
-center | fit | fill | tile; default "fill". Placement of the background image: center, fit (inside, aspect kept), fill (cover, cropped) or tile.
-.TP
-\fBappearance.background_opacity\fR
-number; default 1.0, range 0\-1. Weight of the background image against the theme background (0 = invisible, 1 = full). Not the window transparency: that is the profile opacity.
-.TP
-\fBappearance.background_tint\fR
-number; default 0.5, range 0\-1. How much of the theme background is laid back over the image so text stays readable (0 = none, 1 = image hidden).
-.TP
-\fBappearance.shader\fR
-string; default "". WGSL post\-processing shader file applied to the whole window (\fBfn shade(uv, size, time)\fR, see docs/GPU_TESTING.md and data/shaders). GPU renderer only; an invalid file is reported and ignored. \fB~/\fR is expanded.
-.TP
-\fBappearance.block_timestamps\fR
-bool; default false. Show the arrival time of each command block in the margin.
-.TP
-\fBappearance.line_timestamps\fR
-bool; default false. Show the time each line was first written, in the right margin of every line (action \fBtoggle\-line\-times\fR).
-.TP
-\fBappearance.horizontal_scroll_columns\fR
-integer; default 240, range 20\-2000. Width in columns of a pane in horizontal\-scroll (no\-wrap) mode; the pane shows a window of it (action \fBtoggle\-horizontal\-scroll\fR).
-.TP
-\fBappearance.color_mode\fR
-auto | dark | light; default "auto". auto follows the desktop light/dark preference.
-.TP
-\fBappearance.renderer\fR
+\fBwindow.renderer\fR
 auto | gpu | software; default "auto". Renderer: auto (GPU when one is usable, else the CPU), gpu or software.
 .TP
-\fBappearance.gpu\fR
+\fBwindow.gpu\fR
 string; default "auto". Which GPU draws the window: auto (the one driving the screen), integrated, discrete, or part of the adapter name (\fBtermira debug gpu\fR lists them). Read when a window opens.
 .TP
-\fBappearance.text_engine\fR
+\fBwindow.text_engine\fR
 fontdue | cosmic; default "fontdue". Text engine: fontdue (rasteriser, ligatures and emoji by termira\-font) or cosmic (cosmic\-text: shaping, swash rasteriser, colour outlines; needs a build with the cosmic feature, else fontdue is used). Read at start\-up.
 .TP
-\fBappearance.dark_theme\fR
-string; default "default\-dark". Theme used in dark mode (built\-in or [themes.*]).
-.TP
-\fBappearance.light_theme\fR
-string; default "default\-light". Theme used in light mode (built\-in or [themes.*]).
-.TP
-\fBappearance.tab_bar\fR
+\fBwindow.tab_bar\fR
 auto | always | never; default "auto". When the tab bar is shown; auto = two or more tabs.
 .TP
-\fBappearance.pane_titlebars\fR
+\fBwindow.pane_titlebars\fR
 bool; default true. Show a title bar on every pane.
 .TP
-\fBappearance.scrollbar\fR
-auto | always | never; default "auto". Scrollbar visibility.
-.TP
-\fBappearance.separator_width\fR
+\fBwindow.separator_width\fR
 number; default 3.0, range 0\-50. Width of the dividers between panes, in pixels.
 .TP
-\fBappearance.separator_color\fR
+\fBwindow.separator_color\fR
 string; default "". Colour of the dividers between panes (#rrggbb); empty = derived from the theme.
 .TP
-\fBappearance.padding\fR
-number; default 2.0, range 0\-200. Padding around the terminal grid, in pixels.
+\fBwindow.blur\fR
+bool; default false. Blur the desktop behind a translucent window (profile opacity below 1), when the desktop supports it: KDE Plasma, GNOME 51+, niri (Wayland), KDE (X11), macOS.
 .TP
-\fBappearance.borderless\fR
+\fBwindow.borderless\fR
 bool; default false. Remove the window decorations.
 .TP
-\fBappearance.ui_font_size\fR
+\fBwindow.shader\fR
+string; default "". WGSL post\-processing shader file applied to the whole window (\fBfn shade(uv, size, time)\fR, see docs/GPU_TESTING.md and data/shaders). GPU renderer only; an invalid file is reported and ignored. \fB~/\fR is expanded.
+.TP
+\fBwindow.ui_font_size\fR
 number; default 11.0, range 4\-72. Font size of the interface (tabs, title bars), in points.
 .TP
-\fBappearance.window_width\fR
+\fBwindow.width\fR
 integer; default 1000, range 100\-16384. Initial window width in pixels.
 .TP
-\fBappearance.window_height\fR
+\fBwindow.height\fR
 integer; default 640, range 100\-16384. Initial window height in pixels.
 .SS Profiles
 .TP
@@ -205,11 +160,17 @@ block | beam | underline; default "block". Cursor shape.
 \fBprofiles.*.cursor_blink\fR
 bool; default false. Blink the cursor.
 .TP
-\fBprofiles.*.theme\fR
-string; default (none). Theme name; overrides [appearance] when set.
+\fBprofiles.*.color_mode\fR
+auto | dark | light; default "auto". auto follows the desktop light/dark preference; dark or light always uses dark_theme or light_theme.
+.TP
+\fBprofiles.*.dark_theme\fR
+string; default "default\-dark". Theme used in dark mode (built\-in or [themes.*]).
+.TP
+\fBprofiles.*.light_theme\fR
+string; default "default\-light". Theme used in light mode (built\-in or [themes.*]).
 .TP
 \fBprofiles.*.opacity\fR
-number; default 1.0, range 0\-1. Window opacity: 1 = opaque, lower lets the desktop show through (text stays opaque). Below 0.85 the text contrast is raised automatically. Blur: appearance.blur.
+number; default 1.0, range 0\-1. Window opacity: 1 = opaque, lower lets the desktop show through (text stays opaque). Below 0.85 the text contrast is raised automatically. Blur: window.blur.
 .TP
 \fBprofiles.*.opacity_cells\fR
 bool; default false. Cells with an explicit background colour (Neovim, tmux status bars) follow the opacity too; off: they stay opaque.
@@ -280,6 +241,42 @@ string; default "". Badge drawn in a corner of the pane; {title}, {cwd} and {pro
 \fBprofiles.*.badge_style\fR
 tag | watermark; default "tag". How the badge is drawn: tag (small label) or watermark (large faint text in the top\-right corner).
 .TP
+\fBprofiles.*.padding\fR
+number; default 2.0, range 0\-200. Padding around the terminal grid, in pixels.
+.TP
+\fBprofiles.*.scrollbar\fR
+auto | always | never; default "auto". Scrollbar visibility.
+.TP
+\fBprofiles.*.block_gutter\fR
+number; default 5.0, range 0\-50. Width in pixels of the command\-block gutter (0 = off).
+.TP
+\fBprofiles.*.block_timestamps\fR
+bool; default false. Show the arrival time of each command block in the margin.
+.TP
+\fBprofiles.*.line_timestamps\fR
+bool; default false. Show the time each line was first written, in the right margin of every line that leaves room for it (action \fBtoggle\-line\-times\fR).
+.TP
+\fBprofiles.*.horizontal_scroll_columns\fR
+integer; default 240, range 20\-2000. Width in columns of a pane in horizontal\-scroll (no\-wrap) mode; the pane shows a window of it (action \fBtoggle\-horizontal\-scroll\fR).
+.TP
+\fBprofiles.*.ruler_column\fR
+integer; default 0, range 0\-1000. Column of a vertical ruler (0 = none).
+.TP
+\fBprofiles.*.smooth_scroll\fR
+bool; default false. Spread mouse\-wheel scrolling over a few frames instead of one jump.
+.TP
+\fBprofiles.*.background_image\fR
+string; default "". Background image (PNG or baseline JPEG) drawn under the text on the default background; empty = none. Software renderer only. \fB~/\fR is expanded.
+.TP
+\fBprofiles.*.background_layout\fR
+center | fit | fill | tile; default "fill". Placement of the background image: center, fit (inside, aspect kept), fill (cover, cropped) or tile.
+.TP
+\fBprofiles.*.background_opacity\fR
+number; default 1.0, range 0\-1. Weight of the background image against the theme background (0 = invisible, 1 = full). Not the window transparency: that is \fBopacity\fR.
+.TP
+\fBprofiles.*.background_tint\fR
+number; default 0.5, range 0\-1. How much of the theme background is laid back over the image so text stays readable (0 = none, 1 = image hidden).
+.TP
 \fBprofiles.*.persistent\fR
 bool; default false. Run the terminals under a keeper daemon so they survive closing the window.
 .SS Colours and themes
@@ -303,7 +300,7 @@ colour (#rrggbb); default (none). Selection text colour (optional).
 list of 16 colours; default (none). The 16 ANSI colours: 8 normal then 8 bright.
 .TP
 \fBthemes.*.background_image\fR
-string; default (none). Background image of the theme (a theme pack directory fills it in, relative to the pack); overrides [appearance].
+string; default (none). Background image of the theme (a theme pack directory fills it in, relative to the pack); overrides the profile's.
 .TP
 \fBthemes.*.background_layout\fR
 center | fit | fill | tile; default (none). Placement of the theme's background image (center, fit, fill, tile).
@@ -558,7 +555,9 @@ font_size = 10.0
 line_height = 1.0
 cursor_shape = Block
 cursor_blink = false
-theme = None
+color_mode = Auto
+dark_theme = "default\-dark"
+light_theme = "default\-light"
 opacity = 1.0
 opacity_cells = false
 minimum_contrast = 1.0
@@ -584,6 +583,18 @@ close_on_exit = Always
 persistent = false
 badge = ""
 badge_style = Tag
+padding = 2.0
+scrollbar = Auto
+block_gutter = 5.0
+block_timestamps = false
+line_timestamps = false
+horizontal_scroll_columns = 240
+ruler_column = 0
+smooth_scroll = false
+background_image = ""
+background_layout = Fill
+background_opacity = 1.0
+background_tint = 0.5
 .fi
 .SH ACTIONS
 Names usable in [keybindings] and with termira msg action:

@@ -110,6 +110,7 @@ To do every quarter and on every security advisory, recording the date and the c
 
 - Alacritty (Apache-2.0): `extra/osx/Alacritty.app/Contents/Info.plist` and the `app`/`dmg`/`app-universal` targets of the `Makefile`
   became `packaging/macos/Info.plist` and `packaging/macos/build.sh` (ad-hoc `codesign`, `hdiutil create`, `lipo`). Run on macOS 27 (2026-12-02).
+- create-dmg (MIT, https://github.com/create-dmg/create-dmg): called as an external tool, not copied, for the laid-out `.dmg`.
 
 ## Adapted from (macOS text, 2026-12-02)
 

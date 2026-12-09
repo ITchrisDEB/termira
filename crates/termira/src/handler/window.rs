@@ -10,8 +10,8 @@ use crate::render::Painter;
 
 impl App {
     pub(super) fn make_window(&mut self, el: &ActiveEventLoop) -> Result<Arc<Window>, String> {
-        let a = &self.cfg.appearance;
-        let (mut w, mut h) = (a.window_width, a.window_height);
+        let a = &self.cfg.window;
+        let (mut w, mut h) = (a.width, a.height);
         if let Some(g) = &self.cli.geometry {
             w = g.width;
             h = g.height;
@@ -73,15 +73,15 @@ impl App {
         };
         self.scale = win.scale_factor() as f32;
         self.prefers_dark = crate::app::prefers_dark_from(&win);
-        crate::font::set_text_engine(match self.cfg.appearance.text_engine {
+        crate::font::set_text_engine(match self.cfg.window.text_engine {
             termira_config::TextEngine::Fontdue => crate::font::TextEngine::Fontdue,
             termira_config::TextEngine::Cosmic => crate::font::TextEngine::Cosmic,
         });
-        let want_gpu = self.cfg.appearance.renderer != termira_config::Renderer::Software && !self.cli.software_rendering;
+        let want_gpu = self.cfg.window.renderer != termira_config::Renderer::Software && !self.cli.software_rendering;
         #[cfg(feature = "gpu")]
         if want_gpu {
             let transparent = self.cfg.profile(self.cli.profile.as_deref()).opacity < 1.0 || self.cli.opacity.is_some_and(|o| o < 1.0);
-            match crate::gpu::Gpu::new(win.clone(), transparent, &crate::gpu::GpuPick::parse(&self.cfg.appearance.gpu)) {
+            match crate::gpu::Gpu::new(win.clone(), transparent, &crate::gpu::GpuPick::parse(&self.cfg.window.gpu)) {
                 Ok(g) => {
                     if self.cli.debug > 0 {
                         let i = &g.info;
@@ -96,14 +96,14 @@ impl App {
                         );
                     }
                     let mut g = g;
-                    crate::gpu::apply_shader(&mut g, &self.cfg.appearance.shader);
+                    crate::gpu::apply_shader(&mut g, &self.cfg.window.shader);
                     self.gpu = Some(g);
                 }
                 Err(e) => eprintln!("termira: GPU renderer unavailable ({e}); using the software renderer"),
             }
         }
         #[cfg(not(feature = "gpu"))]
-        if want_gpu && self.cfg.appearance.renderer == termira_config::Renderer::Gpu {
+        if want_gpu && self.cfg.window.renderer == termira_config::Renderer::Gpu {
             eprintln!("termira: this build has no GPU renderer (rebuild with --features gpu); using the software renderer");
         }
         #[cfg(feature = "gpu")]
@@ -139,7 +139,7 @@ impl App {
         let prof = self.cfg.profile(self.cli.profile.as_deref()).clone();
         let fam = self.cli.font.clone().unwrap_or(prof.font_family.clone());
         let pt = self.cli.font_size.unwrap_or(prof.font_size);
-        match Painter::new(&fam, pt, self.cfg.appearance.ui_font_size, self.scale, prof.line_height) {
+        match Painter::new(&fam, pt, self.cfg.window.ui_font_size, self.scale, prof.line_height) {
             Ok(p) => self.painter = Some(p),
             Err(e) => {
                 eprintln!("termira: {e}");
@@ -216,6 +216,8 @@ impl App {
         }
         self.started = true;
         self.scripting_init();
+        // The agent menu searches the login shell's PATH too: read it now, off the event loop.
+        termira_agent::launch::start_login_env();
         self.refresh_theme();
         self.layout();
         self.after_structure_change();
@@ -225,15 +227,18 @@ impl App {
     pub(super) fn apply_cli_overrides(&mut self) {
         if let Some(t) = &self.cli.theme {
             for p in self.cfg.profiles.values_mut() {
-                p.theme = Some(t.clone());
+                p.set_theme(t);
             }
         }
         if let Some(m) = self.cli.color_mode {
-            self.cfg.appearance.color_mode = match m {
+            let mode = match m {
                 termira_cli::ColorModeArg::Auto => termira_config::ColorMode::Auto,
                 termira_cli::ColorModeArg::Dark => termira_config::ColorMode::Dark,
                 termira_cli::ColorModeArg::Light => termira_config::ColorMode::Light,
             };
+            for p in self.cfg.profiles.values_mut() {
+                p.color_mode = mode;
+            }
         }
         if let Some(o) = self.cli.opacity {
             for p in self.cfg.profiles.values_mut() {

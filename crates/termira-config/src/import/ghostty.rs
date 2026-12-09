@@ -349,7 +349,7 @@ pub fn from_ghostty_with(text: &str, resolve: Option<Resolver>) -> Imported {
             | "window-titlebar-foreground" => c.rep.unmapped(k, "no equivalent"),
             "window-decoration" => match v {
                 "false" | "none" => {
-                    c.cfg.appearance.borderless = true;
+                    c.cfg.window.borderless = true;
                     c.rep.converted(k, v);
                 }
                 _ => c.rep.approximated(k, "client/server decorations: termira picks the native one"),
@@ -364,8 +364,8 @@ pub fn from_ghostty_with(text: &str, resolve: Option<Resolver>) -> Imported {
                 };
                 match m {
                     Some(m) => {
-                        c.cfg.appearance.color_mode = m;
-                        c.rep.approximated(k, "maps to appearance.color_mode");
+                        c.profile().color_mode = m;
+                        c.rep.approximated(k, "maps to profiles.default.color_mode");
                     }
                     None => c.rep.unmapped(k, format!("`{v}` has no equivalent")),
                 }
@@ -378,7 +378,7 @@ pub fn from_ghostty_with(text: &str, resolve: Option<Resolver>) -> Imported {
                     }
                     ("gtk-single-instance", _) => c.rep.approximated(k, "`detect` treated as off"),
                     ("gtk-titlebar", "false") => {
-                        c.cfg.appearance.borderless = true;
+                        c.cfg.window.borderless = true;
                         c.rep.approximated(k, "no title bar shown as borderless window");
                     }
                     _ => c.rep.unmapped(k, "toolkit option without equivalent"),
@@ -440,11 +440,11 @@ pub fn from_ghostty_with(text: &str, resolve: Option<Resolver>) -> Imported {
 
     match pad {
         (Some(x), Some(y)) => {
-            c.cfg.appearance.padding = x.max(y);
+            c.profile().padding = x.max(y);
             c.rep.approximated("window-padding", format!("x={x} y={y}: the larger one is used"));
         }
         (Some(p), None) | (None, Some(p)) => {
-            c.cfg.appearance.padding = p;
+            c.profile().padding = p;
             c.rep.approximated("window-padding", "one axis given: used on all sides");
         }
         _ => {}
@@ -544,7 +544,7 @@ fn apply_theme(c: &mut Ctx, spec: &str, resolve: Option<Resolver>) {
         return;
     };
     if spec.contains("light:") {
-        c.rep.approximated("theme", "only the dark variant is imported (use [appearance] light_theme for the other)");
+        c.rep.approximated("theme", "only the dark variant is imported (set light_theme in the profile for the other)");
     }
     let Some(r) = resolve else {
         c.rep.unmapped("theme", format!("`{name}`: no resolver, import the theme file separately"));

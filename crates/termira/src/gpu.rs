@@ -295,7 +295,7 @@ pub struct GpuInfo {
     pub on_display: bool,
 }
 
-/// Which GPU to use (`appearance.gpu`).
+/// Which GPU to use (`window.gpu`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum GpuPick {
     /// The GPU that drives the screen, then a discrete one.
@@ -1213,7 +1213,7 @@ pub fn apply_shader(g: &mut Gpu, path: &str) {
     }
     // A bad file leaves the previously working shader in place (`set_shader` keeps its state on error).
     if let Err(e) = crate::shader::load(path).and_then(|src| g.set_shader(Some(&src))) {
-        eprintln!("termira: appearance.shader ignored (keeping the previous one): {e}");
+        eprintln!("termira: window.shader ignored (keeping the previous one): {e}");
     }
 }
 

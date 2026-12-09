@@ -106,7 +106,7 @@ pub struct PaneState {
     pub auto_checked: Option<Instant>,
     /// An evaluation was skipped (too close together): redo it as soon as possible.
     pub auto_pending: bool,
-    /// No-wrap view: the grid is `appearance.horizontal_scroll_columns` wide and the pane shows a window of it.
+    /// No-wrap view: the grid is `horizontal_scroll_columns` (profile) wide and the pane shows a window of it.
     pub hscroll: bool,
     /// First visible column of the no-wrap view.
     pub hoff: u16,
@@ -265,7 +265,7 @@ pub struct App {
     pub hits: Vec<(Px, Hit)>,
     pub clip: std::sync::Arc<Clipboard>,
     pub chrome: Chrome,
-    /// Decoded and composed background image (`appearance.background_image`).
+    /// Decoded and composed background image (`background_image` of the profile).
     pub bg_cache: crate::render::BgCache,
     pub blink_on: bool,
     pub last_blink: Instant,
@@ -301,12 +301,12 @@ pub struct App {
     pub auto_rules: Vec<termira_config::auto_profile::AutoProfile>,
     /// Agent tracking (opt-in).
     pub agents: super::agents::AgentTracker,
-    /// Command-block gutter shown (`block-toggle-gutter` action).
-    pub gutter_on: bool,
-    /// Arrival time of each block shown (`block-toggle-times` action).
-    pub times_on: bool,
-    /// Write time of each line in the right margin (`toggle-line-times`).
-    pub line_times_on: bool,
+    /// `block-toggle-gutter`, `block-toggle-times`, `toggle-line-times`, `toggle-scrollbar`: what the window shows instead of
+    /// each pane's profile, until the configuration is reloaded (`None` = the profile decides).
+    pub gutter_forced: Option<bool>,
+    pub times_forced: Option<bool>,
+    pub line_times_forced: Option<bool>,
+    pub scrollbar_forced: Option<termira_config::ScrollbarMode>,
     /// Gutter strip of each pane (empty when it is turned off).
     pub gutter_boxes: HashMap<u64, Px>,
     /// Setting currently being edited in the preferences.
@@ -315,6 +315,8 @@ pub struct App {
     pub pref_backup: Option<termira_config::Config>,
     /// Settings window put aside while one of its lists or prompts is open: it comes back when they close.
     pub settings_saved: Option<Box<crate::ui::SettingsState>>,
+    /// Page (by title) the settings window opens on next time it is rebuilt: a profile or theme just created.
+    pub settings_goto: Option<String>,
     /// Monospace font families installed (settings window), read once.
     pub mono_fonts: Option<Vec<String>>,
     /// Action whose shortcuts are being edited.
@@ -394,8 +396,6 @@ impl App {
         let detector = Detector::new(&rules).unwrap_or_default();
         let theme = cfg.resolve_theme(cfg.profile(None), true);
         let cfg_sidebar_on = cfg.agents.enabled && cfg.agents.sidebar;
-        let (cfg_gutter_on, cfg_times_on) = (cfg.appearance.block_gutter > 0.0, cfg.appearance.block_timestamps);
-        let cfg_line_times_on = cfg.appearance.line_timestamps;
         let socket_path = cli.socket.clone().unwrap_or_else(|| termira_config::runtime_socket(&cfg.general));
         let pending_restore = if window_index != 0 && cfg.general.persistence == termira_config::PersistenceBackend::Mux { Self::mux_tree_take_pending() } else { None };
         App {
@@ -410,7 +410,7 @@ impl App {
             pending_restore,
             window_title: cli.title.clone(),
             tab_bar_forced: None,
-            titlebars: cfg.appearance.pane_titlebars,
+            titlebars: cfg.window.pane_titlebars,
             cli,
             proxy,
             chrome: Chrome::from_theme(&theme),
@@ -458,13 +458,15 @@ impl App {
             triggers: Default::default(),
             auto_rules: Vec::new(),
             agents: Default::default(),
-            gutter_on: cfg_gutter_on,
-            times_on: cfg_times_on,
-            line_times_on: cfg_line_times_on,
+            gutter_forced: None,
+            times_forced: None,
+            line_times_forced: None,
+            scrollbar_forced: None,
             gutter_boxes: HashMap::new(),
             pref_key: None,
             pref_backup: None,
             settings_saved: None,
+            settings_goto: None,
             mono_fonts: None,
             shortcut_action: None,
             sidebar_on: cfg_sidebar_on,
@@ -538,6 +540,41 @@ impl App {
         }
     }
 
+    /// Profile of pane `id` without a copy (the automatic profile when a rule applies; the default one for an unknown pane).
+    pub fn profile_ref(&self, id: u64) -> &Profile {
+        match self.panes.get(&id) {
+            Some(p) => p.auto_profile.as_ref().unwrap_or_else(|| self.cfg.profile(Some(&p.profile))),
+            None => self.cfg.profile(None),
+        }
+    }
+
+    /// Padding around the grid of pane `id`, in pixels.
+    pub fn pane_padding(&self, id: u64) -> i32 {
+        self.profile_ref(id).padding.round() as i32
+    }
+
+    /// Width of the command-block gutter of pane `id` (0 = none).
+    pub fn gutter_width(&self, id: u64) -> i32 {
+        let w = self.profile_ref(id).block_gutter;
+        match self.gutter_forced {
+            Some(false) => 0,
+            Some(true) if w <= 0.0 => 5,
+            _ => (w.round() as i32).clamp(0, 40),
+        }
+    }
+
+    pub fn block_times_shown(&self, id: u64) -> bool {
+        self.times_forced.unwrap_or(self.profile_ref(id).block_timestamps)
+    }
+
+    pub fn line_times_shown(&self, id: u64) -> bool {
+        self.line_times_forced.unwrap_or(self.profile_ref(id).line_timestamps)
+    }
+
+    pub fn scrollbar_mode(&self, id: u64) -> termira_config::ScrollbarMode {
+        self.scrollbar_forced.unwrap_or(self.profile_ref(id).scrollbar)
+    }
+
     pub fn theme_for(&self, p: &Profile) -> Theme {
         self.cfg.resolve_theme(p, self.prefers_dark)
     }
@@ -579,7 +616,7 @@ impl App {
         let pt = self.font_pt();
         let (ui, scale, fam, lh) = {
             let p = self.focused_id().map(|i| self.profile_of(i)).unwrap_or_else(|| self.cfg.profile(None).clone());
-            (self.cfg.appearance.ui_font_size, self.scale, p.font_family.clone(), p.line_height)
+            (self.cfg.window.ui_font_size, self.scale, p.font_family.clone(), p.line_height)
         };
         let fam = self.cli.font.clone().unwrap_or(fam);
         if let Some(p) = &mut self.painter {
@@ -595,7 +632,7 @@ impl App {
     // ---- layout ------------------------------------------------------------------------
 
     pub fn tab_bar_visible(&self) -> bool {
-        self.tab_bar_forced.unwrap_or(match self.cfg.appearance.tab_bar {
+        self.tab_bar_forced.unwrap_or(match self.cfg.window.tab_bar {
             termira_config::TabBar::Always => true,
             termira_config::TabBar::Never => false,
             termira_config::TabBar::Auto => self.ws.tabs.len() > 1,
@@ -608,8 +645,7 @@ impl App {
         let (w, h) = (self.frame.w as i32, self.frame.h as i32);
         let tb_h = if self.tab_bar_visible() { crate::ui::tab_bar_height(painter) } else { 0 };
         let title_h = if self.titlebars { crate::ui::pane_title_height(painter) } else { 0 };
-        let sep = self.cfg.appearance.separator_width.round().max(1.0);
-        let pad = self.cfg.appearance.padding.round() as i32;
+        let sep = self.cfg.window.separator_width.round().max(1.0);
         let (cw, ch) = (painter.cw as i32, painter.ch as i32);
         self.tab_area = Px::new(0, 0, w, tb_h);
         // Agent sidebar: taken from the right of the body.
@@ -632,12 +668,12 @@ impl App {
         let single = tab.root.count() == 1 || tab.zoomed.is_some();
         for (id, r) in tab.rects(area, sep) {
             let full = Px::new(r.x.round() as i32, r.y.round() as i32, r.w.round() as i32, r.h.round() as i32);
-            let th = if self.titlebars && !(single && self.cfg.appearance.tab_bar == termira_config::TabBar::Never && !self.cfg.appearance.pane_titlebars) { title_h } else { 0 };
+            let th = if self.titlebars && !(single && self.cfg.window.tab_bar == termira_config::TabBar::Never && !self.cfg.window.pane_titlebars) { title_h } else { 0 };
             let th = if single && tab.zoomed.is_none() && self.ws.tabs.len() == 1 && tab.root.count() == 1 { 0 } else { th };
             let title = Px::new(full.x, full.y, full.w, th);
             let mut content = Px::new(full.x, full.y + th, full.w, (full.h - th).max(1));
             // Block gutter strip, taken from the left of the content: the rest (grid, mouse, images) follows it.
-            let g = if self.gutter_on { (self.cfg.appearance.block_gutter.round() as i32).clamp(0, 40) } else { 0 };
+            let g = self.gutter_width(id);
             if g > 0 && content.w > g * 8 {
                 self.gutter_boxes.insert(id, Px::new(content.x, content.y, g, content.h));
                 content = Px::new(content.x + g, content.y, content.w - g, content.h);
@@ -656,9 +692,10 @@ impl App {
             if self.tmux_pane_of(id).is_some() {
                 continue;
             }
+            let pad = self.pane_padding(id);
             let vis_cols = ((content.w - pad * 2) / cw).max(2) as u16;
             let mut rows = ((content.h - pad * 2) / ch).max(1) as u16;
-            let virtual_cols = self.cfg.appearance.horizontal_scroll_columns.clamp(20, 2000) as u16;
+            let virtual_cols = self.profile_ref(id).horizontal_scroll_columns.clamp(20, 2000) as u16;
             if let Some(p) = self.panes.get_mut(&id) {
                 // VT320 status line: one row is taken from the bottom of the pane while the host owns it.
                 let status = u16::from(rows > 1 && p.session.term().status_kind() == 2);

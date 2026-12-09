@@ -110,8 +110,8 @@ impl Ctx {
         };
         let w = (cols as f32 * size * 0.8).round().clamp(200.0, 8000.0) as u32;
         let h = (rows as f32 * size * 1.6 * lh).round().clamp(120.0, 8000.0) as u32;
-        self.cfg.appearance.window_width = w;
-        self.cfg.appearance.window_height = h;
+        self.cfg.window.width = w;
+        self.cfg.window.height = h;
         self.rep.approximated(src_key, format!("{cols}x{rows} cells estimated as {w}x{h} px"));
     }
 
@@ -120,7 +120,7 @@ impl Ctx {
             let th = self.theme.finish(&mut self.rep);
             let name = format!("imported-{}", self.source);
             self.cfg.themes.insert(name.clone(), th);
-            self.profile().theme = Some(name);
+            self.profile().set_theme(&name);
         }
         if let Err(e) = self.cfg.validate() {
             // Safeguard: an import must never produce an invalid configuration.
@@ -215,7 +215,7 @@ mod tests {
     fn window_cells_estimate() {
         let mut c = Ctx::new("test");
         c.set_window_cells("w", 80, 24);
-        assert_eq!(c.cfg.appearance.window_width, 640);
+        assert_eq!(c.cfg.window.width, 640);
         assert!(c.rep.has(Status::Approximated, "w"));
     }
 }

@@ -112,7 +112,7 @@ impl Lit {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Category {
     General,
-    Appearance,
+    Window,
     Profile,
     Colors,
     Keys,
@@ -131,7 +131,7 @@ pub enum Category {
 impl Category {
     pub const ALL: &'static [Category] = &[
         Category::General,
-        Category::Appearance,
+        Category::Window,
         Category::Profile,
         Category::Colors,
         Category::Keys,
@@ -147,7 +147,7 @@ impl Category {
     pub fn title(self) -> &'static str {
         match self {
             Category::General => "General",
-            Category::Appearance => "Appearance",
+            Category::Window => "Window",
             Category::Profile => "Profiles",
             Category::Colors => "Colours and themes",
             Category::Keys => "Keys",
@@ -253,6 +253,15 @@ impl std::fmt::Display for Issue {
 /// Best neighbouring key (same table) for an unknown key.
 fn suggest(path: &[String]) -> Option<String> {
     let (last, parent) = path.split_last()?;
+    // A misspelt key of the old `[appearance]` table: look for it among the keys that left it.
+    if parent.len() == 1 && parent[0] == "appearance" {
+        let old = crate::legacy::WINDOW_KEYS.iter().map(|(o, _)| *o).chain(crate::legacy::PROFILE_KEYS.iter().copied());
+        return old
+            .map(|k| (levenshtein(last, k), k))
+            .filter(|(d, _)| *d <= (last.chars().count() / 3).max(1))
+            .min_by_key(|(d, _)| *d)
+            .and_then(|(_, k)| crate::legacy::new_path(&format!("appearance.{k}")));
+    }
     let mut best: Option<(usize, &str)> = None;
     for k in KEYS {
         let segs = k.segments();
@@ -384,10 +393,13 @@ fn walk_table_entry(v: &termira_toml::Value, path: &mut Vec<String>, out: &mut V
 }
 
 /// Validate an already parsed TOML document against the descriptor.
+/// Keys of a file written before format version 2 are checked at their new place (see [`crate::legacy`]).
 pub fn validate_table(t: &termira_toml::Table) -> Vec<Issue> {
     let mut out = Vec::new();
     let mut path = Vec::new();
-    walk(&termira_toml::Value::Table(t.clone()), &mut path, &mut out);
+    let mut t = t.clone();
+    crate::legacy::relocate(&mut t);
+    walk(&termira_toml::Value::Table(t), &mut path, &mut out);
     out
 }
 

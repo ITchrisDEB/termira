@@ -56,7 +56,7 @@ impl App {
 
     /// `layout-save`: asks for the layout name.
     pub fn layout_save_prompt(&mut self) {
-        self.overlay = Overlay::Prompt { label: "Save the current layout as (letters, digits, - and _):".into(), text: String::new(), kind: PromptKind::SaveLayout };
+        self.overlay = Overlay::Prompt { label: "Save the current layout as (letters, digits, - and _):".into(), text: String::new(), kind: PromptKind::SaveLayout, back: 0 };
         self.request_redraw();
     }
 
@@ -213,15 +213,16 @@ impl App {
                 self.keymap = c.keymap().unwrap_or_else(|_| KeyMap::defaults());
                 let rules: Vec<(String, String)> = c.hints.rules.iter().map(|r| (r.name.clone(), r.regex.clone())).collect();
                 self.detector = Detector::new(&rules).unwrap_or_default();
-                self.titlebars = c.appearance.pane_titlebars;
-                self.cfg = c;
+                self.titlebars = c.window.pane_titlebars;
+                let old = std::mem::replace(&mut self.cfg, c);
+                self.follow_changed_settings(&old);
                 self.scripts = None;
                 self.scripting_init();
                 self.refresh_theme();
                 self.apply_font();
                 #[cfg(feature = "gpu")]
                 if let Some(g) = &mut self.gpu {
-                    crate::gpu::apply_shader(g, &self.cfg.appearance.shader);
+                    crate::gpu::apply_shader(g, &self.cfg.window.shader);
                 }
                 self.apply_translucency();
                 for p in self.panes.values_mut() {
@@ -230,11 +231,46 @@ impl App {
                 if announce {
                     self.toast("Configuration reloaded");
                 }
+                // The settings window shows the values it read: after a change made elsewhere (the file, another window),
+                // rebuild it so ← → and the check boxes start from the value really in force.
+                if matches!(self.overlay, crate::ui::Overlay::Settings(_))
+                    && let crate::ui::Overlay::Settings(st) = std::mem::replace(&mut self.overlay, crate::ui::Overlay::None)
+                {
+                    let status = st.status.clone();
+                    self.settings_saved = Some(st);
+                    self.settings_show(status);
+                }
             }
             // Keep the running configuration when the new file is broken.
             Err(e) => self.toast(format!("Configuration not reloaded: {e}")),
         }
         self.request_redraw();
+    }
+
+    /// After a reload: what was read only once, or overridden by an action, follows the new values that changed.
+    fn follow_changed_settings(&mut self, old: &Config) {
+        let changed = |f: &dyn Fn(&termira_config::Profile) -> String| old.profiles.values().map(f).ne(self.cfg.profiles.values().map(f)) || old.profiles.len() != self.cfg.profiles.len();
+        if changed(&|p| p.block_gutter.to_string()) {
+            self.gutter_forced = None;
+        }
+        if changed(&|p| p.block_timestamps.to_string()) {
+            self.times_forced = None;
+        }
+        if changed(&|p| p.line_timestamps.to_string()) {
+            self.line_times_forced = None;
+        }
+        if changed(&|p| format!("{:?}", p.scrollbar)) {
+            self.scrollbar_forced = None;
+        }
+        let (a, n) = (&old.agents, &self.cfg.agents);
+        if (a.enabled, a.sidebar) != (n.enabled, n.sidebar) {
+            self.sidebar_on = n.enabled && n.sidebar;
+        }
+        if old.window.borderless != self.cfg.window.borderless
+            && let Some(w) = &self.window
+        {
+            w.set_decorations(!(self.cfg.window.borderless || self.cli.borderless || self.cli.quake));
+        }
     }
 
     /// Opens a new window **in this process** (the main loop creates it on the next turn): it shares the configuration, the event loop

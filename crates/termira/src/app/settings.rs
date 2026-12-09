@@ -18,23 +18,66 @@ fn of_table(k: &Key, prefix: &str) -> bool {
     k.path.starts_with(prefix) && k.path.matches('*').count() == 1 && k.kind != Kind::Any && k.category != Category::Meta
 }
 
-/// Settings shown at the top of their page.
-const FIRST: &[&str] = &[
-    "appearance.color_mode",
-    "appearance.dark_theme",
-    "appearance.light_theme",
-    "appearance.ui_font_size",
-    "appearance.tab_bar",
-    "appearance.pane_titlebars",
-    "appearance.scrollbar",
-    "appearance.padding",
-    "appearance.separator_width",
-    "appearance.renderer",
-    "default_profile",
-    "general.confirm_close",
-    "general.single_instance",
-    "general.watch_config",
+/// Sections of a profile page: (heading, keys after `profiles.NAME.`), in display order. A profile key missing here goes
+/// to "Other" at the end, so a new key is never hidden.
+const PROFILE_SECTIONS: &[(&str, &[&str])] = &[
+    ("Colours", &["color_mode", "dark_theme", "light_theme", "opacity", "opacity_cells", "minimum_contrast", "bold_is_bright", "unfocused_dim"]),
+    ("Text and cursor", &["font_family", "font_size", "line_height", "cursor_shape", "cursor_blink"]),
+    ("Inside the pane", &["padding", "scrollbar", "block_gutter", "block_timestamps", "line_timestamps", "ruler_column", "smooth_scroll", "horizontal_scroll_columns", "title_template", "badge", "badge_style"]),
+    ("Background image", &["background_image", "background_layout", "background_opacity", "background_tint"]),
+    ("Shell", &["shell", "shell_args", "login_shell", "cwd", "close_on_exit", "persistent"]),
+    ("Scrolling", &["scrollback_lines", "scroll_on_output", "scroll_on_keystroke"]),
+    ("Selection and clipboard", &["copy_on_select", "copy_rich", "paste_on_middle_click", "word_chars", "osc52_write", "osc52_read"]),
+    ("Bell", &["bell"]),
 ];
+
+/// Sections of the Window page (keys after `window.`).
+const WINDOW_SECTIONS: &[(&str, &[&str])] = &[
+    ("Tabs and panes", &["tab_bar", "pane_titlebars", "separator_width", "separator_color", "ui_font_size"]),
+    ("Window", &["width", "height", "borderless", "blur"]),
+    ("Rendering", &["renderer", "gpu", "text_engine", "shader"]),
+];
+
+/// Settings read only when something starts: said in their help, so nobody waits for a change that comes later.
+fn when_applied(path: &str) -> Option<&'static str> {
+    match path {
+        "window.renderer" | "window.gpu" => Some("Applies to windows opened after the change."),
+        "window.text_engine" => Some("Applies after termira is restarted."),
+        "window.width" | "window.height" => Some("Size of the windows opened after the change."),
+        _ if path.starts_with("profiles.") && [".shell", ".shell_args", ".login_shell", ".cwd", ".persistent", ".scrollback_lines"].iter().any(|k| path.ends_with(k)) => {
+            Some("Applies to panes opened after the change.")
+        }
+        _ => None,
+    }
+}
+
+/// Page title of a configuration section, and its order among the pages (after the profiles and the window).
+fn page_of(cat: Category) -> Option<(&'static str, usize)> {
+    Some(match cat {
+        Category::General => ("General", 0),
+        Category::Keys => return None,
+        Category::Agents => ("Agents", 2),
+        Category::Session => ("Sessions", 3),
+        Category::Broadcast => ("Broadcast", 4),
+        Category::Hints => ("Links and hints", 5),
+        Category::Quake => ("Drop-down window", 6),
+        Category::Launcher => ("Launcher and plugins", 7),
+        Category::Window | Category::Profile | Category::Colors | Category::Layouts | Category::Meta => return None,
+    })
+}
+
+/// Section heading of a key on a page built from a category.
+fn section_of(path: &str) -> String {
+    match path.split('.').next() {
+        Some("assistant") => "Built-in assistant".into(),
+        Some("agents") => "Agent tracking".into(),
+        Some("scripting") => "Script plugins".into(),
+        Some("general") | Some("default_profile") => String::new(),
+        Some("ssh_hosts_in_launcher") => "Launcher".into(),
+        Some(seg) if path.contains('.') => human(seg),
+        _ => String::new(),
+    }
+}
 
 /// `font_size` → `Font size`.
 fn human(seg: &str) -> String {
@@ -101,21 +144,43 @@ fn is_theme_key(path: &str) -> bool {
 /// Formats offered by `Import from …` (`config import` names, label).
 const IMPORT_FORMATS: &[(&str, &str)] = &[("wezterm", "WezTerm"), ("alacritty", "Alacritty"), ("ghostty", "Ghostty"), ("kitty", "kitty"), ("terminator", "Terminator")];
 
+/// One line for an error from writing `key`: the key once, even when the message already starts with it.
+pub(crate) fn error_text(key: &str, e: &str) -> String {
+    let first = e.lines().next().unwrap_or("invalid value").trim();
+    if first.trim_start_matches('`').starts_with(key) { first.to_string() } else { format!("{key}: {first}") }
+}
+
 impl App {
     fn setting_now(&self, path: &str) -> Option<termira_toml::Value> {
         termira_toml::parse(&self.cfg.to_toml()).ok()?.get_path(path).cloned()
     }
 
     fn setting_in_file(&self, path: &str) -> bool {
-        std::fs::read_to_string(&self.cfg_path).ok().and_then(|t| termira_toml::Document::parse(&t).ok()).is_some_and(|d| d.contains(path))
+        termira_config::edit_file::is_set(&self.cfg_path, path)
     }
 
-    fn theme_names(&self) -> Vec<String> {
-        let mut v: Vec<String> = termira_config::theme::BUILTIN.iter().map(|s| s.to_string()).collect();
+    /// Themes offered for `path`: only the dark ones for a `dark_theme`, only the light ones for a `light_theme` (by the
+    /// brightness of their background), every theme otherwise. The current value stays in the list even if it does not fit.
+    fn theme_names(&self, path: &str, current: &str) -> Vec<String> {
+        let want_dark = if path.ends_with("dark_theme") {
+            Some(true)
+        } else if path.ends_with("light_theme") {
+            Some(false)
+        } else {
+            None
+        };
         let mut custom: Vec<String> = self.cfg.themes.keys().cloned().collect();
         custom.sort();
-        v.extend(custom);
-        v
+        termira_config::theme::BUILTIN
+            .iter()
+            .map(|s| s.to_string())
+            .chain(custom)
+            .filter(|n| {
+                let Some(dark) = want_dark else { return true };
+                let theme = self.cfg.themes.get(n).cloned().or_else(|| termira_config::theme::builtin(n));
+                n == current || theme.is_none_or(|t| (t.background.luminance() < 0.4) == dark)
+            })
+            .collect()
     }
 
     /// Monospace font families installed, read once.
@@ -142,7 +207,7 @@ impl App {
         } else {
             label
         };
-        let now = self.setting_now(&path);
+        let now = self.setting_now(&path).or_else(|| k.default.to_value());
         let value = match &now {
             Some(termira_toml::Value::String(s)) => s.clone(),
             Some(v) => termira_toml::inline_value(v),
@@ -151,7 +216,7 @@ impl App {
         let kind = match &k.kind {
             Kind::Bool => RowKind::Bool(matches!(now, Some(termira_toml::Value::Boolean(true)))),
             Kind::Enum(v) => RowKind::Choice(v.iter().map(|s| s.to_string()).collect()),
-            Kind::Str if is_theme_key(&path) => RowKind::Choice(self.theme_names()),
+            Kind::Str if is_theme_key(&path) => RowKind::Choice(self.theme_names(&path, &value)),
             Kind::Str if path == "default_profile" => {
                 let mut v: Vec<String> = self.cfg.profiles.keys().cloned().collect();
                 v.sort();
@@ -166,10 +231,13 @@ impl App {
             _ => RowKind::Text,
         };
         let mut help = k.description.to_string();
-        if (is_opacity_key(&path) || path.ends_with(".opacity_cells") || path == "appearance.blur")
+        if (is_opacity_key(&path) || path.ends_with(".opacity_cells") || path == "window.blur")
             && let Err(why) = self.can_be_translucent()
         {
             help = format!("Not available here: {why}. {help}");
+        }
+        if let Some(when) = when_applied(&path) {
+            help = format!("{help} {when}");
         }
         Row { modified: self.setting_in_file(&path), key: path, label, section, value, default: k.default.display(), help, kind }
     }
@@ -178,49 +246,96 @@ impl App {
         Row { key: String::new(), label: label.into(), section: String::new(), value: String::new(), default: String::new(), modified: false, help: help.into(), kind: RowKind::Button(cmd) }
     }
 
-    /// Every page of the window.
+    /// Rows of `keys` (paths under `prefix`, e.g. `window.` or `profiles.work.`) grouped in `sections`; leftovers under "Other".
+    fn sectioned_rows(&self, prefix: &str, pattern: &str, sections: &[(&str, &[&str])]) -> Vec<Row> {
+        let keys: Vec<&Key> = schema::KEYS.iter().filter(|k| of_table(k, pattern) || (k.path.starts_with(pattern) && plain(k))).collect();
+        let last = |k: &Key| k.path.rsplit('.').next().unwrap_or(k.path).to_string();
+        let mut rows = Vec::new();
+        let mut placed: Vec<String> = Vec::new();
+        for (title, names) in sections {
+            for n in *names {
+                if let Some(k) = keys.iter().find(|k| last(k) == *n) {
+                    rows.push(self.setting_row(k, format!("{prefix}{n}"), human(n), (*title).to_string()));
+                    placed.push(n.to_string());
+                }
+            }
+        }
+        for k in keys {
+            let n = last(k);
+            if !placed.contains(&n) {
+                rows.push(self.setting_row(k, format!("{prefix}{n}"), human(&n), "Other".into()));
+            }
+        }
+        rows
+    }
+
+    /// Every page of the window: the profiles first (what is seen in a pane), then the window, then the rest.
     pub(crate) fn settings_pages(&mut self) -> Vec<Page> {
         self.mono_fonts();
         let mut pages = Vec::new();
-        for (cat, keys) in schema::by_category() {
-            let mut keys: Vec<&Key> = keys.into_iter().filter(|k| plain(k)).collect();
-            // The settings people change most come first; the rest keep the order of the schema.
-            keys.sort_by_key(|k| FIRST.iter().position(|f| *f == k.path).unwrap_or(FIRST.len()));
-            let rows: Vec<Row> = keys
-                .into_iter()
-                .map(|k| {
-                    let segs: Vec<&str> = k.path.split('.').collect();
-                    let section = if segs.len() > 1 { human(segs[0]) } else { cat.title().to_string() };
-                    self.setting_row(k, k.path.to_string(), human(segs.last().copied().unwrap_or(k.path)), section)
-                })
-                .collect();
-            if !rows.is_empty() {
-                pages.push(Page { title: cat.title().to_string(), rows });
-            }
-        }
-        // Appearance first: it is the page opened most often.
-        if let Some(i) = pages.iter().position(|p| p.title == Category::Appearance.title()) {
-            let p = pages.remove(i);
-            pages.insert(0, p);
-        }
         // One page per profile, the default one first.
         let mut names: Vec<String> = self.cfg.profiles.keys().cloned().collect();
         names.sort_by_key(|n| (*n != self.cfg.default_profile, n.clone()));
         for name in names {
-            let mut rows: Vec<Row> = schema::KEYS
-                .iter()
-                .filter(|k| of_table(k, "profiles.*."))
-                .map(|k| {
-                    let path = k.path.replacen('*', &name, 1);
-                    let last = k.path.rsplit('.').next().unwrap_or(k.path);
-                    self.setting_row(k, path, human(last), String::new())
-                })
-                .collect();
+            let mut rows = self.sectioned_rows(&format!("profiles.{name}."), "profiles.*.", PROFILE_SECTIONS);
+            let file = termira_config::edit_file::profile_file(&self.cfg_path, &name);
+            for r in rows.iter_mut() {
+                r.help = match &file {
+                    Some(f) => format!("{} (saved in {})", r.help, f.display()),
+                    None => r.help.clone(),
+                };
+            }
             if name != self.cfg.default_profile {
                 rows.push(Self::button(&format!("Delete profile {name}"), "Removes the profile from the configuration file (asks first).", Cmd::DeleteProfile(name.clone())));
             }
             pages.push(Page { title: format!("Profile: {name}"), rows });
         }
+        pages.push(Page { title: "Window".into(), rows: self.sectioned_rows("window.", "window.", WINDOW_SECTIONS) });
+        let mut rest: Vec<(usize, Page)> = Vec::new();
+        for (cat, keys) in schema::by_category() {
+            let Some((title, order)) = page_of(cat) else { continue };
+            let rows: Vec<Row> = keys
+                .into_iter()
+                .filter(|k| plain(k))
+                .map(|k| {
+                    let last = k.path.rsplit('.').next().unwrap_or(k.path);
+                    self.setting_row(k, k.path.to_string(), human(last), section_of(k.path))
+                })
+                .collect();
+            if !rows.is_empty() {
+                rest.push((order, Page { title: title.to_string(), rows }));
+            }
+        }
+        rest.sort_by_key(|(o, _)| *o);
+        let mut rest = rest.into_iter().map(|(_, p)| p);
+        // General, then the shortcuts (with the leader key), then the other sections.
+        pages.extend(rest.next());
+        // Shortcuts: every action with its keys.
+        let mut rows: Vec<Row> = Action::ALL
+            .iter()
+            .map(|a| {
+                let chords = self.keymap.chords_for(*a).join(", ");
+                let path = format!("keybindings.{}", a.name());
+                Row {
+                    modified: self.setting_in_file(&path),
+                    key: path,
+                    label: a.name().to_string(),
+                    section: "Actions".into(),
+                    value: if chords.is_empty() { "(none)".into() } else { chords },
+                    default: String::new(),
+                    help: a.doc().to_string(),
+                    kind: RowKind::Button(Cmd::EditShortcut(*a)),
+                }
+            })
+            .collect();
+        let leader: Vec<Row> = schema::KEYS
+            .iter()
+            .filter(|k| k.category == Category::Keys && plain(k))
+            .map(|k| self.setting_row(k, k.path.to_string(), human(k.path.rsplit('.').next().unwrap_or(k.path)), "Leader key".into()))
+            .collect();
+        rows.splice(0..0, leader);
+        pages.push(Page { title: "Shortcuts".into(), rows });
+        pages.extend(rest);
         // Custom themes.
         let mut themes: Vec<String> = self.cfg.themes.keys().cloned().collect();
         themes.sort();
@@ -236,25 +351,6 @@ impl App {
                 .collect();
             pages.push(Page { title: format!("Theme: {name}"), rows });
         }
-        // Shortcuts: every action with its keys.
-        let rows = Action::ALL
-            .iter()
-            .map(|a| {
-                let chords = self.keymap.chords_for(*a).join(", ");
-                let path = format!("keybindings.{}", a.name());
-                Row {
-                    modified: self.setting_in_file(&path),
-                    key: path,
-                    label: a.name().to_string(),
-                    section: String::new(),
-                    value: if chords.is_empty() { "(none)".into() } else { chords },
-                    default: String::new(),
-                    help: a.doc().to_string(),
-                    kind: RowKind::Button(Cmd::EditShortcut(*a)),
-                }
-            })
-            .collect();
-        pages.push(Page { title: "Shortcuts".into(), rows });
         // Profiles, themes and the file itself.
         let mut rows = vec![
             Self::button("New profile…", "Creates a profile that inherits the default one; it gets a page of its own.", Cmd::NewProfile),
@@ -276,7 +372,7 @@ impl App {
                 rows.push(r);
             }
         }
-        pages.push(Page { title: "Profiles, themes, file".into(), rows });
+        pages.push(Page { title: "Create and import".into(), rows });
         pages
     }
 
@@ -331,31 +427,66 @@ impl App {
     pub(crate) fn settings_show(&mut self, status: String) {
         let pages = self.settings_pages();
         let mut st = self.settings_saved.take().unwrap_or_else(|| Box::new(SettingsState::new(Vec::new())));
+        // Pages can be added or removed (new profile, theme, import): stay on the same page by its title, and on the same
+        // setting by its key, rather than on the same numbers.
+        let title = st.pages.get(st.page).map(|p| p.title.clone());
+        let key = st.selected().map(|r| r.key.clone()).unwrap_or_default();
         st.pages = pages;
         st.status = status;
-        st.page = st.page.min(st.pages.len().saturating_sub(1));
-        let n = st.visible().len();
-        st.sel = st.sel.min(n.saturating_sub(1));
-        st.follow();
+        if let Some(goto) = self.settings_goto.take()
+            && let Some(i) = st.pages.iter().position(|p| p.title == goto)
+        {
+            let status = std::mem::take(&mut st.status);
+            st.set_page(i);
+            st.status = status;
+        } else if let Some(i) = title.and_then(|t| st.pages.iter().position(|p| p.title == t)) {
+            st.page = i;
+            if !st.select_key(&key) {
+                st.follow();
+            }
+        } else {
+            st.page = st.page.min(st.pages.len().saturating_sub(1));
+            st.follow();
+        }
         self.overlay = Overlay::Settings(st);
         self.request_redraw();
     }
 
     /// Writes `key = value` (TOML text; empty = back to the default), reloads, and comes back to the window.
     pub(crate) fn settings_write(&mut self, key: &str, value: &str) {
+        // The delay of the leader key belongs to the `[leader]` table, which needs its key: say so instead of the
+        // validator's "missing required key".
+        if key == "leader.timeout_ms" && self.cfg.leader.is_none() && !value.is_empty() {
+            return self.settings_show("leader.timeout_ms: choose the leader key first (Leader key › Key, e.g. ctrl+a), then its delay".into());
+        }
+        // A value set back to its default leaves the file, rather than being written out (`= false`).
+        let value = if self.is_schema_default(key, value) { "" } else { value };
         let r = if value.is_empty() {
-            termira_config::edit_file::reset_key(&self.cfg_path, key).map(|_| format!("{key}: default restored"))
+            termira_config::edit_file::reset_setting(&self.cfg_path, key).map(|_| format!("{key}: default restored"))
         } else {
-            termira_config::edit_file::set_key(&self.cfg_path, key, value).map(|_| format!("{key} = {value}"))
+            termira_config::edit_file::set_setting(&self.cfg_path, key, value).map(|_| format!("{key} = {value}"))
         };
         let status = match r {
             Ok(s) => {
                 self.reload_config(false);
                 s
             }
-            Err(e) => format!("{key}: {}", e.lines().next().unwrap_or("invalid value")),
+            Err(e) => error_text(key, &e),
         };
         self.settings_show(status);
+    }
+
+    /// Is `value` (TOML text) the schema default of `key`, in a place where removing the key gives that default back? Not in
+    /// a profile other than the default one: there a missing key means "inherit", which can be something else.
+    fn is_schema_default(&self, key: &str, value: &str) -> bool {
+        let inherits = key.starts_with("profiles.") && !key.starts_with(&format!("profiles.{}.", self.cfg.default_profile));
+        let in_default_with_parent = key.starts_with(&format!("profiles.{}.", self.cfg.default_profile))
+            && self.setting_in_file(&format!("profiles.{}.extends", self.cfg.default_profile));
+        if value.is_empty() || inherits || in_default_with_parent || key.starts_with("themes.") {
+            return false;
+        }
+        let Some(def) = schema::find(key).and_then(|k| k.default.to_value()) else { return false };
+        termira_toml::parse(&format!("v = {value}")).ok().and_then(|t| t.get_path("v").cloned()).is_some_and(|v| v == def)
     }
 
     /// ← / → or the ‹ › arrows: previous or next value of a choice, a step on a number, a toggle on a check box.
@@ -587,7 +718,7 @@ mod tests {
         assert_eq!(slider_value(track, 233.0, 0.0, 1.0), 0.67);
         assert_eq!(slider_text(0.67, 0.0, 1.0), "67 %");
         assert!(is_opacity_key("profiles.default.opacity"));
-        assert!(!is_opacity_key("appearance.background_opacity"));
+        assert!(!is_opacity_key("profiles.default.background_opacity"));
         assert!(!is_opacity_key("profiles.default.opacity_cells"));
     }
 
@@ -604,11 +735,21 @@ mod tests {
     }
 
     #[test]
+    fn an_error_names_the_key_once() {
+        assert_eq!(error_text("themes.t.background", "themes.t.background: `x` is not a colour"), "themes.t.background: `x` is not a colour");
+        assert_eq!(error_text("a.b", "`a.b` is unknown\nmore"), "`a.b` is unknown");
+        assert_eq!(error_text("a.b", "out of range"), "a.b: out of range");
+        assert_eq!(super::super::preferences::field_to_toml("hints.open_modifier", "alt"), "\"alt\"");
+        assert_eq!(super::super::preferences::field_to_toml("profiles.default.font_size", "12"), "12");
+        assert_eq!(super::super::preferences::field_to_toml("profiles.default.background_image", "C:\\a \"b\""), "\"C:\\\\a \\\"b\\\"\"");
+    }
+
+    #[test]
     fn labels_are_readable() {
         assert_eq!(human("font_size"), "Font size");
         assert_eq!(human("agents"), "Agents");
         assert_eq!(human("ui_font_size"), "UI font size");
         assert_eq!(human("scan_interval_ms"), "Scan interval ms");
-        assert!(is_theme_key("appearance.dark_theme") && is_theme_key("profiles.dev.theme") && !is_theme_key("appearance.padding"));
+        assert!(is_theme_key("profiles.dev.dark_theme") && is_theme_key("profiles.dev.theme") && !is_theme_key("profiles.dev.padding"));
     }
 }

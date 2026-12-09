@@ -24,7 +24,7 @@ fn chaque_section_partielle_equivaut_aux_defauts_plus_la_cle_donnee() {
     let base = Config::default();
     let texts = [
         "[general]\nsocket = \"\"\n".to_string(),
-        format!("[appearance]\nsmooth_scroll = {}\n", base.appearance.smooth_scroll),
+        format!("[window]\nblur = {}\n", base.window.blur),
         format!("[broadcast]\nindicator = {}\n", base.broadcast.indicator),
         format!("[session]\nrestore = {}\n", base.session.restore),
         format!("[hints]\nenabled = {}\n", base.hints.enabled),
@@ -32,7 +32,7 @@ fn chaque_section_partielle_equivaut_aux_defauts_plus_la_cle_donnee() {
     for text in texts.iter().map(String::as_str) {
         let c = Config::parse(text).unwrap_or_else(|e| panic!("{text}: {e:?}"));
         assert_eq!(c.general, base.general, "{text}");
-        assert_eq!(c.appearance, base.appearance, "{text}");
+        assert_eq!(c.window, base.window, "{text}");
         assert_eq!(c.broadcast, base.broadcast, "{text}");
         assert_eq!(c.session, base.session, "{text}");
         assert_eq!(c.hints, base.hints, "{text}");

@@ -73,8 +73,9 @@ takes its default, or the value of the profile named in `extends`.
 extends = "default"        # inherit every key from another profile, then override the ones below
 
 # ---- Colours -----------------------------------------------------------------
-theme            = "ocean" # theme of this profile (built-in name or a theme file/table); it overrides the
-                           # light/dark choice made in [appearance]
+color_mode       = "auto"  # auto = follow the desktop light/dark setting | dark | light
+dark_theme       = "ocean" # theme used in dark mode (built-in name or a theme file/table)
+light_theme      = "default-light"  # theme used in light mode
 minimum_contrast = 4.5     # minimum WCAG contrast between text and background, 1 = off, 4.5 = readable (1 to 21)
 bold_is_bright   = false   # draw bold text with the bright colours (ANSI 8-15)
 opacity          = 0.95    # background opacity, 1.0 = opaque (0 to 1; real transparency needs a compositor)
@@ -115,7 +116,8 @@ EDITOR = "nvim"
 
 ## File 1 — `~/.config/termira/config.toml`
 
-The main file chooses the profile and sets the look of the window itself.
+The main file chooses the profile and sets the window itself; colours and everything drawn inside a pane are in the
+profile (file 3).
 
 ```toml
 # ~/.config/termira/config.toml
@@ -123,28 +125,24 @@ The main file chooses the profile and sets the look of the window itself.
 
 default_profile = "work"     # profile used when none is requested (default: "default")
 
-[appearance]
-# ---- Which theme -------------------------------------------------------------
-color_mode  = "auto"            # auto = follow the desktop light/dark setting | dark | light
-dark_theme  = "ocean"           # theme used in dark mode (built-in name or your own)
-light_theme = "default-light"   # theme used in light mode
-# A profile's own `theme` (file 3) wins over these two.
+version = 2
 
-# ---- Window and panes --------------------------------------------------------
+[window]
 tab_bar          = "auto"       # auto (two or more tabs) | always | never
 pane_titlebars   = true         # a title strip on every pane
-scrollbar        = "auto"       # auto | always | never
 separator_width  = 3.0          # width of the dividers between panes, in pixels (0 to 50)
 separator_color  = "#1e90ff"    # colour of the dividers, "" = derived from the theme
-padding          = 2.0          # inner margin of a pane, in pixels (0 to 200)
 borderless       = false        # remove the window decorations
 ui_font_size     = 11.0         # font size of tabs and title bars, in points (4 to 72)
-window_width     = 1000         # initial window size in pixels
-window_height    = 640
+width            = 1000         # initial window size in logical pixels
+height           = 640
 blur             = false        # blur what is behind a translucent window (compositor permitting)
 renderer         = "auto"       # auto | gpu | software
 
-# ---- Command blocks and extras ----------------------------------------------
+[profiles.work]                 # the same keys can live in profiles/work.toml (file 3)
+dark_theme       = "ocean"
+padding          = 2.0          # inner margin of a pane, in pixels (0 to 200)
+scrollbar        = "auto"       # auto | always | never
 block_gutter     = 5.0          # width of the coloured bar showing each command's status, 0 = off (0 to 50)
 block_timestamps = false        # show the time at which each command block started
 ruler_column     = 0            # draw a vertical ruler at this column, 0 = none
@@ -183,7 +181,7 @@ selections and the cursor stay opaque. It is decoded by termira itself (no depen
 and blended with the theme background, so it costs nothing per frame. Software renderer only; the GPU renderer ignores it.
 
 ```toml
-[appearance]
+[profiles.default]                            # or profiles/NAME.toml: each profile has its own image
 background_image   = "~/Pictures/wall.jpg"   # empty = none; "~/" is expanded
 background_layout  = "fill"                   # center | fit | fill (default) | tile
 background_opacity = 1.0                      # weight of the image against the theme background
@@ -191,7 +189,7 @@ background_tint    = 0.5                      # share of the theme background la
 ```
 
 `background_tint` is the readability knob: 0 shows the image as is, 1 hides it. A theme can set the same four keys
-(`background_image`, `background_layout`, `background_opacity`, `background_tint`) and then wins over `[appearance]`.
+(`background_image`, `background_layout`, `background_opacity`, `background_tint`) and then wins over the profile.
 A bad file is reported once on stderr and the plain background is used.
 
 A **theme pack** is a directory holding the theme and its image; it is found automatically:
@@ -226,7 +224,7 @@ into `themes/NAME.toml` and trim it down to the six keys above.
 | `selection_bg`, `selection_fg` | selected text |
 | `palette[0..7]` | ANSI colours 30-37 / 40-47 (and 90-97 / 100-107 are `palette[8..15]`) |
 | `background`, `foreground`, `palette[4]`, `palette[1]` | the interface drawn by the terminal (tabs, title bars, menus) is derived from them: bars are the background lightened or darkened, `palette[4]` (blue) is the accent, `palette[1]` (red) the warnings |
-| `appearance.separator_color` | dividers between panes; empty = the theme background lightened or darkened |
+| `window.separator_color` | dividers between panes; empty = the theme background lightened or darkened |
 
 See [`OPTIONS.md`](OPTIONS.md) for every setting with its type, default and range, and
 [`CONFIG.md`](CONFIG.md) for the file layout, inheritance and the other kinds of files (layouts, key bindings).

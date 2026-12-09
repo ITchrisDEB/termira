@@ -77,8 +77,8 @@ sandbox's shell; the manifest grants `--talk-name=org.freedesktop.Flatpak` so th
 ## macOS
 
 `packaging/macos/build.sh` (on a Mac; `universal` by default, `native` for this architecture only; `FEATURES=gpu` for the Metal renderer):
-`target/release/macos/Termira.app` (binary merged by `lipo`, ad-hoc `codesign`) and `Termira-<version>.dmg` (plain `hdiutil`
-image: app + `Applications` link, no `.DS_Store`). Not notarized. Built and opened on an Apple M3 Pro (macOS 27, 2026-12-02)
+`target/release/macos/Termira.app` (binary merged by `lipo`, ad-hoc `codesign`) and `Termira-<version>.dmg` laid out by
+`create-dmg` (background, app + `Applications` link; refused if its `.DS_Store` records a personal path). Not notarized. Built and opened on an Apple M3 Pro (macOS 27, 2026-12-02)
 (Apple's licence allows macOS only on Apple hardware, so the `.dmg` is built on a Mac).
 
 ### One package at a time

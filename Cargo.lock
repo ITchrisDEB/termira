@@ -2831,7 +2831,7 @@ dependencies = [
 
 [[package]]
 name = "termira"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "arboard",
  "cosmic-text",
@@ -2875,15 +2875,15 @@ dependencies = [
 
 [[package]]
 name = "termira-a11y"
-version = "1.4.0"
+version = "1.6.0"
 
 [[package]]
 name = "termira-agent"
-version = "1.4.0"
+version = "1.6.0"
 
 [[package]]
 name = "termira-api"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "termira-ipc",
  "termira-json",
@@ -2892,11 +2892,11 @@ dependencies = [
 
 [[package]]
 name = "termira-args"
-version = "1.4.0"
+version = "1.6.0"
 
 [[package]]
 name = "termira-assistant"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "ed25519-dalek",
  "getrandom 0.4.3",
@@ -2914,7 +2914,7 @@ dependencies = [
 
 [[package]]
 name = "termira-blocks"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "libc",
  "termira-term",
@@ -2922,7 +2922,7 @@ dependencies = [
 
 [[package]]
 name = "termira-cli"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "termira-args",
  "termira-config",
@@ -2933,7 +2933,7 @@ dependencies = [
 
 [[package]]
 name = "termira-config"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "termira-layout",
  "termira-toml",
@@ -2941,7 +2941,7 @@ dependencies = [
 
 [[package]]
 name = "termira-conformance"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "termira-gfx",
  "termira-json",
@@ -2954,7 +2954,7 @@ dependencies = [
 
 [[package]]
 name = "termira-conn"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "libc",
  "termira-term",
@@ -2963,18 +2963,18 @@ dependencies = [
 
 [[package]]
 name = "termira-font"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "fontdue",
 ]
 
 [[package]]
 name = "termira-gfx"
-version = "1.4.0"
+version = "1.6.0"
 
 [[package]]
 name = "termira-ipc"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2983,14 +2983,14 @@ dependencies = [
 
 [[package]]
 name = "termira-json"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "termira-layout"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "serde",
  "termira-toml",
@@ -2998,7 +2998,7 @@ dependencies = [
 
 [[package]]
 name = "termira-mux"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "getrandom 0.4.3",
  "libc",
@@ -3015,21 +3015,21 @@ dependencies = [
 
 [[package]]
 name = "termira-plugin"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "rhai",
 ]
 
 [[package]]
 name = "termira-shell"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "termira-term",
 ]
 
 [[package]]
 name = "termira-term"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "libc",
  "termira-gfx",
@@ -3039,26 +3039,26 @@ dependencies = [
 
 [[package]]
 name = "termira-tmux"
-version = "1.4.0"
+version = "1.6.0"
 
 [[package]]
 name = "termira-toml"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "toml",
 ]
 
 [[package]]
 name = "termira-unicode"
-version = "1.4.0"
+version = "1.6.0"
 
 [[package]]
 name = "termira-vte"
-version = "1.4.0"
+version = "1.6.0"
 
 [[package]]
 name = "termira-xfer"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "termira-gfx",
 ]
@@ -4067,7 +4067,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "termira-config",
 ]

@@ -13,7 +13,7 @@ general knowledge, not from its source; details may be inexact. Each line is an 
 | Terminal inspector (shows size, modes, last escape sequences) | Not done; `instant-replay` and conformance tools are partial equivalents. |
 | Session restore of tabs and working directories | Done (`save-session`, persistent panes). |
 | Custom shortcut for opening a new tab in a given profile or command | Done (`launcher`, launch menu). |
-| Kinetic (inertial) scrolling | Partial (`appearance.smooth_scroll`). |
+| Kinetic (inertial) scrolling | Partial (`smooth_scroll` of the profile). |
 | Tab color per profile or per host | Not done. Cheap to add. |
 
 Candidates to schedule: container detection and launch, progress on the tab, tab overview.

@@ -1,6 +1,6 @@
 pkgbase = termira-git
 	pkgdesc = Tiling terminal emulator written in Rust
-	pkgver = 1.4.0.r0.g0000000
+	pkgver = 1.6.0.r0.g0000000
 	pkgrel = 1
 	url = https://github.com/ITchrisDEB/termira
 	arch = x86_64

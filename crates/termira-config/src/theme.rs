@@ -65,7 +65,7 @@ pub struct Theme {
     pub selection_fg: Option<Rgb>,
     /// 16 ANSI colours: 8 normal then 8 bright.
     pub palette: Vec<Rgb>,
-    /// Background image of a theme pack (absolute path once loaded); overrides `[appearance]`.
+    /// Background image of a theme pack (absolute path once loaded); overrides the profile's.
     pub background_image: Option<String>,
     pub background_layout: Option<crate::BackgroundLayout>,
     pub background_opacity: Option<f32>,

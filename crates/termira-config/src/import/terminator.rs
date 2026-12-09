@@ -335,8 +335,8 @@ fn convert_profile(name: &str, s: &Section, c: &mut Ctx) -> Profile {
     if let Some(pos) = v.get("scrollbar_position") {
         seen!("scrollbar_position");
         if pos == "hidden" {
-            c.cfg.appearance.scrollbar = ScrollbarMode::Never;
-            c.rep.approximated(&key("scrollbar_position"), "hidden: appearance.scrollbar = never (global)");
+            p.scrollbar = ScrollbarMode::Never;
+            c.rep.approximated(&key("scrollbar_position"), "hidden: scrollbar = never in the profile");
         } else {
             c.rep.approximated(&key("scrollbar_position"), "side is chosen by the toolkit");
         }
@@ -389,7 +389,7 @@ fn convert_profile(name: &str, s: &Section, c: &mut Ctx) -> Profile {
         let tname = format!("imported-{name}");
         let th = tb.finish(&mut c.rep);
         c.cfg.themes.insert(tname.clone(), th);
-        p.theme = Some(tname);
+        p.set_theme(&tname);
     }
 
     // Known keys with no equivalent, then the rest.
@@ -409,8 +409,8 @@ fn convert_profile(name: &str, s: &Section, c: &mut Ctx) -> Profile {
     }
     if let Some(b) = s.flag("show_titlebar") {
         done.push("show_titlebar".to_string());
-        c.cfg.appearance.pane_titlebars = b;
-        c.rep.approximated(&key("show_titlebar"), "global setting appearance.pane_titlebars");
+        c.cfg.window.pane_titlebars = b;
+        c.rep.approximated(&key("show_titlebar"), "global setting window.pane_titlebars");
     }
     let unknown: Vec<&String> = v.keys().filter(|k| !done.iter().any(|d| d == *k)).collect();
     for k in unknown {
@@ -577,13 +577,13 @@ fn convert_global(g: &Section, c: &mut Ctx) {
             }
             "borderless" => {
                 if let Some(b) = on {
-                    c.cfg.appearance.borderless = b;
+                    c.cfg.window.borderless = b;
                     c.rep.converted(&key, b.to_string());
                 }
             }
             "tab_position" => match v.as_str() {
                 "hidden" => {
-                    c.cfg.appearance.tab_bar = TabBar::Never;
+                    c.cfg.window.tab_bar = TabBar::Never;
                     c.rep.converted(&key, "hidden");
                 }
                 "top" => c.rep.converted(&key, "top"),
@@ -592,7 +592,7 @@ fn convert_global(g: &Section, c: &mut Ctx) {
             // Documentation: 0..=20, out of range = the theme's value.
             "handle_size" => match v.parse::<i32>() {
                 Ok(h) if (1..=20).contains(&h) => {
-                    c.cfg.appearance.separator_width = h as f32;
+                    c.cfg.window.separator_width = h as f32;
                     c.rep.converted(&key, v.clone());
                 }
                 _ => c.rep.approximated(&key, "0 or out of range 0-20 means the theme value: default kept"),

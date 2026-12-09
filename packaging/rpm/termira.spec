@@ -5,7 +5,7 @@
 %global _build_id_links none
 
 Name:           termira
-Version:        %{?pkgver}%{!?pkgver:1.4.0}
+Version:        %{?pkgver}%{!?pkgver:1.6.0}
 Release:        1%{?dist}
 Summary:        Tiling terminal emulator written in Rust
 License:        MIT
@@ -72,6 +72,15 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/termira.desktop
 %{_datadir}/terminfo/t/termira*
 %dir %{_datadir}/terminfo
 %changelog
+* Wed Dec 09 2026 termira contributors <noreply@example.invalid> - 1.6.0-1
+- 1.6.0: settings window fixes (values follow a reload, real text fields with cursor and paste, leader delay, theme lists
+  by brightness, selection kept on screen and on its page), background image drawn by the GPU renderer, line times never
+  over the text, aligned comments kept aligned.
+
+* Tue Dec 08 2026 termira contributors <noreply@example.invalid> - 1.5.0-1
+- 1.5.0: every setting seen in a pane belongs to the profile, [appearance] becomes [window] (old files migrated with a
+  backup), clearer settings window, agent menu lists only the agents found (login shell PATH), Kiro and 7 more agents.
+
 * Mon Dec 07 2026 termira contributors <noreply@example.invalid> - 1.4.0-1
 - 1.4.0: Agent menu (launch Claude Code, Codex, Gemini, OpenCode, Aider and others), translucent CPU renderer on Wayland,
   macOS title bar follows the terminal opacity, clear error when libxkbcommon-x11 is missing.

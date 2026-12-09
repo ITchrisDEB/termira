@@ -1,8 +1,9 @@
 #!/bin/sh
 # Builds Termira.app and Termira.dmg on macOS. Adapted from Alacritty's Makefile (`app`, `dmg`, `app-universal` targets, Apache-2.0).
 # Run on macOS 27 (Apple silicon), native and universal. Needs: rustup targets, Xcode command line tools (lipo, codesign, hdiutil, sips,
-# iconutil). The disk image is a plain `hdiutil` image (app + Applications link) with no `.DS_Store`: no Finder layout, so no path of
-# the build machine (user name) is recorded in it.
+# iconutil, tiffutil) and create-dmg (MIT, `brew install create-dmg`, called as an external tool) for the laid-out disk image (background,
+# icon positions). The Finder layout (`.DS_Store`) records the path of the intermediate image: build from a folder whose path holds no user
+# name (e.g. /Users/Shared/termira-build); the script refuses an image whose `.DS_Store` names a home folder.
 # Usage: packaging/macos/build.sh [universal|native]
 #   universal (default): one Termira.app for Apple silicon (arm64) and Intel (x86_64); native: this Mac's architecture only.
 #   The GPU renderer (wgpu on Metal) is built by default; FEATURES=... adds other cargo features.
@@ -61,8 +62,35 @@ DMG="$OUT/Termira-$VERSION.dmg"
 STAGE="$OUT/dmg"
 rm -rf "$STAGE" "$OUT/Applications" "$DMG"; mkdir -p "$STAGE"
 cp -Rp "$APP" "$STAGE/"
-# Plain image (Alacritty: hdiutil create ... -format UDZO). No .DS_Store (the Finder writes one if it opens the folder).
-ln -sfn /Applications "$STAGE/Applications"
 find "$STAGE" -name .DS_Store -delete
-hdiutil create "$DMG" -volname "Termira" -fs HFS+ -srcfolder "$STAGE" -ov -format UDZO
+command -v create-dmg >/dev/null 2>&1 || { echo "create-dmg is needed for the laid-out .dmg (brew install create-dmg)" >&2; exit 1; }
+# Laid-out window: background (1x + 2x in one TIFF for Retina), app on the left, Applications link on the right (same points as the arrow
+# drawn in dmg-background.png, 660x420 window).
+BG="$OUT/dmg-background.tiff"
+tiffutil -cathidpicheck packaging/macos/dmg-background.png packaging/macos/dmg-background@2x.png -out "$BG" >/dev/null
+create-dmg \
+    --volname "Termira" \
+    --volicon "$APP/Contents/Resources/termira.icns" \
+    --background "$BG" \
+    --window-pos 200 120 \
+    --window-size 660 420 \
+    --icon-size 112 \
+    --text-size 13 \
+    --icon "Termira.app" 165 232 \
+    --hide-extension "Termira.app" \
+    --app-drop-link 495 232 \
+    --hdiutil-quiet \
+    "$DMG" "$STAGE"
+rm -f "$BG"
+# The image must not name the build machine's user: look in its .DS_Store for a home folder.
+MNT=$(mktemp -d)
+hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG" >/dev/null
+# (NUL bytes removed so that UTF-16 text is read as well.)
+LEAK=$(LC_ALL=C tr -d '\000' < "$MNT/.DS_Store" | LC_ALL=C grep -a -o -E "(/|:)Users(/|:)[^S][^/:]*|$(id -un)" | sort -u | tr '\n' ' ')
+hdiutil detach "$MNT" >/dev/null; rmdir "$MNT"
+if [ -n "$LEAK" ]; then
+    rm -f "$DMG"
+    echo "refused: the .dmg layout records a personal path ($LEAK); build from a folder like /Users/Shared/termira-build" >&2
+    exit 1
+fi
 echo "Created $APP and $DMG ($MODE${FEATURES:+, features: $FEATURES}, ad-hoc signature)"

@@ -20,7 +20,7 @@ Deliberate choices:
   `base64`, `memchr`, `parking_lot`, `polling`, `regex-automata` (search), `unicode-width`, `cursor-icon`, `dirs`,
   `thiserror`, `regex`.
 * **`cosmic-text` 0.19** (MIT OR Apache-2.0, pure Rust, no C code) behind the **`cosmic` feature** of `termira`, selected at run time by
-  `appearance.text_engine = "cosmic"` (default `fontdue`). `default-features = false, features = ["std", "swash"]`: no `fontconfig` feature (we already
+  `window.text_engine = "cosmic"` (default `fontdue`). `default-features = false, features = ["std", "swash"]`: no `fontconfig` feature (we already
   resolve font files ourselves), no `vi`/`syntect`. It brings 26 crates (`harfrust`, `skrifa`/`read-fonts`, `swash`, `fontdb`, `unicode-*`, `self_cell`...):
   187 to 213 in `cargo tree`; release binary 13.3 MB to 15.5 MB (+2.2 MB). `cargo deny check` passes (`self_cell` is `Apache-2.0 OR GPL-2.0-only`: the
   Apache-2.0 side is used). Not vendored: it is large and moves often. `glyphon` (wgpu text renderer) is **not** used: it draws whole `cosmic-text` buffers with its own atlas,

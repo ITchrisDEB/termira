@@ -33,13 +33,15 @@ impl App {
             Action::BlockUnfoldAll => self.block_fold_all(id, false),
             Action::BlockFilter => self.block_filter(id),
             Action::BlockToggleGutter => {
-                self.gutter_on = !self.gutter_on;
+                let on = self.gutter_width(id) == 0;
+                self.gutter_forced = Some(on);
                 self.layout();
-                self.toast(if self.gutter_on { "Block gutter on" } else { "Block gutter off" });
+                self.toast(if on { "Block gutter on" } else { "Block gutter off" });
             }
             Action::BlockToggleTimes => {
-                self.times_on = !self.times_on;
-                self.toast(if self.times_on { "Block times on" } else { "Block times off" });
+                let on = !self.block_times_shown(id);
+                self.times_forced = Some(on);
+                self.toast(if on { "Block times on" } else { "Block times off" });
                 self.request_redraw();
             }
             Action::ToggleAgentSidebar => self.agents_toggle_list(),
@@ -213,7 +215,7 @@ impl App {
         if let Some(p) = self.panes.get_mut(&id) {
             p.block_sel = Some(bid);
         }
-        self.overlay = Overlay::Prompt { label: label.into(), text: cur, kind };
+        self.overlay = Overlay::Prompt { label: label.into(), text: cur, kind, back: 0 };
         self.request_redraw();
     }
 

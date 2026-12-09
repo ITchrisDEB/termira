@@ -179,6 +179,7 @@ pub fn load_table(path: &Path) -> Result<Table, ConfigError> {
     if let Some(Value::Table(p)) = root.get_mut("profiles") {
         resolve_extends(p)?;
     }
+    crate::legacy::relocate(&mut root);
     Ok(root)
 }
 
@@ -240,7 +241,7 @@ mod tests {
         std::fs::create_dir_all(d.join("profiles")).unwrap();
         std::fs::create_dir_all(d.join("themes")).unwrap();
         std::fs::write(d.join("profiles/work.toml"), "font_size = 14.0\nscrollback_lines = 5000\n").unwrap();
-        std::fs::write(d.join("profiles/root.toml"), "extends = \"work\"\ntheme = \"mine\"\n").unwrap();
+        std::fs::write(d.join("profiles/root.toml"), "extends = \"work\"\ndark_theme = \"mine\"\n").unwrap();
         std::fs::write(d.join("themes/mine.toml"), "foreground=\"#ffffff\"\nbackground=\"#000000\"\ncursor=\"#ffffff\"\nselection_bg=\"#333333\"\npalette=[\"#000000\",\"#111111\",\"#222222\",\"#333333\",\"#444444\",\"#555555\",\"#666666\",\"#777777\",\"#888888\",\"#999999\",\"#aaaaaa\",\"#bbbbbb\",\"#cccccc\",\"#dddddd\",\"#eeeeee\",\"#ffffff\"]\n").unwrap();
         std::fs::write(d.join("extra.toml"), "[profiles.work]\nfont_size = 15.0\n").unwrap();
         std::fs::write(d.join("keybindings.toml"), "copy = [\"ctrl+alt+c\"]\n").unwrap();
@@ -252,7 +253,7 @@ mod tests {
         assert_eq!(root["font_size"].as_float(), Some(15.0));
         assert_eq!(root["scrollback_lines"].as_integer(), Some(5000));
         assert_eq!(root["cursor_shape"].as_str(), Some("beam"));
-        assert_eq!(root["theme"].as_str(), Some("mine"));
+        assert_eq!(root["dark_theme"].as_str(), Some("mine"));
         assert!(!root.contains_key("extends"));
         assert!(t["themes"].as_table().unwrap().contains_key("mine"));
         assert_eq!(t["keybindings"].as_table().unwrap()["copy"].as_array().unwrap().len(), 1);

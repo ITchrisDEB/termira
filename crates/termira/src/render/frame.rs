@@ -18,8 +18,9 @@ pub struct Frame {
     new_glyphs: Vec<(GlyphKey, Vec<u8>)>,
     /// Colour (RGBA) bitmaps seen for the first time, for the GPU colour atlas.
     new_colour: Vec<(GlyphKey, Vec<u8>)>,
-    /// The background layer last drawn while recording (id, width, height, RGB), kept so the GPU can upload it once.
-    layer: Option<(u64, usize, usize, Vec<u8>)>,
+    /// Background layers drawn while recording (id, width, height, RGB), kept so the GPU can upload each once: one per
+    /// image in use (panes whose profiles use different images), the oldest dropped past a few.
+    layers: Vec<(u64, usize, usize, Vec<u8>)>,
 }
 
 fn colour_hash(data: &[u8]) -> usize {
@@ -44,7 +45,7 @@ fn over(dst: u32, sa: u32, sr: u32, sg: u32, sb: u32) -> u32 {
 
 impl Frame {
     pub fn new(w: usize, h: usize) -> Frame {
-        Frame { w, h, pix: vec![0; w * h], recording: false, cmds: Vec::new(), generation: 0, known: Default::default(), new_glyphs: Vec::new(), new_colour: Vec::new(), layer: None }
+        Frame { w, h, pix: vec![0; w * h], recording: false, cmds: Vec::new(), generation: 0, known: Default::default(), new_glyphs: Vec::new(), new_colour: Vec::new(), layers: Vec::new() }
     }
 
     pub fn resize(&mut self, w: usize, h: usize) {
@@ -95,8 +96,11 @@ impl Frame {
             if x1 <= x0 || y1 <= y0 || l.rgb.len() < l.w * l.h * 3 {
                 return;
             }
-            if self.layer.as_ref().is_none_or(|k| k.0 != l.id) {
-                self.layer = Some((l.id, l.w, l.h, l.rgb.clone()));
+            if !self.layers.iter().any(|k| k.0 == l.id) {
+                if self.layers.len() >= 8 {
+                    self.layers.remove(0);
+                }
+                self.layers.push((l.id, l.w, l.h, l.rgb.clone()));
             }
             self.cmds.push(DrawCmd::Image { id: l.id, x: x0, y: y0, w: x1 - x0, h: y1 - y0, alpha });
             return;
@@ -252,10 +256,10 @@ impl Frame {
         std::mem::take(&mut self.new_colour)
     }
 
-    /// The recorded background layer `id` as (width, height, RGB), if it is the one last drawn.
+    /// The recorded background layer `id` as (width, height, RGB).
     #[cfg(any(test, feature = "gpu"))]
     pub fn layer_data(&self, id: u64) -> Option<(usize, usize, &[u8])> {
-        self.layer.as_ref().filter(|k| k.0 == id).map(|k| (k.1, k.2, k.3.as_slice()))
+        self.layers.iter().find(|k| k.0 == id).map(|k| (k.1, k.2, k.3.as_slice()))
     }
 
     /// Keep only the announced bitmaps of generation `g` (older ones are gone from the cache).

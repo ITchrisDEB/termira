@@ -11,7 +11,7 @@
 //! * the write is atomic (temporary file then rename);
 //! * when the migration only changes the version number, the file is modified
 //!   textually and its comments are kept;
-//! * default values are frozen by a golden test (`tests/fixtures/defaults_v1.toml`):
+//! * default values are frozen by a golden test (`tests/fixtures/defaults_v2.toml`):
 //!   changing a default requires writing a migration or updating that file on purpose.
 
 use std::path::{Path, PathBuf};
@@ -22,7 +22,7 @@ use crate::schema::auto_profile::{parse_rules, AutoProfile};
 use crate::{layered, Config, ConfigError};
 
 /// Format version written by this program.
-pub const CURRENT_VERSION: u32 = 1;
+pub const CURRENT_VERSION: u32 = 2;
 
 /// One migration step from `from` to `from + 1`.
 pub struct Migration {
@@ -33,11 +33,64 @@ pub struct Migration {
 }
 
 /// Official chain. The `from` values must be consecutive starting at 0 (tested).
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    from: 0,
-    description: "introduce `version`; single-string key bindings become lists",
-    apply: v0_to_v1,
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration { from: 0, description: "introduce `version`; single-string key bindings become lists", apply: v0_to_v1 },
+    Migration { from: 1, description: "[appearance] split into [window] and the profiles; a profile `theme` becomes dark_theme and light_theme", apply: v1_to_v2 },
+];
+
+/// Profile keys of the old `[appearance]` of `t` (empty when there is none).
+fn old_profile_keys(t: &Table) -> Table {
+    match t.get("appearance") {
+        Some(Value::Table(a)) => crate::legacy::split_appearance(a).1,
+        _ => Table::new(),
+    }
+}
+
+/// Fills a profile table written in a file: `theme` converted; without `extends` (so it inherits nothing), the old global keys.
+fn migrate_profile(name: &str, p: &mut Table, keys: &Table, notes: &mut Vec<String>) {
+    if crate::legacy::convert_profile_theme(p) {
+        notes.push(format!("profiles.{name}.theme → dark_theme and light_theme"));
+    }
+    if !p.contains_key("extends") {
+        for k in crate::legacy::fill(p, keys) {
+            notes.push(format!("appearance.{k} → profiles.{name}.{k}"));
+        }
+    }
+}
+
+fn v1_to_v2(t: &mut Table, notes: &mut Vec<String>) {
+    let keys = old_profile_keys(t);
+    if let Some(Value::Table(a)) = t.remove("appearance") {
+        let (window, _, rest) = crate::legacy::split_appearance(&a);
+        if !rest.is_empty() {
+            t.insert("appearance", Value::Table(rest));
+        }
+        if !window.is_empty() {
+            if !t.contains_key("window") {
+                t.insert("window", Value::Table(Table::new()));
+            }
+            if let Some(Value::Table(w)) = t.get_mut("window") {
+                for k in crate::legacy::fill(w, &window) {
+                    notes.push(format!("appearance → window.{k}"));
+                }
+            }
+        }
+    }
+    if !keys.is_empty() && !t.contains_key("profiles") {
+        t.insert("profiles", Value::Table(Table::new()));
+    }
+    if let Some(Value::Table(ps)) = t.get_mut("profiles") {
+        if !keys.is_empty() && !ps.contains_key("default") {
+            ps.insert("default", Value::Table(Table::new()));
+        }
+        let names: Vec<String> = ps.keys().map(str::to_string).collect();
+        for n in names {
+            if let Some(Value::Table(p)) = ps.get_mut(&n) {
+                migrate_profile(&n, p, &keys, notes);
+            }
+        }
+    }
+}
 
 fn v0_to_v1(t: &mut Table, notes: &mut Vec<String>) {
     fn listify(t: &mut Table, what: &str, notes: &mut Vec<String>) {
@@ -135,8 +188,83 @@ pub fn migrate_text_with(text: &str, chain: &[Migration], target: u32) -> Result
     if without == orig_without {
         return Ok((stamp_version(text, target), report));
     }
-    let out = termira_toml::to_string(&Value::Table(t));
-    Ok((out, report))
+    Ok((rewrite(text, &original, &t)?, report))
+}
+
+/// `text` (which decodes to `old`) changed so that it decodes to `new`: only the differing keys are touched, comments stay.
+fn rewrite(text: &str, old: &Table, new: &Table) -> Result<String, String> {
+    let mut doc = termira_toml::Document::parse(text).map_err(|e| e.to_string())?;
+    crate::apply_diff(&mut doc, &mut Vec::new(), &Value::Table(new.clone()), Some(&Value::Table(old.clone()))).map_err(|e| e.to_string())?;
+    carry_comments(text, old, &mut doc);
+    let out = doc.to_string();
+    // The file's opening comments belong to the file, not to the first key: removing that key must not take them away.
+    let head: String = text.lines().take_while(|l| l.trim().is_empty() || l.trim_start().starts_with('#')).map(|l| format!("{l}\n")).collect();
+    if !head.trim().is_empty() && !out.starts_with(head.trim_end()) {
+        return Ok(format!("{head}{}", out.trim_start_matches('\n')));
+    }
+    Ok(out)
+}
+
+/// End-of-line comments of the old `[appearance]` keys (`padding = 2.0  # margin`), by key name.
+fn appearance_comments(text: &str) -> Vec<(String, String)> {
+    let mut inside = false;
+    let mut out = Vec::new();
+    for l in text.lines() {
+        let t = l.trim();
+        if t.starts_with('[') {
+            inside = t == "[appearance]";
+            continue;
+        }
+        if !inside {
+            continue;
+        }
+        let Some((k, rest)) = t.split_once('=') else { continue };
+        // The comment starts at a `#` outside a string (values here are numbers, booleans or simple strings).
+        let mut quoted = false;
+        let pos = rest.char_indices().find(|(_, c)| {
+            if *c == '"' {
+                quoted = !quoted;
+            }
+            *c == '#' && !quoted
+        });
+        if let Some((i, _)) = pos {
+            let c = rest[i + 1..].trim();
+            if !c.is_empty() {
+                out.push((k.trim().to_string(), c.to_string()));
+            }
+        }
+    }
+    out
+}
+
+/// The end-of-line comments of the moved `[appearance]` keys follow them, on the line above, to their new place (keys the profile already had keep theirs).
+fn carry_comments(text: &str, old: &Table, doc: &mut termira_toml::Document) {
+    for (k, comment) in appearance_comments(text) {
+        let mut targets = Vec::new();
+        if let Some((_, n)) = crate::legacy::WINDOW_KEYS.iter().find(|(o, _)| *o == k) {
+            if old.get("window").and_then(|w| w.as_table()).is_none_or(|w| !w.contains_key(n)) {
+                targets.push(format!("window.{n}"));
+            }
+        } else if crate::legacy::PROFILE_KEYS.contains(&k.as_str()) {
+            if let Some(Value::Table(ps)) = doc.get("profiles") {
+                for name in ps.keys() {
+                    let had = old.get("profiles").and_then(|p| p.as_table()).and_then(|p| p.get(name)).and_then(|p| p.as_table()).is_some_and(|p| p.contains_key(&k));
+                    if !had {
+                        let seg = if name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') { name.to_string() } else { format!("{name:?}") };
+                        targets.push(format!("profiles.{seg}.{k}"));
+                    }
+                }
+            }
+        }
+        for path in targets {
+            // The comment goes on the line above the moved key (what the editor writes for a new key).
+            if let Some(v) = doc.get(&path).cloned() {
+                if doc.remove(&path).is_ok() {
+                    let _ = doc.set_with_comment(&path, v, &comment);
+                }
+            }
+        }
+    }
 }
 
 /// Write (or replace) `version = N` at the top of the text, before any table.
@@ -192,7 +320,34 @@ pub fn migrate_file(path: &Path) -> Result<Option<MigrationReport>, ConfigError>
     if !report.changed() {
         return Ok(None);
     }
-    let bak = backup_path(path, report.from);
+    // Profiles in `profiles/NAME.toml` used the old global keys too: they get them before the main file loses them.
+    if report.from < 2 {
+        let keys = crate::import::parse_table(&text).map(|t| old_profile_keys(&t)).unwrap_or_default();
+        let dir = path.parent().unwrap_or(Path::new(".")).join("profiles");
+        let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect()).unwrap_or_default();
+        files.sort();
+        for f in files {
+            let name = f.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            let old_text = std::fs::read_to_string(&f).map_err(|e| ConfigError::Io(f.clone(), e))?;
+            let old = crate::import::parse_table(&old_text).map_err(|e| ConfigError::Invalid(format!("{}: {e}", f.display())))?;
+            let mut new = old.clone();
+            let mut notes = Vec::new();
+            migrate_profile(&name, &mut new, &keys, &mut notes);
+            if new != old {
+                let out = rewrite(&old_text, &old, &new).map_err(|e| ConfigError::Invalid(format!("{}: {e}", f.display())))?;
+                write_with_backup(&f, &old_text, &out, report.from)?;
+                report.notes.extend(notes.into_iter().map(|n| format!("{n} ({})", f.display())));
+            }
+        }
+    }
+    let bak = write_with_backup(path, &text, &out, report.from)?;
+    report.backup = Some(bak);
+    Ok(Some(report))
+}
+
+/// Copies `path` to a checked backup, then writes `out` atomically. Returns the backup path.
+fn write_with_backup(path: &Path, text: &str, out: &str, from: u32) -> Result<PathBuf, ConfigError> {
+    let bak = backup_path(path, from);
     std::fs::copy(path, &bak).map_err(|e| ConfigError::Io(bak.clone(), e))?;
     let copied = std::fs::read_to_string(&bak).map_err(|e| ConfigError::Io(bak.clone(), e))?;
     if copied != text {
@@ -203,13 +358,12 @@ pub fn migrate_file(path: &Path) -> Result<Option<MigrationReport>, ConfigError>
         path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
         std::process::id()
     ));
-    std::fs::write(&tmp, &out).map_err(|e| ConfigError::Io(tmp.clone(), e))?;
+    std::fs::write(&tmp, out).map_err(|e| ConfigError::Io(tmp.clone(), e))?;
     if let Err(e) = std::fs::rename(&tmp, path) {
         let _ = std::fs::remove_file(&tmp);
         return Err(ConfigError::Io(path.to_path_buf(), e));
     }
-    report.backup = Some(bak);
-    Ok(Some(report))
+    Ok(bak)
 }
 
 /// Configuration loaded with its metadata.
@@ -241,7 +395,8 @@ pub fn load_str(text: &str) -> Result<Loaded, ConfigError> {
     finish(t, report.changed().then_some(report))
 }
 
-fn finish(t: Table, migration: Option<MigrationReport>) -> Result<Loaded, ConfigError> {
+fn finish(mut t: Table, migration: Option<MigrationReport>) -> Result<Loaded, ConfigError> {
+    crate::legacy::relocate(&mut t);
     let (rest, version, auto_profiles) = split_meta(t)?;
     let version = migration.as_ref().map(|m| m.to).unwrap_or(version);
     let mut config = Config::from_toml(&Value::Table(rest)).map_err(|e| ConfigError::Parse(PathBuf::from("<config>"), Box::new(termira_toml::LoadError::Decode(e))))?;

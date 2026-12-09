@@ -708,7 +708,7 @@ pub fn from_wezterm(text: &str) -> Imported {
             "visual_bell" => c.rep.approximated(&k, "fade timings are not configurable: visual bell kept"),
             "window_decorations" => match v.str() {
                 Some(s) if !s.split('|').any(|x| x.trim() == "TITLE") => {
-                    c.cfg.appearance.borderless = true;
+                    c.cfg.window.borderless = true;
                     if s.trim() == "NONE" {
                         c.rep.converted(&k, s);
                     } else {
@@ -728,11 +728,11 @@ pub fn from_wezterm(text: &str) -> Imported {
             },
             "front_end" => match v.str() {
                 Some("Software") => {
-                    c.cfg.appearance.renderer = Renderer::Software;
+                    c.cfg.window.renderer = Renderer::Software;
                     c.rep.converted(&k, "Software");
                 }
                 Some(s @ ("OpenGL" | "WebGpu")) => {
-                    c.cfg.appearance.renderer = Renderer::Gpu;
+                    c.cfg.window.renderer = Renderer::Gpu;
                     c.rep.approximated(&k, format!("{s}: GPU renderer (wgpu)"));
                 }
                 _ => c.rep.unmapped(&k, "unreadable value"),
@@ -811,19 +811,19 @@ pub fn from_wezterm(text: &str) -> Imported {
     }
     match (tab_enable, tab_hide_single) {
         (Some(false), _) => {
-            c.cfg.appearance.tab_bar = TabBar::Never;
+            c.cfg.window.tab_bar = TabBar::Never;
             c.rep.converted("enable_tab_bar", "false");
         }
         (_, Some(true)) => {
-            c.cfg.appearance.tab_bar = TabBar::Auto;
+            c.cfg.window.tab_bar = TabBar::Auto;
             c.rep.converted("hide_tab_bar_if_only_one_tab", "true");
         }
         (_, Some(false)) => {
-            c.cfg.appearance.tab_bar = TabBar::Always;
+            c.cfg.window.tab_bar = TabBar::Always;
             c.rep.converted("hide_tab_bar_if_only_one_tab", "false");
         }
         (Some(true), None) => {
-            c.cfg.appearance.tab_bar = TabBar::Always;
+            c.cfg.window.tab_bar = TabBar::Always;
             c.rep.converted("enable_tab_bar", "true (WezTerm shows the bar even with one tab)");
         }
         (None, None) => {}
@@ -905,7 +905,7 @@ fn color_scheme(c: &mut Ctx, k: &str, name: &str) {
     });
     match hit {
         Some((ours, exact)) => {
-            c.profile().theme = Some(ours.to_string());
+            c.profile().set_theme(ours);
             if exact {
                 c.rep.converted(k, format!("{name} -> {ours}"));
             } else {
@@ -936,7 +936,7 @@ fn colors(c: &mut Ctx, v: &V) {
                     "cursor_bg" => c.theme.cursor = Some(col),
                     "selection_fg" => c.theme.selection_fg = Some(col),
                     "selection_bg" => c.theme.selection_bg = Some(col),
-                    _ => c.cfg.appearance.separator_color = val.str().unwrap_or_default().to_string(),
+                    _ => c.cfg.window.separator_color = val.str().unwrap_or_default().to_string(),
                 }
                 c.rep.converted(&key, val.str().unwrap_or_default());
             }
@@ -982,7 +982,7 @@ fn padding(c: &mut Ctx, k: &str, v: &V) {
         c.rep.unmapped(k, "unreadable padding (percentages are not supported)");
         return;
     };
-    c.cfg.appearance.padding = left.max(0.0);
+    c.profile().padding = left.max(0.0);
     let same = sides.iter().flatten().all(|(x, _)| (x - left).abs() < 0.01);
     if same && exact {
         c.rep.converted(k, format!("{left} px"));
@@ -1227,12 +1227,12 @@ return config
         let p = &i.config.profiles["default"];
         assert_eq!(p.font_family, "JetBrains Mono");
         assert_eq!(p.font_size, 13.5);
-        assert_eq!(p.theme.as_deref(), Some("tokyo-night"));
+        assert_eq!(p.dark_theme, "tokyo-night");
         assert_eq!(p.opacity, 0.9);
         assert_eq!(p.scrollback_lines, 5000);
         assert_eq!(p.cursor_shape, CursorShape::Beam);
         assert!(p.cursor_blink);
-        assert_eq!(i.config.appearance.tab_bar, TabBar::Auto);
+        assert_eq!(i.config.window.tab_bar, TabBar::Auto);
         assert_eq!(i.report.count(Status::Unmapped), 0, "{}", i.report.render());
     }
 
@@ -1243,7 +1243,7 @@ return config
         assert_eq!(p.font_size, 11.0);
         assert_eq!(p.shell.as_deref(), Some("/bin/zsh"));
         assert_eq!(p.shell_args, vec!["-l".to_string()]);
-        assert_eq!(i.config.appearance.tab_bar, TabBar::Never);
+        assert_eq!(i.config.window.tab_bar, TabBar::Never);
     }
 
     #[test]
@@ -1307,12 +1307,12 @@ return config
         );
         let p = &i.config.profiles["default"];
         assert_eq!(p.font_size, 12.0);
-        assert_eq!(p.theme.as_deref(), Some("imported-wezterm"));
+        assert_eq!(p.dark_theme, "imported-wezterm");
         let th = &i.config.themes["imported-wezterm"];
         assert_eq!(th.palette[1], crate::theme::Rgb(0xcc, 0, 0));
-        assert_eq!(i.config.appearance.separator_color, "#3daee9");
-        assert_eq!(i.config.appearance.padding, 4.0);
-        assert!(i.config.appearance.window_width > 0);
+        assert_eq!(i.config.window.separator_color, "#3daee9");
+        assert_eq!(i.config.profiles["default"].padding, 4.0);
+        assert!(i.config.window.width > 0);
         assert!(i.report.has(Status::Unmapped, "term"));
         assert!(i.report.has(Status::Unmapped, "tab_max_width"));
         assert!(i.report.has(Status::Unmapped, "wezterm.on('update-status')"));
@@ -1321,9 +1321,9 @@ return config
 
     #[test]
     fn scheme_variants_and_unknown() {
-        assert_eq!(from_wezterm("return { color_scheme = 'Dracula (Official)' }").config.profiles["default"].theme.as_deref(), Some("dracula"));
+        assert_eq!(from_wezterm("return { color_scheme = 'Dracula (Official)' }").config.profiles["default"].dark_theme, "dracula");
         let i = from_wezterm("return { color_scheme = 'Batman' }");
-        assert!(i.config.profiles["default"].theme.is_none());
+        assert_eq!(i.config.profiles["default"].dark_theme, "default-dark");
         assert!(i.report.has(Status::Unmapped, "color_scheme"));
     }
 

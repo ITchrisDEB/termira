@@ -1,4 +1,4 @@
-//! User post-processing shader (`appearance.shader`, GPU renderer only).
+//! User post-processing shader (`window.shader`, GPU renderer only).
 //!
 //! The user file is WGSL that defines one function:
 //!

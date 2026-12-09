@@ -299,7 +299,7 @@ pub fn from_kitty_with(text: &str, resolve: Option<Resolver>) -> Imported {
             "window_padding_width" => {
                 let first = v.split_whitespace().next().and_then(|n| n.parse::<f32>().ok());
                 if let Some(p) = first {
-                    c.cfg.appearance.padding = p;
+                    c.profile().padding = p;
                     if v.split_whitespace().count() > 1 {
                         c.rep.approximated(k, "several values: the first one is used on all sides");
                     } else {
@@ -311,7 +311,7 @@ pub fn from_kitty_with(text: &str, resolve: Option<Resolver>) -> Imported {
             | "window_border_width" | "draw_minimal_borders" | "inactive_text_alpha" | "resize_in_steps" =>c.rep.unmapped(k, "no equivalent"),
             "hide_window_decorations" => match v {
                 "yes" | "true" | "titlebar-only" | "titlebar-and-corners" => {
-                    c.cfg.appearance.borderless = true;
+                    c.cfg.window.borderless = true;
                     c.rep.converted(k, v);
                 }
                 _ => c.rep.converted(k, v),
@@ -327,7 +327,7 @@ pub fn from_kitty_with(text: &str, resolve: Option<Resolver>) -> Imported {
             "initial_window_height" => win_h = size_value(v),
             "tab_bar_style" => {
                 if v == "hidden" {
-                    c.cfg.appearance.tab_bar = TabBar::Never;
+                    c.cfg.window.tab_bar = TabBar::Never;
                     c.rep.converted(k, v);
                 } else {
                     c.rep.approximated(k, "tab bar style is fixed");
@@ -335,7 +335,7 @@ pub fn from_kitty_with(text: &str, resolve: Option<Resolver>) -> Imported {
             }
             "tab_bar_min_tabs" => {
                 if v == "1" {
-                    c.cfg.appearance.tab_bar = TabBar::Always;
+                    c.cfg.window.tab_bar = TabBar::Always;
                     c.rep.converted(k, v);
                 } else {
                     c.rep.converted(k, "default behaviour (auto)");
@@ -377,8 +377,8 @@ pub fn from_kitty_with(text: &str, resolve: Option<Resolver>) -> Imported {
     }
     match (win_w, win_h) {
         (Some((w, false)), Some((h, false))) => {
-            c.cfg.appearance.window_width = w.clamp(100, 16384);
-            c.cfg.appearance.window_height = h.clamp(100, 16384);
+            c.cfg.window.width = w.clamp(100, 16384);
+            c.cfg.window.height = h.clamp(100, 16384);
             c.rep.converted("initial_window_width/height", format!("{w}x{h} px"));
         }
         (Some((w, true)), Some((h, true))) => c.set_window_cells("initial_window_width/height", w, h),

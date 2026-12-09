@@ -24,7 +24,7 @@ impl App {
         }
         let focus = self.focused_id().unwrap_or(0);
         let area = Rect::new(0.0, self.body_area.y as f32, self.body_area.w as f32, self.body_area.h as f32);
-        let sep = self.cfg.appearance.separator_width.max(1.0);
+        let sep = self.cfg.window.separator_width.max(1.0);
         match a {
             Action::NewWindow => self.spawn_window(),
             Action::DetachTab => self.detach_tab_request(),
@@ -213,11 +213,11 @@ impl App {
             Action::UngroupPane => self.set_focused_group(None),
             Action::RenamePane => {
                 let cur = self.panes.get(&focus).and_then(|p| p.custom_title.clone()).unwrap_or_default();
-                self.overlay = Overlay::Prompt { label: "Pane title (empty = automatic)".into(), text: cur, kind: PromptKind::RenamePane };
+                self.overlay = Overlay::Prompt { label: "Pane title (empty = automatic)".into(), text: cur, kind: PromptKind::RenamePane, back: 0 };
             }
             Action::RenameTab => {
                 let cur = self.ws.tab().title.clone().unwrap_or_default();
-                self.overlay = Overlay::Prompt { label: "Tab title (empty = automatic)".into(), text: cur, kind: PromptKind::RenameTab };
+                self.overlay = Overlay::Prompt { label: "Tab title (empty = automatic)".into(), text: cur, kind: PromptKind::RenameTab, back: 0 };
             }
             Action::InsertPaneName => {
                 let t = self.display_title(focus);
@@ -230,7 +230,7 @@ impl App {
             Action::KeysEditor => self.shortcuts_open(),
             Action::Connections => self.connections_open(),
             Action::TmuxAttach => {
-                self.overlay = Overlay::Prompt { label: "tmux session to attach (empty = termira)".into(), text: String::new(), kind: PromptKind::Tmux };
+                self.overlay = Overlay::Prompt { label: "tmux session to attach (empty = termira)".into(), text: String::new(), kind: PromptKind::Tmux, back: 0 };
                 self.request_redraw();
             }
             Action::SetupWizard => self.wizard_restart(),
@@ -263,8 +263,9 @@ impl App {
                 self.request_redraw();
             }
             Action::ToggleLineTimes => {
-                self.line_times_on = !self.line_times_on;
-                self.toast(if self.line_times_on { "Line times on" } else { "Line times off" });
+                let on = !self.line_times_shown(focus);
+                self.line_times_forced = Some(on);
+                self.toast(if on { "Line times on" } else { "Line times off" });
                 self.request_redraw();
             }
             Action::ToggleHorizontalScroll => {
@@ -283,15 +284,16 @@ impl App {
             }
             Action::ToggleScrollbar => {
                 use termira_config::ScrollbarMode as M;
-                self.cfg.appearance.scrollbar = match self.cfg.appearance.scrollbar {
+                self.scrollbar_forced = Some(match self.scrollbar_mode(focus) {
                     M::Auto => M::Always,
                     M::Always => M::Never,
                     M::Never => M::Auto,
-                };
+                });
+                self.request_redraw();
             }
             Action::RenameWindow => {
                 let cur = self.window_title.clone().unwrap_or_default();
-                self.overlay = Overlay::Prompt { label: "Window title (empty = automatic)".into(), text: cur, kind: PromptKind::RenameWindow };
+                self.overlay = Overlay::Prompt { label: "Window title (empty = automatic)".into(), text: cur, kind: PromptKind::RenameWindow, back: 0 };
             }
             Action::GroupAll => {
                 for p in self.panes.values_mut() {

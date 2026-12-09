@@ -9,6 +9,17 @@ use termira_config::schema;
 use super::App;
 use crate::ui::{Overlay, PromptKind};
 
+/// Settings whose value is one string (text, colour, name from a list): their field shows and takes the bare text, the
+/// TOML quotes are added when it is written. The other kinds are typed as TOML (`12`, `true`, `["a", "b"]`).
+fn bare_string(key: &str) -> bool {
+    schema::find(key).is_some_and(|k| matches!(k.kind, schema::Kind::Str | schema::Kind::Enum(_) | schema::Kind::Color))
+}
+
+/// TOML text to write for what was typed in the field of `key`.
+pub(crate) fn field_to_toml(key: &str, text: &str) -> String {
+    if bare_string(key) { termira_toml::inline_value(&termira_toml::Value::String(text.to_string())) } else { text.to_string() }
+}
+
 impl App {
     fn effective(&self, key: &str) -> Option<termira_toml::Value> {
         termira_toml::parse(&self.cfg.to_toml()).ok()?.get_path(key).cloned()
@@ -27,7 +38,11 @@ impl App {
     pub(crate) fn pref_edit(&mut self, key: String) {
         let key = key.as_str();
         let Some(k) = schema::find(key) else { return };
-        let now = self.effective(key).map(|v| termira_toml::inline_value(&v)).unwrap_or_default();
+        let now = match self.effective(key) {
+            Some(termira_toml::Value::String(t)) if bare_string(key) => t,
+            Some(v) => termira_toml::inline_value(&v),
+            None => String::new(),
+        };
         let range = match (k.min, k.max) {
             (Some(a), Some(b)) => format!(", {a}..{b}"),
             _ => String::new(),
@@ -35,7 +50,7 @@ impl App {
         self.pref_key = Some(key.to_string());
         // Copy of the configuration: the preview changes it live, Escape restores it.
         self.pref_backup = Some(self.cfg.clone());
-        self.overlay = Overlay::Prompt { label: format!("{key} ({}{range}) — {} · empty = default", k.kind.name(), k.description), text: now, kind: PromptKind::Pref };
+        self.overlay = Overlay::Prompt { label: format!("{key} ({}{range}) — {} · empty = default", k.kind.name(), k.description), text: now, kind: PromptKind::Pref, back: 0 };
         self.request_redraw();
     }
 
@@ -47,16 +62,16 @@ impl App {
             self.cfg = c;
         }
         let result = if text.trim().is_empty() {
-            termira_config::edit_file::reset_key(&self.cfg_path, &key).map(|_| "reset to the default")
+            termira_config::edit_file::reset_setting(&self.cfg_path, &key).map(|_| "reset to the default")
         } else {
-            termira_config::edit_file::set_key(&self.cfg_path, &key, text).map(|_| "saved")
+            termira_config::edit_file::set_setting(&self.cfg_path, &key, &field_to_toml(&key, text)).map(|_| "saved")
         };
         match result {
             Ok(what) => {
                 self.reload_config(false);
                 self.preferences_show(format!("{key}: {what}"));
             }
-            Err(e) => self.preferences_show(format!("{key}: {}", e.lines().next().unwrap_or("invalid value"))),
+            Err(e) => self.preferences_show(crate::app::settings::error_text(&key, &e)),
         }
     }
 
@@ -67,7 +82,7 @@ impl App {
         if text.trim().is_empty() {
             return;
         }
-        if let Ok(c) = termira_config::edit_file::preview(base, &key, text) {
+        if let Ok(c) = termira_config::edit_file::preview(base, &key, &field_to_toml(&key, text)) {
             self.cfg = c;
             self.refresh_theme();
             self.apply_font();
@@ -88,7 +103,7 @@ impl App {
 
     /// `+ New profile…`: asks for the name.
     pub(crate) fn pref_new_profile(&mut self) {
-        self.overlay = Overlay::Prompt { label: "New profile name (letters, digits, - and _) — it inherits the default profile".into(), text: String::new(), kind: PromptKind::NewProfile };
+        self.overlay = Overlay::Prompt { label: "New profile name (letters, digits, - and _) — it inherits the default profile".into(), text: String::new(), kind: PromptKind::NewProfile, back: 0 };
         self.request_redraw();
     }
 
@@ -106,6 +121,7 @@ impl App {
         match termira_config::edit_file::set_key(&self.cfg_path, &format!("profiles.{name}.extends"), &format!("{default:?}")) {
             Ok(()) => {
                 self.reload_config(false);
+                self.settings_goto = Some(format!("Profile: {name}"));
                 self.preferences_show(format!("profile {name} created"));
             }
             Err(e) => self.preferences_show(e.lines().next().unwrap_or("could not create").to_string()),
@@ -114,7 +130,7 @@ impl App {
 
     /// `+ New theme…`: asks for the name.
     pub(crate) fn pref_new_theme(&mut self) {
-        self.overlay = Overlay::Prompt { label: "New theme name (letters, digits, - and _) — a copy of the active theme".into(), text: String::new(), kind: PromptKind::NewTheme };
+        self.overlay = Overlay::Prompt { label: "New theme name (letters, digits, - and _) — a copy of the active theme".into(), text: String::new(), kind: PromptKind::NewTheme, back: 0 };
         self.request_redraw();
     }
 
@@ -144,7 +160,8 @@ impl App {
         match termira_config::edit_file::set_keys(&self.cfg_path, &pairs) {
             Ok(()) => {
                 self.reload_config(false);
-                self.preferences_show(format!("theme {name} created: edit its colours below, then pick it with appearance.dark_theme"));
+                self.settings_goto = Some(format!("Theme: {name}"));
+                self.preferences_show(format!("theme {name} created: edit its colours below, then pick it as the dark or light theme of a profile"));
             }
             Err(e) => self.preferences_show(e.lines().next().unwrap_or("could not create").to_string()),
         }

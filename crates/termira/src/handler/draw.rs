@@ -86,7 +86,8 @@ impl App {
         // A pane whose VT320 status line appeared or went away needs its rows recomputed; the no-wrap view follows the cursor.
         let status_changed = ids.iter().any(|id| self.tmux_pane_of(*id).is_none() && self.panes.get(id).is_some_and(|p| u16::from(p.session.term().status_kind() == 2 && p.rows + p.status_rows > 1) != p.status_rows));
         for id in &ids {
-            let vis = self.pane_boxes.get(id).map_or(0, |(_, c)| ((c.w - self.cfg.appearance.padding.round() as i32 * 2) / (painter.cw as i32).max(1)).max(1) as usize);
+            let pad = self.pane_padding(*id);
+            let vis = self.pane_boxes.get(id).map_or(0, |(_, c)| ((c.w - pad * 2) / (painter.cw as i32).max(1)).max(1) as usize);
             if let Some(p) = self.panes.get_mut(id)
                 && p.hscroll
             {
@@ -135,27 +136,28 @@ impl App {
                 termira_config::CursorShape::Underline => termira_term::vte::ansi::CursorShape::Underline,
             };
             let trig_marks = self.trigger_marks(id);
-            let bg_layer = if gpu_on { None } else { self.cfg.background(&pth).and_then(|b| self.bg_cache.layer(&b, pth.background, w, h)) };
+            // Both renderers draw it: the GPU one records it as a textured quad (`Frame::blit_layer`).
+            let bg_layer = self.cfg.background(&prof, &pth).and_then(|b| self.bg_cache.layer(&b, pth.background, w, h));
             let st = PaneStyle {
                 marks: &trig_marks,
                 bg: bg_layer.as_deref(),
                 theme: &pth,
                 opacity: (self.cli.opacity.unwrap_or(prof.opacity) * 255.0).round() as u8,
                 opacity_cells: prof.opacity_cells,
-                min_contrast: crate::app::effective_contrast(prof.minimum_contrast, self.cli.opacity.unwrap_or(prof.opacity), self.cfg.appearance.blur),
+                min_contrast: crate::app::effective_contrast(prof.minimum_contrast, self.cli.opacity.unwrap_or(prof.opacity), self.cfg.window.blur),
                 bold_is_bright: prof.bold_is_bright,
                 focused: is_focus && self.focused,
                 cursor_on: !prof.cursor_blink || blink_on || !is_focus,
                 cursor_shape: Some(cursor_shape),
                 dim: prof.unfocused_dim,
-                padding: self.cfg.appearance.padding.round() as i32,
+                padding: prof.padding.round() as i32,
                 matches,
                 current_match: current,
                 hints,
                 hovered_hint: hov,
                 flash: pane.bell_until.is_some_and(|t| t > now),
                 hoff: pane.hoff as usize,
-                scrollbar: match self.cfg.appearance.scrollbar {
+                scrollbar: match self.scrollbar_forced.unwrap_or(prof.scrollbar) {
                     termira_config::ScrollbarMode::Always => true,
                     termira_config::ScrollbarMode::Never => false,
                     termira_config::ScrollbarMode::Auto => pane.session.term().grid().display_offset() > 0 || self.mouse_over(&content),
@@ -174,29 +176,26 @@ impl App {
                         render::draw_predictions(&mut frame, &mut painter, content, st.padding, &ov, &pth);
                     }
                 }
-                if self.line_times_on {
-                    let pad = self.cfg.appearance.padding.round() as i32;
+                let pad = prof.padding.round() as i32;
+                let times_on = self.times_forced.unwrap_or(prof.block_timestamps);
+                if self.line_times_forced.unwrap_or(prof.line_timestamps) {
                     render::draw_line_times(&mut frame, &mut painter, &*term, content, pad, &pth);
                 }
                 if pane.status_rows > 0
                     && let Some(text) = term.status_line()
                 {
-                    let pad = self.cfg.appearance.padding.round() as i32;
                     render::draw_status_line(&mut frame, &mut painter, &text, content, pad, pane.rows as i32, &pth);
                 }
                 if let Some(strip) = self.gutter_boxes.get(&id) {
-                    let pad = self.cfg.appearance.padding.round() as i32;
                     let dim = pth.foreground.mix(pth.background, 0.5);
-                    render::draw_block_gutter(&mut frame, &mut painter, &*term, &pane.block_book, pane.block_sel, *strip, content, pad, self.times_on, dim);
-                } else if self.times_on {
-                    let pad = self.cfg.appearance.padding.round() as i32;
+                    render::draw_block_gutter(&mut frame, &mut painter, &*term, &pane.block_book, pane.block_sel, *strip, content, pad, times_on, dim);
+                } else if times_on {
                     let dim = pth.foreground.mix(pth.background, 0.5);
                     render::draw_block_gutter(&mut frame, &mut painter, &*term, &pane.block_book, pane.block_sel, Px::new(content.x, content.y, 0, content.h), content, pad, true, dim);
                 }
-                // Vertical ruler (`appearance.ruler_column`): a thin line at the chosen column.
-                let rc = self.cfg.appearance.ruler_column as i32;
+                // Vertical ruler (`ruler_column` of the profile): a thin line at the chosen column.
+                let rc = prof.ruler_column as i32;
                 if rc > 0 {
-                    let pad = self.cfg.appearance.padding.round() as i32;
                     let x = content.x + pad + rc * painter.cw as i32;
                     if x < content.x + content.w {
                         frame.fill(Px::new(x, content.y, 1, content.h), pth.foreground.mix(pth.background, 0.8), 255);
@@ -204,7 +203,6 @@ impl App {
                 }
                 // Folded output: hidden lines leave the image, and the following lines move up.
                 if let Some(rows) = render::fold_rows(&*term, &pane.block_book) {
-                    let pad = self.cfg.appearance.padding.round() as i32;
                     let x0 = self.gutter_boxes.get(&id).map_or(content.x, |g| g.x);
                     let region = Px::new(x0, content.y, content.x + content.w - x0, content.h);
                     let dim = pth.foreground.mix(pth.background, 0.5);
@@ -215,7 +213,6 @@ impl App {
                 term.set_cell_pixel_size(painter.cw, painter.ch);
                 let items = term.graphics_items();
                 if !items.is_empty() {
-                    let pad = self.cfg.appearance.padding.round() as i32;
                     let inner = Px::new(content.x + pad, content.y + pad, content.w - pad * 2, content.h - pad * 2);
                     render::draw_images(&mut frame, inner, painter.cw as i32, painter.ch as i32, &items, term.view_top_row());
                 }
@@ -234,7 +231,7 @@ impl App {
             }
         }
         // Separators
-        let sep = termira_config::Rgb::parse(&self.cfg.appearance.separator_color).unwrap_or(chrome.border);
+        let sep = termira_config::Rgb::parse(&self.cfg.window.separator_color).unwrap_or(chrome.border);
         for (_, r) in &self.separators {
             frame.fill(*r, sep, 255);
         }
@@ -242,7 +239,7 @@ impl App {
         if let (Overlay::Hints { hints, typed }, Some(fid)) = (&self.overlay, focus)
             && let (Some((_, content)), Some(p)) = (self.pane_boxes.get(&fid), self.panes.get(&fid)) {
                 let off = p.session.term().grid().display_offset() as i32;
-                let pad = self.cfg.appearance.padding.round() as i32;
+                let pad = self.pane_padding(fid);
                 for (label, h) in hints {
                     if !label.starts_with(typed.as_str()) {
                         continue;
@@ -315,7 +312,7 @@ impl App {
             && let Some(fid) = focus
             && let (Some((_, content)), Some(p)) = (self.pane_boxes.get(&fid), self.panes.get(&fid))
         {
-            let pad = self.cfg.appearance.padding.round() as i32;
+            let pad = self.pane_padding(fid);
             let (col, row, cols) = {
                 let t = p.session.term();
                 let c = t.grid().cursor.point;

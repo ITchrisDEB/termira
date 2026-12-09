@@ -119,7 +119,7 @@ sleep 0.3
 send-text --enter 'htop'
 ```
 
-## Vertical ruler: `appearance.ruler_column`
+## Vertical ruler: `ruler_column` (profile)
 
 A thin line at the chosen column (0 = none), to mark the 80 or 100 columns (idea of Contour's line markers).
 
@@ -135,7 +135,7 @@ up to `[general] replay_snapshots` per pane (120 by default, 0 = nothing is kept
 overlay: Left/Up and Right/Down walk through time, Home/End go to the ends, Enter copies the snapshot, Escape closes. Text
 only: colors are not kept.
 
-## Smooth scrolling (`appearance.smooth_scroll`)
+## Smooth scrolling (`smooth_scroll`, profile)
 
 The wheel no longer jumps; it scrolls by shrinking steps (one third of the remainder every 16 ms). Disabled by default (some
 like it, others do not). It follows lines, not pixels.

@@ -284,7 +284,7 @@ fn imported_theme_is_usable_in_a_config() {
     let t = from_kitty_theme(&read("kitty", "theme.conf")).unwrap();
     let mut cfg = termira_config::Config::default();
     cfg.themes.insert("sable".into(), t.theme);
-    cfg.appearance.light_theme = "sable".into();
+    cfg.profiles.get_mut("default").unwrap().light_theme = "sable".into();
     cfg.validate().unwrap();
     let text = cfg.to_toml();
     let issues = termira_config::schema::validate_str(&text);

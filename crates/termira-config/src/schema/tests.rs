@@ -36,7 +36,7 @@ fn full_config() -> Config {
         confirm: Some(true),
         ..crate::TriggerRule::new("t", "x", crate::TriggerAction::Highlight)
     });
-    let mut p = Profile { theme: Some("dracula".into()), shell: Some("/bin/sh".into()), ..Profile::default() };
+    let mut p = Profile { dark_theme: "dracula".into(), shell: Some("/bin/sh".into()), ..Profile::default() };
     p.env.insert("A".into(), "b".into());
     c.profiles.insert("dev".into(), p);
     let mut th = crate::theme::builtin("dracula").unwrap();
@@ -396,17 +396,17 @@ fn enum_variants_are_complete() {
         }
     };
     assert_eq!(decl("profiles.*.cursor_shape"), variants(&[CursorShape::Block, CursorShape::Beam, CursorShape::Underline]));
-    assert_eq!(decl("appearance.color_mode"), variants(&[ColorMode::Auto, ColorMode::Dark, ColorMode::Light]));
+    assert_eq!(decl("profiles.*.color_mode"), variants(&[ColorMode::Auto, ColorMode::Dark, ColorMode::Light]));
     assert_eq!(decl("profiles.*.bell"), variants(&[BellMode::None, BellMode::Visual, BellMode::Urgent, BellMode::Both]));
-    assert_eq!(decl("appearance.tab_bar"), variants(&[TabBar::Auto, TabBar::Always, TabBar::Never]));
-    assert_eq!(decl("appearance.text_engine"), variants(&[TextEngine::Fontdue, TextEngine::Cosmic]));
-    assert_eq!(decl("appearance.renderer"), variants(&[Renderer::Auto, Renderer::Gpu, Renderer::Software]));
+    assert_eq!(decl("window.tab_bar"), variants(&[TabBar::Auto, TabBar::Always, TabBar::Never]));
+    assert_eq!(decl("window.text_engine"), variants(&[TextEngine::Fontdue, TextEngine::Cosmic]));
+    assert_eq!(decl("window.renderer"), variants(&[Renderer::Auto, Renderer::Gpu, Renderer::Software]));
     assert_eq!(decl("profiles.*.badge_style"), variants(&[BadgeStyle::Tag, BadgeStyle::Watermark]));
     assert_eq!(decl("general.persistence"), variants(&[PersistenceBackend::Keeper, PersistenceBackend::Mux]));
     assert_eq!(decl("general.predict"), variants(&[PredictMode::Never, PredictMode::Adaptive, PredictMode::Always]));
     assert_eq!(decl("domains[].kind"), variants(&[DomainKind::Ssh, DomainKind::Tls]));
     assert_eq!(decl("general.accessibility"), variants(&[AccessibilityMode::Auto, AccessibilityMode::Always, AccessibilityMode::Never]));
-    assert_eq!(decl("appearance.scrollbar"), variants(&[ScrollbarMode::Auto, ScrollbarMode::Always, ScrollbarMode::Never]));
+    assert_eq!(decl("profiles.*.scrollbar"), variants(&[ScrollbarMode::Auto, ScrollbarMode::Always, ScrollbarMode::Never]));
     assert_eq!(decl("broadcast.paste_confirm"), variants(&[PasteConfirm::Never, PasteConfirm::Multiline, PasteConfirm::Always]));
     assert_eq!(decl("profiles.*.close_on_exit"), variants(&[CloseOnExit::Always, CloseOnExit::Clean, CloseOnExit::Never]));
 }
@@ -668,7 +668,7 @@ fn json_schema_types_bounds_defaults_enums() {
     assert_eq!(fs.get("minimum").and_then(Val::as_f64), Some(4.0));
     assert_eq!(fs.get("maximum").and_then(Val::as_f64), Some(200.0));
     assert_eq!(fs.get("default").and_then(Val::as_f64), Some(10.0));
-    let ww = p("appearance.window_width");
+    let ww = p("window.width");
     assert_eq!(ww.get("type").and_then(Val::as_str), Some("integer"));
     let cs = p("profiles.*.cursor_shape");
     assert_eq!(cs.get("enum").and_then(Val::as_arr).map(|a| a.len()), Some(3));
@@ -720,33 +720,46 @@ fn published_json_schema_is_up_to_date() {
 
 #[test]
 fn separator_color_valide_et_refuse_ce_qui_n_est_pas_une_couleur() {
-    let ok = Config::parse("[appearance]\nseparator_color = \"#1e90ff\"\n").unwrap();
-    assert_eq!(ok.appearance.separator_color, "#1e90ff");
+    let ok = Config::parse("[window]\nseparator_color = \"#1e90ff\"\n").unwrap();
+    assert_eq!(ok.window.separator_color, "#1e90ff");
     assert!(ok.validate().is_ok());
-    let mauvais = Config::parse("[appearance]\nseparator_color = \"bleu\"\n").unwrap();
+    let mauvais = Config::parse("[window]\nseparator_color = \"bleu\"\n").unwrap();
     assert!(mauvais.validate().is_err());
-    assert_eq!(Config::default().appearance.separator_color, "");
+    assert_eq!(Config::default().window.separator_color, "");
 }
 
 #[test]
 fn fond_d_image_valeurs_par_defaut_et_priorite_du_theme() {
     let c = Config::default();
-    assert_eq!(c.appearance.background_image, "");
-    assert_eq!(c.appearance.background_layout, crate::BackgroundLayout::Fill);
-    assert!(c.background(&c.theme("default-dark").unwrap()).is_none());
+    let p = c.profile(None).clone();
+    assert_eq!(p.background_image, "");
+    assert_eq!(p.background_layout, crate::BackgroundLayout::Fill);
+    assert!(c.background(&p, &c.theme("default-dark").unwrap()).is_none());
 
-    let c = Config::parse("[appearance]\nbackground_image = \"/a.png\"\nbackground_layout = \"tile\"\nbackground_opacity = 0.4\n").unwrap();
+    let c = Config::parse("[profiles.default]\nbackground_image = \"/a.png\"\nbackground_layout = \"tile\"\nbackground_opacity = 0.4\n").unwrap();
+    let p = c.profile(None).clone();
     let th = c.theme("default-dark").unwrap();
-    let b = c.background(&th).unwrap();
+    let b = c.background(&p, &th).unwrap();
     assert_eq!((b.path.as_str(), b.layout, b.opacity, b.tint), ("/a.png", crate::BackgroundLayout::Tile, 0.4, 0.5));
 
     let over = crate::Theme { background_image: Some("/t.jpg".into()), background_layout: Some(crate::BackgroundLayout::Fit), background_tint: Some(0.9), ..th };
-    let b = c.background(&over).unwrap();
+    let b = c.background(&p, &over).unwrap();
     assert_eq!((b.path.as_str(), b.layout, b.opacity, b.tint), ("/t.jpg", crate::BackgroundLayout::Fit, 0.4, 0.9));
 }
 
 #[test]
 fn fond_d_image_refuse_les_valeurs_hors_plage() {
-    assert!(Config::parse("[appearance]\nbackground_tint = 2.0\n").is_err() || Config::parse("[appearance]\nbackground_tint = 2.0\n").unwrap().validate().is_err());
-    assert!(Config::parse("[appearance]\nbackground_layout = \"stretch\"\n").is_err());
+    assert!(Config::parse("[profiles.default]\nbackground_tint = 2.0\n").is_err() || Config::parse("[profiles.default]\nbackground_tint = 2.0\n").unwrap().validate().is_err());
+    assert!(Config::parse("[profiles.default]\nbackground_layout = \"stretch\"\n").is_err());
+}
+
+#[test]
+fn files_written_before_version_2_still_load() {
+    let c = Config::parse("[appearance]\nrenderer = \"software\"\npadding = 7.0\nwindow_width = 900\n[profiles.root]\ntheme = \"nord\"\n").unwrap();
+    assert_eq!(c.window.renderer, crate::Renderer::Software);
+    assert_eq!(c.window.width, 900);
+    assert_eq!(c.profiles["default"].padding, 7.0);
+    assert_eq!(c.profiles["root"].padding, 7.0);
+    assert_eq!((c.profiles["root"].dark_theme.as_str(), c.profiles["root"].light_theme.as_str()), ("nord", "nord"));
+    assert!(validate_str("[appearance]\npadding = 7.0\n").is_empty());
 }

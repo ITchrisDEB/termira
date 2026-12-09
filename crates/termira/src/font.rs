@@ -24,7 +24,7 @@ pub enum TextEngine {
 
 static ENGINE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
-/// Engine chosen by `appearance.text_engine`. A build without the `cosmic` feature keeps `fontdue` (and says so).
+/// Engine chosen by `window.text_engine`. A build without the `cosmic` feature keeps `fontdue` (and says so).
 pub fn set_text_engine(e: TextEngine) {
     if e == TextEngine::Cosmic && !cfg!(feature = "cosmic") {
         eprintln!("termira: this build has no cosmic text engine (rebuild with --features cosmic); using fontdue");

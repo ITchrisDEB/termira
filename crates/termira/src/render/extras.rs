@@ -30,8 +30,10 @@ pub fn draw_line_times<T: EventListener>(f: &mut Frame, p: &mut Painter, term: &
     if term.mode().contains(termira_term::term::TermMode::ALT_SCREEN) {
         return;
     }
-    let ch = p.ch as i32;
+    let (cw, ch) = (p.cw as i32, p.ch as i32);
     let dim = th.foreground.mix(th.background, 0.5);
+    let off = term.grid().display_offset() as i32;
+    let cols = term.columns();
     for (r, id) in row_ids(term) {
         let Some(ms) = term.line_time(id) else { continue };
         let s = termira_blocks::clock::local_hms(ms);
@@ -39,6 +41,13 @@ pub fn draw_line_times<T: EventListener>(f: &mut Frame, p: &mut Painter, term: &
         let y = content.y + pad + r * ch;
         let x = content.x + content.w - w - 12;
         if x <= content.x {
+            continue;
+        }
+        // Never over the text: a line written up to the margin (a right-aligned prompt with its own clock, a long
+        // line) keeps its text, and its time is not shown.
+        let row = &term.grid()[termira_term::index::Line(r - off)];
+        let used = (0..cols).rev().find(|&c| !matches!(row[termira_term::index::Column(c)].c, ' ' | '\0')).map_or(0, |c| c as i32 + 1);
+        if content.x + pad + used * cw > x - 3 - cw {
             continue;
         }
         f.fill(Px::new(x - 3, y, w + 6, ch), th.background, 235);

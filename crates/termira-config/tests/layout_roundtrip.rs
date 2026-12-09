@@ -8,7 +8,7 @@ fn le_fichier_ecrit_se_recharge_a_l_identique() {
     let dir = std::env::temp_dir().join(format!("termira-layout-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("layouts")).unwrap();
-    std::fs::write(dir.join("config.toml"), "# settings\n[appearance]\npadding = 4.0\n").unwrap();
+    std::fs::write(dir.join("config.toml"), "# settings\n[window]\nseparator_width = 4.0\n").unwrap();
     let layout = LayoutSpec {
         description: Some("saved from the running window".into()),
         tabs: vec![

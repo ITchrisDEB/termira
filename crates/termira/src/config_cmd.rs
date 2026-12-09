@@ -186,7 +186,10 @@ fn get(cli: &Cli, key: &str) -> ExitCode {
             ExitCode::SUCCESS
         }
         None => {
-            let hint = termira_config::schema::help_for(key).map(|h| format!("\n{h}")).unwrap_or_default();
+            let hint = match termira_config::legacy::new_path(key) {
+                Some(n) => format!("\n`{key}` moved to `{n}` (format version 2)"),
+                None => termira_config::schema::help_for(key).map(|h| format!("\n{h}")).unwrap_or_default(),
+            };
             eprintln!("termira: no value for `{key}`{hint}");
             ExitCode::from(EXIT_ERROR)
         }
@@ -195,9 +198,10 @@ fn get(cli: &Cli, key: &str) -> ExitCode {
 
 /// Writes `key = value` while keeping comments and formatting (logic shared with the preferences).
 fn set(path: &Path, key: &str, value: &str) -> ExitCode {
-    match termira_config::edit_file::set_key(path, key, value) {
+    let (file, _) = termira_config::edit_file::target_of(path, key);
+    match termira_config::edit_file::set_setting(path, key, value) {
         Ok(()) => {
-            println!("{key} set in {}", path.display());
+            println!("{key} set in {}", file.display());
             ExitCode::SUCCESS
         }
         Err(e) => {
@@ -378,8 +382,9 @@ mod import_tests {
         assert!(text.contains("# my comment"));
         let c = Config::parse(&text).unwrap();
         assert_eq!(c.profiles["default"].font_size, 13.0);
-        assert_eq!(c.appearance.separator_color, "#3daee9");
-        assert_eq!(c.profiles["default"].theme.as_deref(), Some("imported-wezterm"));
+        assert_eq!(c.window.separator_color, "#3daee9");
+        assert_eq!(c.profiles["default"].dark_theme, "imported-wezterm");
+        assert_eq!(c.profiles["default"].padding, 7.0, "the old [appearance] value is still read");
         assert!(c.keybindings["split-vertical"].contains(&"ctrl+shift+e".to_string()));
         assert!(std::fs::read_to_string(dir.join("config.toml.bak-import-wezterm")).unwrap().contains("padding = 7.0"));
         let _ = std::fs::remove_dir_all(&dir);

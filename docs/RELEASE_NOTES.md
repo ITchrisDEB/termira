@@ -1,9 +1,67 @@
 # Release notes and default-value policy
 
-**Default values are stable**: they are frozen by a test (`crates/termira-config/tests/fixtures/defaults_v1.toml`, compared with
+**Default values are stable**: they are frozen by a test (`crates/termira-config/tests/fixtures/defaults_v2.toml`, compared with
 `termira config show --effective` of an empty file). A change of default is therefore always deliberate: it fails this
 test, and must come with a versioned migration (`version = N` in the file, backup `NAME.bak-vN` before rewriting) and a line
 in the "Default value changes" section below. Added settings keep the previous behavior by default.
+
+## 1.6.0 (2026-12-09)
+
+Fixed (found by trying every option of the settings window, one by one):
+- **The settings window follows a reload.** After a change made elsewhere (the file edited, another window), it kept the old
+  values and ← → started from them (a font size shown as 12 while the file said 10 became 13). It is now rebuilt on every
+  reload, on the same page and the same setting.
+- **Real text fields** in the settings and every prompt: a text setting shows its bare text (`alt`, not `"alt"`; an empty one no
+  longer starts with `""`), the quotes are added when written; ← → Home End move the cursor, Delete, Ctrl+U / Ctrl+K /
+  Ctrl+W erase, and pasting works (Ctrl+V, Ctrl+Shift+V, Shift+Insert, Cmd+V on macOS), in the fields and in the settings
+  search. A refusal (invalid value, shortcut already taken) is shown in full, wrapped, instead of being cut off.
+- **Background image with the GPU renderer**: it was never drawn (only the software renderer had it). Panes using different
+  images each get theirs.
+- **Leader key delay**: "Timeout ms" showed an empty value and → failed with "leader.key: missing required key". It shows its
+  default (1000) and says to set the leader key first.
+- The selected row no longer disappears below the list (entering a section, End, a new theme page): section headings are
+  counted. After "New profile…" / "New theme…" the window opens the new page; after an import it stays where it was.
+- An error no longer repeats the key (`themes.x.background: themes.x.background: …`); a long result takes two lines of the
+  footer, and it is cleared when another page is opened (it no longer reads as if it were about that page's settings).
+- Line times (`line_timestamps`) are no longer drawn over the text: a line that reaches the margin (a prompt with its own
+  right-aligned clock) shows no time.
+- The macOS `.dmg` has its laid-out window again (background, app next to the `Applications` link), without recording the build
+  machine's user name: the build refuses an image whose layout names a home folder.
+- The dark theme list offers dark themes and the light theme list light ones.
+- A setting set back to its default (a check box unticked…) leaves the file instead of being written as `= false` (not in a
+  profile that inherits another one, where a missing key means "inherit").
+- Writing a value keeps the column of an aligned end-of-line comment (a comment written right after the value stays there).
+
+## 1.5.0 (2026-12-08)
+
+Changed:
+- **One place per setting.** Everything drawn inside a pane is now set per profile: `color_mode`, `dark_theme`, `light_theme`
+  (they replace the profile's single `theme`, which overrode the light/dark choice and made the Appearance page look broken),
+  `padding`, `scrollbar`, `block_gutter`, `block_timestamps`, `line_timestamps`, `horizontal_scroll_columns`, `ruler_column`,
+  `smooth_scroll` and the background image keys. Two panes with different profiles show their own values side by side.
+  `[appearance]` becomes `[window]` for what belongs to the window (`renderer`, `gpu`, `text_engine`, `tab_bar`,
+  `pane_titlebars`, `separator_width`, `separator_color`, `blur`, `borderless`, `shader`, `ui_font_size`, `width`, `height`).
+- **Configuration format version 2.** A file written before is rewritten once at start-up, comments kept, after a copy to
+  `config.toml.bak-vN`: window keys move to `[window]`, the other `[appearance]` keys go into every profile without
+  `extends`, `theme = X` becomes both themes; `profiles/*.toml` are migrated too. Old keys are still read meanwhile, and
+  `config get`/`config set` on an old key say where it went.
+- **Settings window reorganised**: profile pages first, in sections (colours, text and cursor, inside the pane, background
+  image, shell, scrolling, selection and clipboard, bell), then Window, General, Shortcuts with the leader key, Agents,
+  Sessions, Broadcast, Links and hints, Drop-down window, Launcher and plugins, themes, "Create and import". A profile key is written into
+  `profiles/NAME.toml` when that file exists (`config set` too). Every change applies at once; the settings read only when
+  something starts say when they apply. The gutter, times and scroll bar toggles follow a reload that changes them.
+- **Agent menu**: lists only the agents found, with their full path. They are searched in the login shell's `PATH` (read once
+  in the background: Homebrew/Linuxbrew, nvm, mise set up in the shell files), termira's `PATH`, the directories named by the
+  usual variables (`HOMEBREW_PREFIX`, `XDG_BIN_HOME`, `CARGO_HOME`, `PNPM_HOME`, `NPM_CONFIG_PREFIX`, `GOPATH`…) and
+  `~/.local/bin`; no other directory is assumed. The agent runs with that same `PATH`. New: Kiro CLI, Antigravity CLI,
+  Factory Droid, Cline, Augment, Kimi Code, Continue, Qoder CLI.
+
+### Default value changes
+
+Defaults checksum: `2c7b93f133704c43` (FNV-1a 64 of `defaults_v2.toml`).
+
+No value changed; the keys moved (`[appearance]` to `[window]` and to the profiles, `width`/`height` renamed), so the golden
+file is now `defaults_v2.toml`.
 
 ## 1.4.0 (2026-12-07)
 

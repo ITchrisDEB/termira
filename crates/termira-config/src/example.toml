@@ -1,4 +1,5 @@
 # termira configuration  (~/.config/termira/config.toml)
+version = 2
 # Every key is optional. Unknown keys are reported as errors so typos never go unnoticed.
 # See `man 5 termira.toml` and `termira config list-actions`.
 
@@ -9,23 +10,14 @@ confirm_close   = true     # ask before closing something that still runs a prog
 single_instance = false    # a second launch opens a tab/window in the running instance
 watch_config    = true     # live reload when this file changes
 
-[appearance]
-color_mode      = "auto"           # auto (follow desktop light/dark) | dark | light
-renderer        = "auto"           # auto | gpu | software (gpu needs a build with --features gpu)
+[window]                           # the window itself; what is drawn inside a pane is set per profile below
+renderer        = "auto"           # auto | gpu | software (gpu needs a build with --features gpu; new windows)
 text_engine     = "fontdue"        # fontdue | cosmic (cosmic needs a build with --features cosmic; read at start-up)
-dark_theme      = "default-dark"   # built-in: see `termira config list-themes`
-light_theme     = "default-light"
 tab_bar         = "auto"           # auto | always | never
 pane_titlebars  = true
-scrollbar       = "auto"           # auto | always | never
 separator_width = 3.0
-padding         = 2.0
-block_gutter    = 5.0              # width in pixels of the command-block gutter (0 = off)
-block_timestamps = false           # arrival time in the margin of the first line of each block
-line_timestamps = false            # time each line was written, in the right margin
-horizontal_scroll_columns = 240    # pane width in columns in horizontal-scroll (no-wrap) mode
-window_width    = 1000
-window_height   = 640
+width           = 1000             # size of a new window, in logical pixels
+height          = 640
 
 [broadcast]
 paste_confirm = "multiline"   # never | multiline | always
@@ -50,7 +42,12 @@ open_modifier  = "ctrl"
 height = 0.45
 width  = 1.0
 
+# A profile holds everything seen inside a pane: colours, font, margins, background, shell.
+# A profile that sets `extends = "default"` takes the default one's values; `profiles/NAME.toml` files work too.
 [profiles.default]
+color_mode       = "auto"         # auto (follow desktop light/dark) | dark | light
+dark_theme       = "default-dark" # built-in: see `termira config list-themes`
+light_theme      = "default-light"
 font_family      = "monospace"
 font_size        = 12.0
 line_height      = 1.0
@@ -66,9 +63,17 @@ copy_rich        = false          # `copy` also puts styled text/html (colours, 
 unfocused_dim    = 0.15
 close_on_exit    = "always"       # always | clean | never
 persistent       = false          # true: shells survive closing the window (keeper daemon)
+padding          = 2.0            # margin around the text, in pixels
+scrollbar        = "auto"         # auto | always | never
+block_gutter     = 5.0            # width in pixels of the command-block gutter (0 = off)
+block_timestamps = false          # arrival time in the margin of the first line of each block
+line_timestamps  = false          # time each line was written, in the right margin
+horizontal_scroll_columns = 240   # pane width in columns in horizontal-scroll (no-wrap) mode
 
 # [profiles.root]
-# theme = "high-contrast"
+# extends = "default"
+# dark_theme = "high-contrast"
+# light_theme = "high-contrast"
 # shell = "/usr/bin/sudo"
 # shell_args = ["-i"]
 

@@ -56,7 +56,7 @@ Three principles guide the project:
 | **Connections** | SSH and SFTP through the system's **native** programs (`ssh`, `sftp`: keys, agent, `ProxyJump` and `~/.ssh/config` as they are), serial port, terminfo install on a remote host |
 | **Ergonomics** | Command palette, launcher (commands, hosts from `~/.ssh/config`, layouts), *leader* key and modal key tables, chained shortcuts (`ctrl+a>c`), clipboard history, rich copy (`copy-html` / `copy_rich`: plain text + styled `text/html`), automatic light/dark theme, guaranteed minimum contrast, background image (PNG/JPEG, theme packs) |
 | **Control** | `termira msg …`: list, split, send text, read a pane's screen, open a window, run an action, over a Unix socket; MCP server for agents |
-| **Agents** | Per-pane state for Claude Code, Codex, Gemini CLI, OpenCode and Aider (opt-in), notifications, git worktrees per task |
+| **Agents** | Right click → Agent launches the agents found on the machine (Claude Code, Codex, Gemini, Kiro, Copilot, Cursor, OpenCode, Aider and more, searched in the login shell's `PATH`); per-pane state for Claude Code, Codex, Gemini CLI, OpenCode and Aider (opt-in), notifications, git worktrees per task |
 | **Accessibility** | AT-SPI written by hand: text, cursor, states, selection and focus readable by screen readers |
 | **Memory** | Compacted scrollback: about **160 bytes per line** instead of 4,850 (−97%); application at idle: **90 MiB and 0% CPU** |
 | **Rendering** | **GPU** (wgpu: Vulkan, then OpenGL ES on Linux, Metal on macOS) on the GPU that drives the screen; CPU renderer when no GPU is usable. Translucent window with an opacity slider, blur, contrast raised automatically |
@@ -144,7 +144,8 @@ One TOML file, strict (an unknown key is an error with its line), hot-reloaded, 
 ```toml
 # profiles/prod.toml
 extends = "default"
-theme = "high-contrast"
+dark_theme = "high-contrast"     # colours, font, margins, background image: all per profile
+light_theme = "high-contrast"
 persistent = true          # the shell survives the window closing
 minimum_contrast = 4.5
 
@@ -158,10 +159,11 @@ key = "ctrl+a"
 "new-tab"       = ["ctrl+a>c"]      # chained shortcut (ctrl+a, then c)
 ```
 
-**Every option** (175 settings, 136 actions with their default shortcuts, built-in themes) is listed in
+**Every option** (174 settings, 136 actions with their default shortcuts, built-in themes) is listed in
 [`docs/OPTIONS.md`](docs/OPTIONS.md) (and [`docs/THEMES.md`](docs/THEMES.md) for a step-by-step custom theme), generated from the schema; the same content is in `man termira.toml` and in
-[`docs/config.schema.json`](docs/config.schema.json). Sections: general, appearance (including `separator_width`, `separator_color`), profiles
-(font, size 10 pt by default, cursor, theme, opacity, contrast, scrolling, shell…), colors and themes, shortcuts (`[keybindings]`,
+[`docs/config.schema.json`](docs/config.schema.json). Sections: general, window (renderer, tab bar, dividers, size), profiles
+(everything drawn in a pane: light/dark themes, font, size 10 pt by default, cursor, opacity, contrast, margins, scroll bar,
+background image, scrolling, shell…), colors and themes, shortcuts (`[keybindings]`,
 modal tables, `leader`, chains `ctrl+a>c`), broadcast, sessions, hints, drop-down window, layouts, launcher, agents.
 See [`docs/CONFIG.md`](docs/CONFIG.md) for the examples. `termira config validate` validates, `config show --effective` shows the effective
 configuration, `config import <format>` converts an Alacritty, Ghostty, kitty, iTerm2, Terminator or WezTerm configuration.

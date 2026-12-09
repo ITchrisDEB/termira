@@ -26,6 +26,37 @@ impl App {
         }
     }
 
+    /// Editing key of a one-line field: cursor keys, Ctrl+U / Ctrl+K / Ctrl+W, paste (Ctrl+V, Ctrl+Shift+V, Shift+Insert,
+    /// Cmd+V on macOS), or typed text.
+    pub(crate) fn field_op(&mut self, ev: &KeyEvent, named: Option<NamedKey>) -> Option<ui::FieldEdit> {
+        use ui::FieldEdit as E;
+        let ctrl = self.mods.control_key();
+        let letter = match ev.key_without_modifiers() {
+            Key::Character(s) => s.to_lowercase().chars().next(),
+            _ => None,
+        };
+        let paste = (named == Some(NamedKey::Insert) && self.mods.shift_key())
+            || ((ctrl || (cfg!(target_os = "macos") && self.mods.super_key())) && letter == Some('v'));
+        if paste {
+            return Some(E::Insert(self.clip.get(false)));
+        }
+        Some(match named {
+            Some(NamedKey::Backspace) if ctrl => E::KillWord,
+            Some(NamedKey::Backspace) => E::Backspace,
+            Some(NamedKey::Delete) => E::Delete,
+            Some(NamedKey::ArrowLeft) => E::Left,
+            Some(NamedKey::ArrowRight) => E::Right,
+            Some(NamedKey::Home) => E::Home,
+            Some(NamedKey::End) => E::End,
+            _ if ctrl && letter == Some('u') => E::KillToStart,
+            _ if ctrl && letter == Some('k') => E::KillToEnd,
+            _ if ctrl && letter == Some('w') => E::KillWord,
+            _ if ctrl && letter == Some('a') => E::Home,
+            _ if ctrl && letter == Some('e') => E::End,
+            _ => E::Insert(self.typed_text(ev)?),
+        })
+    }
+
     fn overlay_key_inner(&mut self, ev: &KeyEvent) -> bool {
         let named = match &ev.logical_key {
             Key::Named(n) => Some(*n),
@@ -86,32 +117,28 @@ impl App {
                 }
                 true
             }
-            Overlay::Prompt { label, mut text, kind } => {
-                match named {
-                    Some(NamedKey::Escape) => match kind {
-                        PromptKind::Pref => self.pref_cancel(),
-                        PromptKind::Shortcut if self.settings_saved.is_some() => self.settings_show(String::new()),
-                        PromptKind::Shortcut => self.shortcuts_open(),
-                        _ => {}
-                    },
-                    Some(NamedKey::Enter) => self.apply_prompt(kind, text),
-                    Some(NamedKey::Backspace) => {
-                        text.pop();
-                        if kind == PromptKind::Pref {
-                            self.pref_preview(&text);
+            Overlay::Prompt { label, mut text, kind, mut back } => {
+                let edit = match named {
+                    Some(NamedKey::Escape) => {
+                        match kind {
+                            PromptKind::Pref => self.pref_cancel(),
+                            PromptKind::Shortcut if self.settings_saved.is_some() => self.settings_show(String::new()),
+                            PromptKind::Shortcut => self.shortcuts_open(),
+                            _ => {}
                         }
-                        self.overlay = Overlay::Prompt { label, text, kind };
+                        return true;
                     }
-                    _ => {
-                        if let Some(t) = self.typed_text(ev) {
-                            text.push_str(&t);
-                        }
-                        if kind == PromptKind::Pref {
-                            self.pref_preview(&text);
-                        }
-                        self.overlay = Overlay::Prompt { label, text, kind };
+                    Some(NamedKey::Enter) => {
+                        self.apply_prompt(kind, text);
+                        return true;
                     }
+                    _ => self.field_op(ev, named),
+                };
+                let changed = edit.is_some_and(|op| ui::field_edit(&mut text, &mut back, op));
+                if changed && kind == PromptKind::Pref {
+                    self.pref_preview(&text);
                 }
+                self.overlay = Overlay::Prompt { label, text, kind, back };
                 true
             }
             Overlay::Confirm { message, then } => {
@@ -141,7 +168,18 @@ impl App {
                 }
                 true
             }
-            Overlay::Settings(st) => {
+            Overlay::Settings(mut st) => {
+                // The search field edits like a prompt for what matters there: paste, and Ctrl+U to empty it.
+                let (named, text) = match self.field_op(ev, named) {
+                    Some(ui::FieldEdit::Insert(s)) => (named.filter(|n| *n != NamedKey::Insert), Some(s.replace(['\n', '\r', '\t'], " "))),
+                    Some(ui::FieldEdit::KillToStart) => {
+                        st.query.clear();
+                        st.sel = 0;
+                        st.scroll = 0;
+                        (None, None)
+                    }
+                    _ => (named, text),
+                };
                 self.settings_key(st, named, text);
                 true
             }

@@ -55,7 +55,7 @@ pub struct SettingsState {
     pub query: String,
     /// Last result (saved, invalid value…).
     pub status: String,
-    /// Rows that fit in the list, measured at the last drawing.
+    /// Lines (row or section heading) that fit in the list, measured at the last drawing.
     pub capacity: Cell<usize>,
     /// Slider being dragged: its track (the value follows the pointer, written once on release).
     pub slider: Option<Px>,
@@ -123,14 +123,50 @@ impl SettingsState {
         self.follow();
     }
 
-    /// Scroll so that the selection is visible.
+    /// Section heading shared by a run of rows: the row's section on a page, the page title in the search results.
+    fn section_of(&self, (pi, ri): (usize, usize)) -> (usize, &str) {
+        if self.query.trim().is_empty() { (pi, self.pages[pi].rows[ri].section.as_str()) } else { (pi, self.pages[pi].title.as_str()) }
+    }
+
+    /// Does the visible row `vis[upto]` fit on screen when the list starts at `start`? Counts the section headings drawn
+    /// above runs of rows, exactly as `draw` does (a heading is always drawn above the first row shown).
+    fn fits(&self, vis: &[(usize, usize)], start: usize, upto: usize) -> bool {
+        let cap = self.capacity.get().max(2);
+        let mut used = 0;
+        let mut last: Option<(usize, &str)> = None;
+        for &v in &vis[start..=upto] {
+            let s = self.section_of(v);
+            used += if !s.1.is_empty() && last != Some(s) { 2 } else { 1 };
+            last = Some(s);
+        }
+        used <= cap
+    }
+
+    /// Scroll so that the selection is visible, headings included.
     pub fn follow(&mut self) {
-        let cap = self.capacity.get().max(1);
+        let vis = self.visible();
+        if vis.is_empty() {
+            self.scroll = 0;
+            return;
+        }
+        self.sel = self.sel.min(vis.len() - 1);
         if self.sel < self.scroll {
             self.scroll = self.sel;
-        } else if self.sel >= self.scroll + cap {
-            self.scroll = self.sel + 1 - cap;
         }
+        while self.scroll < self.sel && !self.fits(&vis, self.scroll, self.sel) {
+            self.scroll += 1;
+        }
+    }
+
+    /// Selects the row of `key` if it is visible (after the pages were rebuilt), and keeps it on screen.
+    pub fn select_key(&mut self, key: &str) -> bool {
+        if key.is_empty() {
+            return false;
+        }
+        let Some(i) = self.visible().iter().position(|&(p, r)| self.pages[p].rows[r].key == key) else { return false };
+        self.sel = i;
+        self.follow();
+        true
     }
 
     /// Wheel: scrolls the list without moving the selection.
@@ -145,6 +181,8 @@ impl SettingsState {
         if p < self.pages.len() {
             self.page = p;
             self.query.clear();
+            // A message about another page's setting would read as if it were about this one.
+            self.status.clear();
             self.sel = 0;
             self.scroll = 0;
         }
@@ -213,9 +251,10 @@ pub fn draw(f: &mut Frame, p: &mut Painter, c: &Chrome, win: Px, st: &SettingsSt
     let mut last_section: Option<(usize, &str)> = None;
     let mut fitted = 0;
     let start = st.scroll.min(vis.len().saturating_sub(1));
+    st.capacity.set(((list.h / lh).max(2)) as usize);
     for (vi, (pi, ri)) in vis.iter().enumerate().skip(start) {
         let row = &st.pages[*pi].rows[*ri];
-        let section = if st.query.is_empty() { (*pi, row.section.as_str()) } else { (*pi, st.pages[*pi].title.as_str()) };
+        let section = st.section_of((*pi, *ri));
         let heading = !section.1.is_empty() && last_section != Some(section);
         let need = if heading { lh * 2 } else { lh };
         if y + need > list.y + list.h {
@@ -299,7 +338,6 @@ pub fn draw(f: &mut Frame, p: &mut Painter, c: &Chrome, win: Px, st: &SettingsSt
         y += lh;
         fitted += 1;
     }
-    st.capacity.set(fitted.max(1));
     if vis.is_empty() {
         p.text(f, list.x + 8, list.y + 6, "No setting matches", c.muted, list);
     } else if vis.len() > fitted {
@@ -325,7 +363,22 @@ pub fn draw(f: &mut Frame, p: &mut Painter, c: &Chrome, win: Px, st: &SettingsSt
             }
         }
         if !st.status.is_empty() {
-            line2 = if line2.is_empty() { st.status.clone() } else { format!("{line2}   ·   {}", st.status) };
+            let joined = if line2.is_empty() { st.status.clone() } else { format!("{line2}   ·   {}", st.status) };
+            if p.text_width(&joined) <= foot.w - 12 {
+                line2 = joined;
+            } else {
+                // Too long for the line: the status takes the two lines (the key reminder comes back with the next action).
+                let lines = super::wrap_text(p, &st.status, foot.w - 12);
+                let (a, b) = if line2.is_empty() || lines.len() > 1 {
+                    (lines.first().cloned().unwrap_or_default(), lines.get(1).cloned().unwrap_or_default())
+                } else {
+                    (line2.clone(), lines[0].clone())
+                };
+                p.text(f, foot.x + 6, foot.y + 4 + lh - 4, &a, c.muted, foot);
+                p.text(f, foot.x + 6, foot.y + 4 + (lh - 4) * 2, &b, c.accent, foot);
+                hits.push((r, Hit::SettingsPanel));
+                return;
+            }
         }
         p.text(f, foot.x + 6, foot.y + 4 + lh - 4, &p.fit(&line2, foot.w - 12), c.muted, foot);
     }
@@ -362,6 +415,31 @@ mod tests {
         assert_eq!(s.visible().len(), 2, "the page title is searched too");
     }
 
+    /// Section headings take a line each: the selected row is never pushed below the list (it was, entering a section).
+    #[test]
+    fn the_selection_stays_visible_with_section_headings() {
+        let rows: Vec<Row> = (0..12).map(|i| row(&format!("k{i}"), &format!("s{}", i / 2))).collect();
+        let mut s = SettingsState::new(vec![Page { title: "P".into(), rows }]);
+        s.capacity.set(6);
+        for _ in 0..11 {
+            s.move_sel(1);
+            assert!(s.fits(&s.visible(), s.scroll, s.sel), "row {} hidden (scroll {})", s.sel, s.scroll);
+        }
+        s.move_sel(-(i32::MAX / 2));
+        assert_eq!((s.sel, s.scroll), (0, 0));
+        s.move_sel(i32::MAX / 2);
+        assert!(s.fits(&s.visible(), s.scroll, 11), "End shows the last row");
+    }
+
+    #[test]
+    fn rebuilt_pages_keep_the_selected_setting() {
+        let mut s = state();
+        s.page = 1;
+        assert!(s.select_key("profiles.default.scrollback_lines"));
+        assert_eq!(s.sel, 1);
+        assert!(!s.select_key("nope") && !s.select_key(""));
+    }
+
     #[test]
     fn selection_and_scrolling_stay_in_bounds() {
         let mut s = state();
@@ -370,9 +448,12 @@ mod tests {
         assert_eq!((s.sel, s.scroll), (1, 1));
         s.move_sel(-9);
         assert_eq!((s.sel, s.scroll), (0, 0));
+        s.capacity.set(1);
         s.scroll_by(10);
         assert_eq!(s.scroll, 1);
+        s.status = "x: bad".into();
         s.set_page(1);
+        assert!(s.status.is_empty());
         assert_eq!((s.page, s.sel, s.scroll), (1, 0, 0));
         s.set_page(7);
         assert_eq!(s.page, 1, "an unknown page is ignored");

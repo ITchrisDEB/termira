@@ -166,7 +166,7 @@ Works over `ssh -t host termira keeper attach --create NAME`",
 }
 
 fn config() -> Command {
-    let key = || Arg::new("key").positional().required().value_name("KEY").help("Dotted key, for example appearance.color_mode");
+    let key = || Arg::new("key").positional().required().value_name("KEY").help("Dotted key, for example profiles.default.color_mode or window.tab_bar");
     Command::new("config")
         .about("Inspect and edit the configuration file (validate, show, diff, get, set, path, init, import, list-*)")
         .subcommand_required()

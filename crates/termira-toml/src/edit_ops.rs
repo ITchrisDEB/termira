@@ -83,7 +83,16 @@ impl Document {
         if exists {
             if let Some(i) = self.stmts.iter().rposition(|s| s.kind == StmtKind::KeyVal && s.full == segs) {
                 let s = &self.stmts[i];
-                let text = render_like(&self.src[s.val_start..s.val_end], &value);
+                let old = &self.src[s.val_start..s.val_end];
+                let text = render_like(old, &value);
+                // A comment aligned at the end of the line (more than one space before it) keeps its column, with at least one
+                // space; a comment written right after the value stays right after it.
+                let rest = &self.src[s.val_end..];
+                let gap = rest.len() - rest.trim_start_matches([' ', '\t']).len();
+                if gap > 1 && rest[gap..].starts_with('#') && !old.contains('\n') && !text.contains('\n') && !rest[..gap].contains('\t') {
+                    let want = (gap + old.chars().count()).saturating_sub(text.chars().count()).max(1);
+                    return self.splice(vec![(s.val_start, s.val_end + gap, format!("{text}{}", " ".repeat(want)))]);
+                }
                 return self.splice(vec![(s.val_start, s.val_end, text)]);
             }
         }

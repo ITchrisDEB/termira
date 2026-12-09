@@ -284,6 +284,117 @@ pub fn menu_key(items: &[Item], sel: &mut usize, open: &mut Option<usize>, sub_s
     MenuOutcome::Keep
 }
 
+/// Splits `text` into lines no wider than `max_px` (at spaces; a word wider than the line is cut). At most 4 lines.
+pub fn wrap_text(p: &Painter, text: &str, max_px: i32) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    for word in text.split(' ') {
+        let cand = if cur.is_empty() { word.to_string() } else { format!("{cur} {word}") };
+        if p.text_width(&cand) <= max_px || cur.is_empty() {
+            cur = cand;
+        } else {
+            lines.push(std::mem::take(&mut cur));
+            cur = word.to_string();
+        }
+    }
+    lines.push(cur);
+    if lines.len() > 4 {
+        lines.truncate(4);
+    }
+    lines.into_iter().map(|l| p.fit(&l, max_px)).collect()
+}
+
+/// Editing of a one-line field (prompts): the cursor is kept as a count of characters after it, so a field filled
+/// elsewhere starts with the cursor at the end.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FieldEdit {
+    Insert(String),
+    Backspace,
+    Delete,
+    Left,
+    Right,
+    Home,
+    End,
+    /// Ctrl+U: removes everything before the cursor.
+    KillToStart,
+    /// Ctrl+K: removes everything after the cursor.
+    KillToEnd,
+    /// Ctrl+W: removes the word before the cursor (and the spaces after it).
+    KillWord,
+}
+
+/// Applies `op` to `text` with the cursor `back` characters from the end. Returns whether the text changed.
+pub fn field_edit(text: &mut String, back: &mut usize, op: FieldEdit) -> bool {
+    let n = text.chars().count();
+    *back = (*back).min(n);
+    let at = n - *back;
+    let byte = |i: usize, t: &str| t.char_indices().nth(i).map_or(t.len(), |(b, _)| b);
+    match op {
+        FieldEdit::Insert(s) => {
+            // A pasted text is a single line: line breaks become spaces.
+            let s: String = s.chars().map(|c| if c == '\n' || c == '\r' || c == '\t' { ' ' } else { c }).filter(|c| !c.is_control()).collect();
+            if s.is_empty() {
+                return false;
+            }
+            let b = byte(at, text);
+            text.insert_str(b, &s);
+            true
+        }
+        FieldEdit::Backspace if at > 0 => {
+            let b = byte(at - 1, text);
+            text.remove(b);
+            true
+        }
+        FieldEdit::Delete if *back > 0 => {
+            let b = byte(at, text);
+            text.remove(b);
+            *back -= 1;
+            true
+        }
+        FieldEdit::Left => {
+            *back = (*back + 1).min(n);
+            false
+        }
+        FieldEdit::Right => {
+            *back = back.saturating_sub(1);
+            false
+        }
+        FieldEdit::Home => {
+            *back = n;
+            false
+        }
+        FieldEdit::End => {
+            *back = 0;
+            false
+        }
+        FieldEdit::KillToStart if at > 0 => {
+            let b = byte(at, text);
+            text.replace_range(..b, "");
+            true
+        }
+        FieldEdit::KillToEnd if *back > 0 => {
+            let b = byte(at, text);
+            text.truncate(b);
+            *back = 0;
+            true
+        }
+        FieldEdit::KillWord if at > 0 => {
+            let chars: Vec<char> = text.chars().collect();
+            let mut i = at;
+            while i > 0 && chars[i - 1].is_whitespace() {
+                i -= 1;
+            }
+            while i > 0 && !chars[i - 1].is_whitespace() {
+                i -= 1;
+            }
+            let (a, b) = (byte(i, text), byte(at, text));
+            text.replace_range(a..b, "");
+            true
+        }
+        _ => false,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PromptKind {
     RenameWindow,
@@ -344,7 +455,8 @@ pub enum Overlay {
     /// Context menu; `open` is the entry of `items` whose submenu is shown, `sub_sel` the selection inside it.
     Menu { items: Vec<Item>, sel: usize, x: i32, y: i32, open: Option<usize>, sub_sel: usize },
     Palette { title: String, query: String, items: Vec<Item>, filtered: Vec<usize>, sel: usize },
-    Prompt { label: String, text: String, kind: PromptKind },
+    /// One-line text field; `back` is the number of characters after the cursor (0: the cursor is at the end).
+    Prompt { label: String, text: String, kind: PromptKind, back: usize },
     Confirm { message: String, then: Pending },
     Hints { hints: Vec<(String, Hint)>, typed: String },
     PaneSelect { labels: Vec<(String, u64)>, typed: String, swap: bool },
@@ -665,13 +777,30 @@ pub fn draw_overlay(f: &mut Frame, p: &mut Painter, c: &Chrome, win: Px, ov: &Ov
                 p.text(f, r.x + 10, r.y + lh + 12, "no match", c.muted, r);
             }
         }
-        Overlay::Prompt { label, text, .. } => {
-            let w = (win.w - 40).clamp(200, p.ui_cw as i32 * 60);
-            let r = Px::new((win.w - w) / 2, win.h / 4, w, lh * 2 + 8);
+        Overlay::Prompt { label, text, back, .. } => {
+            let w = (win.w - 40).clamp(200, p.ui_cw as i32 * 72);
+            // The label is wrapped, not cut: an error or a conflict added to it must be read in full.
+            let lines = wrap_text(p, label, w - 20);
+            let r = Px::new((win.w - w) / 2, win.h / 4, w, lh * (lines.len() as i32 + 1) + 8);
             panel(f, c, r);
-            p.text(f, r.x + 10, r.y + 6, label, c.muted, r);
-            let t = format!("{text}▏");
-            p.text(f, r.x + 10, r.y + lh + 6, &t, c.fg, r);
+            for (i, l) in lines.iter().enumerate() {
+                p.text(f, r.x + 10, r.y + 6 + i as i32 * lh, l, c.muted, r);
+            }
+            let y = r.y + lines.len() as i32 * lh + 6;
+            let n = text.chars().count();
+            let at = n - (*back).min(n);
+            let before: String = text.chars().take(at).collect();
+            let after: String = text.chars().skip(at).collect();
+            // Long text: show the end around the cursor.
+            let field = r.w - 20;
+            let mut shown_before = before.clone();
+            while p.text_width(&shown_before) > field - p.ui_cw as i32 * 2 && !shown_before.is_empty() {
+                shown_before.remove(0);
+            }
+            let x = r.x + 10 + p.text_width(&shown_before);
+            p.text(f, r.x + 10, y, &shown_before, c.fg, r);
+            p.text(f, x, y, "▏", c.accent, r);
+            p.text(f, x + p.ui_cw as i32 / 2, y, &p.fit(&after, r.x + r.w - 10 - x - p.ui_cw as i32 / 2), c.fg, r);
         }
         Overlay::Confirm { message, .. } => {
             let lines: Vec<&str> = message.lines().collect();
@@ -853,5 +982,36 @@ mod menu_tests {
     fn the_checked_flag_is_kept() {
         assert_eq!(it("Read-only", Action::ToggleReadonly).checked(true).checked, Some(true));
         assert_eq!(it("x", Action::Copy).checked, None);
+    }
+}
+
+#[cfg(test)]
+mod field_tests {
+    use super::{FieldEdit as E, field_edit};
+
+    fn run(start: &str, ops: Vec<E>) -> (String, usize) {
+        let (mut t, mut b) = (start.to_string(), 0);
+        for op in ops {
+            field_edit(&mut t, &mut b, op);
+        }
+        (t, b)
+    }
+
+    #[test]
+    fn the_cursor_moves_and_text_goes_where_it_is() {
+        assert_eq!(run("ctrl", vec![E::Left, E::Left, E::Insert("X".into())]), ("ctXrl".into(), 2));
+        assert_eq!(run("ctrl", vec![E::Home, E::Insert("é".into()), E::End, E::Insert("!".into())]), ("éctrl!".into(), 0));
+        assert_eq!(run("aé€b", vec![E::Left, E::Backspace]), ("aéb".into(), 1), "characters, not bytes");
+        assert_eq!(run("abc", vec![E::Home, E::Delete]), ("bc".into(), 2));
+        assert_eq!(run("abc", vec![E::Left, E::Left, E::Left, E::Left, E::Right]), ("abc".into(), 2), "bounded");
+    }
+
+    #[test]
+    fn kill_keys_and_paste() {
+        assert_eq!(run("hello world", vec![E::Left, E::Left, E::KillToStart]), ("ld".into(), 2));
+        assert_eq!(run("hello world", vec![E::Home, E::Right, E::KillToEnd]), ("h".into(), 0));
+        assert_eq!(run("git commit  ", vec![E::KillWord]), ("git ".into(), 0));
+        assert_eq!(run("", vec![E::Insert("a\nb\tc\r".into())]), ("a b c ".into(), 0), "a pasted text stays on one line");
+        assert_eq!(run("x", vec![E::Insert("\u{1b}".into())]), ("x".into(), 0));
     }
 }

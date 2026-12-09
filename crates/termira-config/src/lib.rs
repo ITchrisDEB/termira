@@ -10,6 +10,7 @@ pub mod agents;
 pub mod assistant;
 pub mod import;
 pub mod layered;
+pub mod legacy;
 pub mod keys;
 pub mod edit_file;
 pub mod migrate;
@@ -218,8 +219,12 @@ pub struct Profile {
     pub line_height: f32,
     pub cursor_shape: CursorShape,
     pub cursor_blink: bool,
-    /// Theme name (built-in or `[themes.*]`). Overrides `[appearance]` when set.
-    pub theme: Option<String>,
+    /// auto follows the desktop light/dark preference; dark or light forces one of the two themes below.
+    pub color_mode: ColorMode,
+    /// Theme in dark mode (built-in or `[themes.*]`).
+    pub dark_theme: String,
+    /// Theme in light mode (built-in or `[themes.*]`).
+    pub light_theme: String,
     /// Background opacity 0.0..=1.0 (real alpha on Wayland/X11 compositors).
     pub opacity: f32,
     /// Cells with an explicit background colour (Neovim, tmux) follow `opacity` too; off: they stay opaque.
@@ -258,6 +263,28 @@ pub struct Profile {
     pub badge: String,
     /// `tag` (a small label) or `watermark` (large faint text).
     pub badge_style: BadgeStyle,
+    /// Padding around the terminal grid, in pixels.
+    pub padding: f32,
+    pub scrollbar: ScrollbarMode,
+    /// Width in pixels of the command-block gutter (0 = off).
+    pub block_gutter: f32,
+    /// Arrival time in the margin of the first line of each block.
+    pub block_timestamps: bool,
+    /// Time each line was first written, in the right margin.
+    pub line_timestamps: bool,
+    /// Width in columns of a pane in horizontal-scroll (no-wrap) mode.
+    pub horizontal_scroll_columns: u32,
+    /// Column of a vertical ruler (0 = none).
+    pub ruler_column: u32,
+    /// Spread mouse-wheel scrolling over a few frames instead of one jump.
+    pub smooth_scroll: bool,
+    /// Background image (PNG or baseline JPEG), drawn under the cells; empty = none.
+    pub background_image: String,
+    pub background_layout: BackgroundLayout,
+    /// Weight of the image against the theme background, 0..=1.
+    pub background_opacity: f32,
+    /// How much of the theme background is laid back over the image, 0..=1 (readability).
+    pub background_tint: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -271,6 +298,14 @@ pub enum CloseOnExit {
     Never,
 }
 
+impl Profile {
+    /// Same theme in dark and in light mode.
+    pub fn set_theme(&mut self, name: &str) {
+        self.dark_theme = name.to_string();
+        self.light_theme = name.to_string();
+    }
+}
+
 impl Default for Profile {
     fn default() -> Self {
         Profile {
@@ -279,7 +314,9 @@ impl Default for Profile {
             line_height: 1.0,
             cursor_shape: CursorShape::Block,
             cursor_blink: false,
-            theme: None,
+            color_mode: ColorMode::Auto,
+            dark_theme: "default-dark".into(),
+            light_theme: "default-light".into(),
             opacity: 1.0,
             opacity_cells: false,
             minimum_contrast: 1.0,
@@ -305,6 +342,18 @@ impl Default for Profile {
             persistent: false,
             badge: String::new(),
             badge_style: BadgeStyle::Tag,
+            padding: 2.0,
+            scrollbar: ScrollbarMode::Auto,
+            block_gutter: 5.0,
+            block_timestamps: false,
+            line_timestamps: false,
+            horizontal_scroll_columns: 240,
+            ruler_column: 0,
+            smooth_scroll: false,
+            background_image: String::new(),
+            background_layout: BackgroundLayout::Fill,
+            background_opacity: 1.0,
+            background_tint: 0.5,
         }
     }
 }
@@ -318,84 +367,47 @@ pub struct Background {
     pub tint: f32,
 }
 
+/// `[window]`: what applies to the whole window, whatever the profile of each pane.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Appearance {
-    pub color_mode: ColorMode,
-    /// auto | gpu | software (gpu needs a build with `--features gpu`).
+pub struct Window {
+    /// auto | gpu | software (gpu needs a build with `--features gpu`); read when a window opens.
     pub renderer: Renderer,
-    /// Which GPU: auto (the one driving the screen) | integrated | discrete | part of the adapter name.
+    /// Which GPU: auto (the one driving the screen) | integrated | discrete | part of the adapter name; read when a window opens.
     pub gpu: String,
     /// fontdue | cosmic (cosmic needs a build with `--features cosmic`); read at start-up.
     pub text_engine: TextEngine,
-    pub dark_theme: String,
-    pub light_theme: String,
     pub tab_bar: TabBar,
     pub pane_titlebars: bool,
-    pub scrollbar: ScrollbarMode,
     pub separator_width: f32,
     /// Colour of the dividers between panes (`#rrggbb`); empty = derived from the theme.
     pub separator_color: String,
-    pub padding: f32,
-    /// Width in pixels of the command-block gutter (0 = off).
-    pub block_gutter: f32,
-    /// Arrival time in the margin of the first line of each block.
-    pub block_timestamps: bool,
-    /// Time each line was first written, in the right margin.
-    pub line_timestamps: bool,
-    /// Width in columns of a pane in horizontal-scroll (no-wrap) mode.
-    pub horizontal_scroll_columns: u32,
-    /// Column of a vertical ruler (0 = none), like Contour's line markers.
-    pub ruler_column: u32,
-    /// Spread mouse-wheel scrolling over a few frames instead of one jump (optional).
-    pub smooth_scroll: bool,
     /// Blur the desktop behind a translucent window (when the compositor supports it).
     pub blur: bool,
     pub borderless: bool,
-    /// Background image (PNG or baseline JPEG), drawn under the cells; empty = none.
-    pub background_image: String,
-    pub background_layout: BackgroundLayout,
-    /// Weight of the image against the theme background, 0..=1.
-    pub background_opacity: f32,
-    /// How much of the theme background is laid back over the image, 0..=1 (readability).
-    pub background_tint: f32,
     /// WGSL post-processing shader file (GPU renderer only, `docs/GPU_TESTING.md`); empty = none.
     pub shader: String,
     pub ui_font_size: f32,
-    pub window_width: u32,
-    pub window_height: u32,
+    /// Initial size in pixels.
+    pub width: u32,
+    pub height: u32,
 }
 
-impl Default for Appearance {
+impl Default for Window {
     fn default() -> Self {
-        Appearance {
-            color_mode: ColorMode::Auto,
+        Window {
             renderer: Renderer::Auto,
             gpu: "auto".into(),
             text_engine: TextEngine::Fontdue,
-            dark_theme: "default-dark".into(),
-            light_theme: "default-light".into(),
             tab_bar: TabBar::Auto,
             pane_titlebars: true,
-            scrollbar: ScrollbarMode::Auto,
             separator_width: 3.0,
             separator_color: String::new(),
-            padding: 2.0,
-            block_gutter: 5.0,
-            block_timestamps: false,
-            line_timestamps: false,
-            horizontal_scroll_columns: 240,
-            ruler_column: 0,
-            smooth_scroll: false,
             blur: false,
             borderless: false,
-            background_image: String::new(),
-            background_layout: BackgroundLayout::Fill,
-            background_opacity: 1.0,
-            background_tint: 0.5,
             shader: String::new(),
             ui_font_size: 11.0,
-            window_width: 1000,
-            window_height: 640,
+            width: 1000,
+            height: 640,
         }
     }
 }
@@ -629,7 +641,7 @@ pub struct Config {
     pub domains: Vec<SshDomainSpec>,
     pub plugins: Vec<Plugin>,
     pub general: General,
-    pub appearance: Appearance,
+    pub window: Window,
     pub broadcast: Broadcast,
     pub session: Session,
     pub hints: Hints,
@@ -660,7 +672,7 @@ impl Default for Config {
             domains: vec![],
             plugins: vec![],
             general: General::default(),
-            appearance: Appearance::default(),
+            window: Window::default(),
             broadcast: Broadcast::default(),
             session: Session::default(),
             hints: Hints::default(),
@@ -680,7 +692,14 @@ impl Default for Config {
 
 impl Config {
     pub fn parse(text: &str) -> Result<Config, termira_toml::LoadError> {
-        let mut c: Config = termira_toml::from_str(text)?;
+        let doc = termira_toml::Document::parse(text).map_err(termira_toml::LoadError::Parse)?;
+        let mut t = doc.value().as_table().cloned().unwrap_or_default();
+        // A file of the current format is decoded from the document, so an error gives its line.
+        let mut c: Config = if legacy::relocate(&mut t).is_empty() {
+            doc.decode().map_err(termira_toml::LoadError::Decode)?
+        } else {
+            <Config as termira_toml::FromToml>::from_toml(&termira_toml::Value::Table(t)).map_err(termira_toml::LoadError::Decode)?
+        };
         if !c.profiles.contains_key("default") {
             c.profiles.insert("default".into(), Profile::default());
         }
@@ -732,11 +751,11 @@ impl Config {
         self.themes.get(name).cloned().or_else(|| theme::builtin(name))
     }
 
-    /// Background image to draw for `theme`: the theme's own settings win over `[appearance]`.
+    /// Background image to draw for a pane of `profile` with `theme`: the theme's own settings win over the profile's.
     /// `None` when no image is configured. The path is returned as written (relative paths of a
     /// theme pack are already absolute, see `layered`); `~/` is expanded by the caller.
-    pub fn background(&self, theme: &Theme) -> Option<Background> {
-        let a = &self.appearance;
+    pub fn background(&self, profile: &Profile, theme: &Theme) -> Option<Background> {
+        let a = profile;
         let path = theme.background_image.clone().unwrap_or_else(|| a.background_image.clone());
         if path.trim().is_empty() {
             return None;
@@ -751,15 +770,13 @@ impl Config {
 
     /// Resolve the theme for a profile given whether the desktop prefers dark.
     pub fn resolve_theme(&self, profile: &Profile, prefers_dark: bool) -> Theme {
-        let name = match (&profile.theme, self.appearance.color_mode) {
-            (Some(t), _) => t.clone(),
-            (None, ColorMode::Dark) => self.appearance.dark_theme.clone(),
-            (None, ColorMode::Light) => self.appearance.light_theme.clone(),
-            (None, ColorMode::Auto) => {
-                if prefers_dark { self.appearance.dark_theme.clone() } else { self.appearance.light_theme.clone() }
-            }
+        let dark = match profile.color_mode {
+            ColorMode::Dark => true,
+            ColorMode::Light => false,
+            ColorMode::Auto => prefers_dark,
         };
-        self.theme(&name).unwrap_or_else(|| theme::builtin("default-dark").unwrap())
+        let name = if dark { &profile.dark_theme } else { &profile.light_theme };
+        self.theme(name).unwrap_or_else(|| theme::builtin("default-dark").unwrap())
     }
 
     pub fn keymap(&self) -> Result<KeyMap, ConfigError> {
@@ -781,31 +798,25 @@ impl Config {
             if p.minimum_contrast < 1.0 || p.minimum_contrast > 21.0 {
                 return bad(format!("profiles.{n}.minimum_contrast must be between 1 and 21"));
             }
-            if let Some(t) = &p.theme {
+            for (k, t) in [("dark_theme", &p.dark_theme), ("light_theme", &p.light_theme)] {
                 if self.theme(t).is_none() {
-                    return bad(format!("profiles.{n}.theme `{t}` is unknown (see `termira config list-themes`)"));
+                    return bad(format!("profiles.{n}.{k} `{t}` is unknown (see `termira config list-themes`)"));
+                }
+            }
+            for (k, v) in [("background_opacity", p.background_opacity), ("background_tint", p.background_tint)] {
+                if !(0.0..=1.0).contains(&v) {
+                    return bad(format!("profiles.{n}.{k} must be between 0 and 1"));
                 }
             }
         }
-        if !self.appearance.separator_color.is_empty() && Rgb::parse(&self.appearance.separator_color).is_none() {
-            return bad(format!("appearance.separator_color `{}` is not a colour (use #rrggbb)", self.appearance.separator_color));
-        }
-        let a = &self.appearance;
-        for (k, v) in [("background_opacity", a.background_opacity), ("background_tint", a.background_tint)] {
-            if !(0.0..=1.0).contains(&v) {
-                return bad(format!("appearance.{k} must be between 0 and 1"));
-            }
+        if !self.window.separator_color.is_empty() && Rgb::parse(&self.window.separator_color).is_none() {
+            return bad(format!("window.separator_color `{}` is not a colour (use #rrggbb)", self.window.separator_color));
         }
         for (n, t) in &self.themes {
             for (k, v) in [("background_opacity", t.background_opacity), ("background_tint", t.background_tint)] {
                 if v.is_some_and(|v| !(0.0..=1.0).contains(&v)) {
                     return bad(format!("themes.{n}.{k} must be between 0 and 1"));
                 }
-            }
-        }
-        for t in [&self.appearance.dark_theme, &self.appearance.light_theme] {
-            if self.theme(t).is_none() {
-                return bad(format!("appearance theme `{t}` is unknown (see `termira config list-themes`)"));
             }
         }
         for (n, l) in &self.layouts {
@@ -893,18 +904,19 @@ termira_toml::toml_enum!(CloseOnExit { Always = "always", Clean = "clean", Never
 
 termira_toml::toml_struct_default!(Profile {
     font_family: String, font_size: f32, line_height: f32, cursor_shape: CursorShape, cursor_blink: bool,
-    theme: Option<String>, opacity: f32, opacity_cells: bool, minimum_contrast: f32, scrollback_lines: usize,
+    color_mode: ColorMode, dark_theme: String, light_theme: String, opacity: f32, opacity_cells: bool, minimum_contrast: f32, scrollback_lines: usize,
     shell: Option<String>, shell_args: Vec<String>, login_shell: bool, cwd: String,
     env: BTreeMap<String, String>, bell: BellMode, copy_on_select: bool, copy_rich: bool, paste_on_middle_click: bool,
     osc52_write: bool, osc52_read: bool, word_chars: String, title_template: String,
     scroll_on_output: bool, scroll_on_keystroke: bool, unfocused_dim: f32, bold_is_bright: bool,
     close_on_exit: CloseOnExit, persistent: bool, badge: String, badge_style: BadgeStyle,
+    padding: f32, scrollbar: ScrollbarMode, block_gutter: f32, block_timestamps: bool, line_timestamps: bool,
+    horizontal_scroll_columns: u32, ruler_column: u32, smooth_scroll: bool,
+    background_image: String, background_layout: BackgroundLayout, background_opacity: f32, background_tint: f32,
 });
-termira_toml::toml_struct_default!(Appearance {
-    color_mode: ColorMode, renderer: Renderer, gpu: String, text_engine: TextEngine, dark_theme: String, light_theme: String, tab_bar: TabBar,
-    pane_titlebars: bool, scrollbar: ScrollbarMode, separator_width: f32, separator_color: String, padding: f32, block_gutter: f32, block_timestamps: bool, line_timestamps: bool, horizontal_scroll_columns: u32, ruler_column: u32, smooth_scroll: bool, blur: bool, borderless: bool,
-    background_image: String, background_layout: BackgroundLayout, background_opacity: f32, background_tint: f32, shader: String,
-    ui_font_size: f32, window_width: u32, window_height: u32,
+termira_toml::toml_struct_default!(Window {
+    renderer: Renderer, gpu: String, text_engine: TextEngine, tab_bar: TabBar, pane_titlebars: bool, separator_width: f32, separator_color: String,
+    blur: bool, borderless: bool, shader: String, ui_font_size: f32, width: u32, height: u32,
 });
 termira_toml::toml_struct_default!(Broadcast { paste_confirm: PasteConfirm, indicator: bool, stagger_ms: u32, dedupe_input: bool });
 termira_toml::toml_struct_default!(Session { restore: bool, save_scrollback: bool, autosave_secs: u32, max_saved_lines: usize });
@@ -924,7 +936,7 @@ termira_toml::toml_struct!(SshDomainSpec {
 });
 termira_toml::toml_struct_default!(Config {
     ssh_hosts_in_launcher: bool, leader: Option<Leader>, key_tables: BTreeMap<String, BTreeMap<String, Vec<String>>>,
-    launch_menu: Vec<LaunchEntry>, domains: Vec<SshDomainSpec>, plugins: Vec<Plugin>, general: General, appearance: Appearance, broadcast: Broadcast,
+    launch_menu: Vec<LaunchEntry>, domains: Vec<SshDomainSpec>, plugins: Vec<Plugin>, general: General, window: Window, broadcast: Broadcast,
     session: Session, hints: Hints, quake: Quake, scripting: Scripting, agents: agents::Agents, assistant: assistant::Assistant,
     profiles: BTreeMap<String, Profile>, default_profile: String, themes: BTreeMap<String, Theme>, keybindings: BTreeMap<String, Vec<String>>,
     layouts: BTreeMap<String, LayoutSpec>, triggers: Vec<TriggerRule>,
@@ -935,7 +947,7 @@ fn is_array_of_tables(v: &termira_toml::Value) -> bool {
 }
 
 /// Apply to `doc` the differences between `new` and `old` (value trees), leaf by leaf.
-fn apply_diff(
+pub(crate) fn apply_diff(
     doc: &mut termira_toml::Document,
     path: &mut Vec<String>,
     new: &termira_toml::Value,
@@ -1056,7 +1068,7 @@ mod tests {
 
     #[test]
     fn example_parses_and_validates() {
-        let c = Config::parse(EXAMPLE_CONFIG).unwrap();
+        let c = crate::migrate::load_str(EXAMPLE_CONFIG).unwrap().config;
         c.validate().unwrap();
         assert!(c.layouts.contains_key("dev"));
     }
@@ -1070,7 +1082,7 @@ mod tests {
 
     #[test]
     fn unknown_key_rejected() {
-        let e = Config::parse("[appearance]\nsepartor_width = 3\n").unwrap_err();
+        let e = Config::parse("[window]\nsepartor_width = 3\n").unwrap_err();
         assert!(e.to_string().contains("separtor_width"), "{e}");
     }
 
@@ -1091,18 +1103,18 @@ mod tests {
 
     #[test]
     fn bad_enum_value_is_suggested() {
-        let e = Config::parse("[appearance]\nrenderer = \"gpuu\"\n").unwrap_err();
+        let e = Config::parse("[window]\nrenderer = \"gpuu\"\n").unwrap_err();
         assert!(e.to_string().contains("\"gpu\""), "{e}");
     }
 
     #[test]
     fn saving_preserves_comments_and_untouched_lines() {
-        let old = "# my config\n\n[appearance]\nrenderer = \"auto\"  # keep me\npadding = 2.0\n\n[general]\n# ask first\nconfirm_close = true\n";
+        let old = "# my config\n\n[window]\nrenderer = \"auto\"  # keep me\nseparator_width = 2.0\n\n[general]\n# ask first\nconfirm_close = true\n";
         let mut c = Config::parse(old).unwrap();
-        c.appearance.renderer = Renderer::Gpu;
+        c.window.renderer = Renderer::Gpu;
         c.profiles.get_mut("default").unwrap().font_size = 14.0;
         let out = c.to_toml_preserving(old).unwrap();
-        assert!(out.starts_with("# my config\n\n[appearance]\nrenderer = \"gpu\"  # keep me\npadding = 2.0\n"), "{out}");
+        assert!(out.starts_with("# my config\n\n[window]\nrenderer = \"gpu\"   # keep me\nseparator_width = 2.0\n"), "the comment keeps its column: {out}");
         assert!(out.contains("# ask first\nconfirm_close = true\n"), "{out}");
         assert!(out.contains("[profiles.default]\nfont_size = 14.0\n"), "{out}");
         assert_eq!(Config::parse(&out).unwrap(), c);
@@ -1110,15 +1122,17 @@ mod tests {
 
     #[test]
     fn saving_unchanged_config_is_identity() {
-        let c = Config::parse(EXAMPLE_CONFIG).unwrap();
-        assert_eq!(c.to_toml_preserving(EXAMPLE_CONFIG).unwrap(), EXAMPLE_CONFIG);
+        // `version` belongs to the loader, not to `Config`.
+        let text = EXAMPLE_CONFIG.replacen("version = 2\n", "", 1);
+        let c = Config::parse(&text).unwrap();
+        assert_eq!(c.to_toml_preserving(&text).unwrap(), text);
     }
 
     #[test]
     fn saving_removed_and_array_of_tables_changes() {
-        let old = "[profiles.default]\ntheme = \"nord\"  # c\n\n[[launch_menu]]\nname = \"a\"\ncommand = \"ls\"\n";
+        let old = "[profiles.default]\ndark_theme = \"nord\"  # c\n\n[[launch_menu]]\nname = \"a\"\ncommand = \"ls\"\n";
         let mut c = Config::parse(old).unwrap();
-        c.profiles.get_mut("default").unwrap().theme = None;
+        c.profiles.get_mut("default").unwrap().dark_theme = "default-dark".into();
         c.launch_menu.push(LaunchEntry { name: "b".into(), command: "top".into(), cwd: None, profile: None, persistent: false });
         let out = c.to_toml_preserving(old).unwrap();
         assert!(!out.contains("nord"), "{out}");

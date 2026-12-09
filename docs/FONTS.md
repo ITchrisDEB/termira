@@ -65,7 +65,7 @@ deterministic random byte corruptions), discovery. Tests that depend on a system
 are skipped if the file is absent. Fira Code is not installed on the development
 machine: its ligatures are not tested.
 
-## Text engine of the application (`appearance.text_engine`)
+## Text engine of the application (`window.text_engine`)
 
 The application (`crates/termira/src/font.rs`) has two engines behind the same `FontSet`/`GlyphCache`, so the software renderer and the
 GPU atlas (`gpu.rs`, which reads `GlyphCache`) both get the choice:

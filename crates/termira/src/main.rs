@@ -59,6 +59,19 @@ pub(crate) fn config_path(cli: &Cli) -> PathBuf {
 
 pub(crate) fn load_config(cli: &Cli) -> Result<Config, String> {
     let path = config_path(cli);
+    // Opening a window brings a file written by an older termira to the current format (backup beside it, comments kept);
+    // the subcommands only read it (old keys are understood in memory).
+    if cli.subcommand.is_none() && path.exists() {
+        match termira_config::migrate::migrate_file(&path) {
+            Ok(Some(r)) => {
+                let bak = r.backup.as_ref().map(|b| format!(", previous file kept as {}", b.display())).unwrap_or_default();
+                eprintln!("termira: {} updated from format {} to {}{bak}", path.display(), r.from, r.to);
+            }
+            Ok(None) => {}
+            // Not rewritten (newer format, syntax error): the load below says why.
+            Err(_) => {}
+        }
+    }
     let c = if cli.config.is_some() || path.exists() {
         Config::load(&path).map_err(|e| e.to_string())?
     } else {

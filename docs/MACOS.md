@@ -15,7 +15,7 @@ pass on that Mac. Interactive checks are listed below with their result; "not tr
 | `termira --version` → `termira 1.0.0`; `man ./man/termira.1`, `man ./man/termira.toml.5` | OK (`MANPATH=man` does not work: `man/` has no `man1/`/`man5/` subfolders) |
 | Config path | `~/.config/termira/config.toml` (`termira config path`) |
 | GPU build, `renderer = "gpu"` / `"auto"` | OK on Metal after enabling wgpu's `metal` feature (it panicked before): "GPU renderer on Apple M3 Pro", same grid as the software renderer (104×35) |
-| `FEATURES=gpu packaging/macos/build.sh` (universal) | OK: one `Termira.app` (x86_64 + arm64, `lipo`) with the GPU renderer, valid ad-hoc signature (`codesign -vv`), `Termira-1.1.0.dmg` (app + `Applications` link, no `.DS_Store`) checked in the Finder |
+| `FEATURES=gpu packaging/macos/build.sh` (universal) | OK: one `Termira.app` (x86_64 + arm64, `lipo`) with the GPU renderer, valid ad-hoc signature (`codesign -vv`), `Termira-1.6.0.dmg` laid out (background, app and `Applications` link side by side), no personal path in its `.DS_Store` |
 | Keyboard shortcuts (Cmd+C/V/T/D/W/Q/,/F/+/-), Option as Alt, clipboard with another app, context menu, fast window resize, hints opening a link, Dock icon, Finder first launch (right click → Open) | not tried (needs a person at the keyboard) |
 
 | Text: SF Mono regular/bold/italic/bold italic, combining accents, `漢字 あ 한`, `⎈ ⌘ ▶ ∑`, emoji 😀 🚀 ❤️ 🇫🇷 👍🏽 👨‍👩‍👧 | OK, software and Metal, without fontconfig in `PATH` (as from the Finder) |
@@ -66,8 +66,10 @@ The group/number chords that used `super+g/t/1/0` move to `super+ctrl+...` on ma
 `packaging/macos/build.sh [universal|native]` (universal by default: one binary for arm64 and x86_64, merged by `lipo` next to the bundle,
 not over `target/release/termira`) builds `Termira.app` (Info.plist, `.icns` from `data/icons` via `iconutil`, completions, man pages,
 ad-hoc `codesign`) and `Termira-<version>.dmg`. `FEATURES=gpu` adds the GPU renderer (Metal), which `renderer = "auto"` then uses.
-The disk image is a plain `hdiutil` image: `Termira.app` and an `Applications` link, with no `.DS_Store` (no Finder layout, so no path of
-the build machine is recorded in it).
+The disk image is laid out by `create-dmg` (MIT, `brew install create-dmg`, as an external tool): 660×420 window,
+`dmg-background.png` + `@2x` merged into a Retina TIFF by `tiffutil`, app on the left, `Applications` link on the right. The Finder
+layout (`.DS_Store`) records the path of the intermediate image, so build from a folder whose path holds no user name
+(`/Users/Shared/termira-build`): the script refuses an image whose `.DS_Store` names a home folder or the build user.
 Adapted from Alacritty's `Makefile` and `Info.plist` (Apache-2.0, see `VENDORED.md`); WezTerm's `ci/deploy.sh` was the second reference.
 No Developer ID signature, no notarization: Gatekeeper will require "Open anyway".
 

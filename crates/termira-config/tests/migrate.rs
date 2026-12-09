@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use termira_config::migrate::{
-    backup_path, detect_version, load_file, load_str, migrate_file, migrate_table, migrate_text, migrate_text_with, migrate_with, split_meta, Migration,
+    backup_path, detect_version, load_file, load_str, migrate_file, migrate_text, migrate_text_with, migrate_with, split_meta, Migration,
     CURRENT_VERSION, MIGRATIONS,
 };
 use termira_config::Config;
@@ -52,7 +52,7 @@ fn detect_version_cases() {
 #[test]
 fn v0_to_v1_listifies_bindings_and_stamps() {
     let mut t = table(&read("migrate/v0.toml"));
-    let r = migrate_table(&mut t).unwrap();
+    let r = migrate_with(&mut t, MIGRATIONS, 1).unwrap();
     assert_eq!((r.from, r.to), (0, 1));
     assert_eq!(t["version"].as_integer(), Some(1));
     assert_eq!(t["keybindings"]["copy"].as_array().unwrap().len(), 1);
@@ -65,7 +65,8 @@ fn v0_to_v1_listifies_bindings_and_stamps() {
 #[test]
 fn migrated_v0_loads_as_a_config() {
     let l = load_str(&read("migrate/v0.toml")).unwrap();
-    assert_eq!(l.version, 1);
+    assert_eq!(l.version, 2);
+    assert_eq!(l.config.profiles["default"].dark_theme, "dracula");
     assert_eq!(l.config.keybindings["copy"], vec!["ctrl+shift+c"]);
     assert_eq!(l.config.profiles["default"].font_size, 13.0);
     assert!(l.migration.is_some());
@@ -73,7 +74,7 @@ fn migrated_v0_loads_as_a_config() {
 
 #[test]
 fn current_version_is_untouched() {
-    let text = "version = 1\ndefault_profile = \"default\"\n";
+    let text = "version = 2\ndefault_profile = \"default\"\n";
     let (out, r) = migrate_text(text).unwrap();
     assert_eq!(out, text);
     assert!(!r.changed());
@@ -98,7 +99,7 @@ fn migration_is_idempotent() {
 #[test]
 fn stamp_only_migration_preserves_comments() {
     let src = read("migrate/v0-stamp-only.toml");
-    let (out, r) = migrate_text(&src).unwrap();
+    let (out, r) = migrate_text_with(&src, MIGRATIONS, 1).unwrap();
     assert!(r.changed());
     assert!(out.contains("# Header comment kept"));
     assert!(out.contains("# section comment"));
@@ -125,15 +126,17 @@ fn stamp_replaces_existing_version_line() {
 fn stamp_on_empty_text() {
     let (out, r) = migrate_text("").unwrap();
     assert!(r.changed());
-    assert_eq!(table(&out)["version"].as_integer(), Some(1));
+    assert_eq!(table(&out)["version"].as_integer(), Some(2));
 }
 
 #[test]
 fn real_change_rewrites_the_table() {
     let (out, _) = migrate_text(&read("migrate/v0.toml")).unwrap();
-    // The text is re-emitted by the TOML serialiser: no more comments, but valid.
+    // Only the changed keys are rewritten: the comments stay.
     assert!(table(&out).contains_key("version"));
-    assert!(!out.contains("# My configuration"));
+    assert!(out.contains("# My configuration"), "{out}");
+    assert!(!out.contains("[appearance]"), "{out}");
+    assert_eq!(table(&out)["profiles"]["default"]["dark_theme"].as_str(), Some("dracula"));
 }
 
 // --- Synthetic chain N -> N+1 -> N+2 ---------------------------------------
@@ -224,7 +227,7 @@ fn migrate_file_makes_backup_then_rewrites() {
     assert_eq!(std::fs::read_to_string(&bak).unwrap(), original, "the backup must be byte-identical");
     let now = std::fs::read_to_string(&p).unwrap();
     assert_ne!(now, original);
-    assert_eq!(detect_version(&table(&now)).unwrap(), 1);
+    assert_eq!(detect_version(&table(&now)).unwrap(), 2);
     // No temporary file remains.
     let leftovers: Vec<_> = std::fs::read_dir(&d).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
     assert_eq!(leftovers.len(), 2, "{leftovers:?}");
@@ -291,12 +294,25 @@ fn missing_file_is_an_io_error() {
 }
 
 #[test]
+fn moved_keys_keep_their_end_of_line_comments() {
+    let src = "# mine\n[appearance]\npadding = 2.0   # margin\nwindow_width = 900 # px\ndark_theme = \"nord\" # \"#\" in a string\n[profiles.default]\nfont_size = 12.0\n[profiles.work]\npadding = 9.0 # own\n";
+    let (out, _) = migrate_text(src).unwrap();
+    assert!(out.contains("# px\nwidth = 900\n"), "{out}");
+    assert!(out.contains("# margin\npadding = 2.0\n"), "{out}");
+    assert!(out.contains("padding = 9.0 # own"), "the profile's own line is untouched: {out}");
+    assert!(out.contains("# \"#\" in a string\ndark_theme"), "{out}");
+    assert_eq!(table(&out)["profiles"]["work"]["dark_theme"].as_str(), Some("nord"));
+}
+
+#[test]
 fn stamp_only_file_keeps_comments_on_disk() {
     let d = tmp("stamp");
     let p = d.join("config.toml");
     std::fs::write(&p, read("migrate/v0-stamp-only.toml")).unwrap();
     migrate_file(&p).unwrap().unwrap();
-    assert!(std::fs::read_to_string(&p).unwrap().contains("# section comment"));
+    let out = std::fs::read_to_string(&p).unwrap();
+    assert!(out.contains("# Header comment kept"), "{out}");
+    assert_eq!(table(&out)["profiles"]["default"]["padding"].as_float(), Some(4.0), "{out}");
 }
 
 #[test]
@@ -305,11 +321,16 @@ fn load_file_migrates_and_loads_with_dropins() {
     let p = d.join("config.toml");
     std::fs::write(&p, read("migrate/v0.toml")).unwrap();
     std::fs::create_dir_all(d.join("profiles")).unwrap();
-    std::fs::write(d.join("profiles/ops.toml"), "font_size = 9.0\n").unwrap();
+    std::fs::write(d.join("profiles/ops.toml"), "# ops profile\ntheme = \"nord\"\nfont_size = 9.0\n").unwrap();
     let l = load_file(&p).unwrap();
-    assert_eq!(l.version, 1);
+    assert_eq!(l.version, 2);
     assert!(l.migration.as_ref().unwrap().backup.is_some());
     assert_eq!(l.config.profiles["ops"].font_size, 9.0);
+    // Its own `theme` becomes both themes (it wins over the old global one); the file keeps its opening comment.
+    assert_eq!(l.config.profiles["ops"].dark_theme, "nord");
+    let ops = std::fs::read_to_string(d.join("profiles/ops.toml")).unwrap();
+    assert!(ops.starts_with("# ops profile\n") && ops.contains("light_theme = \"nord\"") && !ops.contains("\ntheme"), "{ops}");
+    assert!(d.join("profiles/ops.toml.bak-v0").exists());
     assert_eq!(l.config.keybindings["copy"], vec!["ctrl+shift+c"]);
 }
 
@@ -341,7 +362,7 @@ fn config_still_rejects_version_itself() {
 
 #[test]
 fn defaults_are_frozen_by_the_golden_file() {
-    let path = fixture("defaults_v1.toml");
+    let path = fixture("defaults_v2.toml");
     let current = Config::default().to_toml();
     if std::env::var_os("TERMIRA_UPDATE_GOLDEN").is_some() {
         std::fs::write(&path, &current).unwrap();
@@ -349,7 +370,7 @@ fn defaults_are_frozen_by_the_golden_file() {
     let golden = std::fs::read_to_string(&path).expect("golden file");
     assert_eq!(
         current, golden,
-        "the default configuration changed: write a migration (or consciously refresh defaults_v1.toml with TERMIRA_UPDATE_GOLDEN=1)"
+        "the default configuration changed: write a migration (or consciously refresh defaults_v2.toml with TERMIRA_UPDATE_GOLDEN=1)"
     );
 }
 
@@ -365,20 +386,20 @@ fn golden_checksum(text: &str) -> String {
 
 #[test]
 fn release_notes_announce_the_current_defaults() {
-    // Refreshing `defaults_v1.toml` changes its checksum; `docs/RELEASE_NOTES.md` must then cite the new one,
+    // Refreshing `defaults_v2.toml` changes its checksum; `docs/RELEASE_NOTES.md` must then cite the new one,
     // which forces the author to open the "Default value changes" section and describe the change.
     let notes = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/RELEASE_NOTES.md")).expect("release notes");
     assert!(notes.contains("### Default value changes"), "section `Default value changes` missing");
-    let sum = golden_checksum(&read("defaults_v1.toml"));
+    let sum = golden_checksum(&read("defaults_v2.toml"));
     assert!(
         notes.contains(&format!("Defaults checksum: `{sum}`")),
-        "defaults_v1.toml changed: describe the change under `Default value changes` in docs/RELEASE_NOTES.md, then set the line `Defaults checksum: `{sum}``"
+        "defaults_v2.toml changed: describe the change under `Default value changes` in docs/RELEASE_NOTES.md, then set the line `Defaults checksum: `{sum}``"
     );
 }
 
 #[test]
 fn golden_file_parses_back_to_the_defaults() {
-    let c = Config::parse(&read("defaults_v1.toml")).unwrap();
+    let c = Config::parse(&read("defaults_v2.toml")).unwrap();
     assert_eq!(c, Config::default());
 }
 

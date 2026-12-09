@@ -164,7 +164,7 @@ pub fn from_alacritty_with(text: &str, resolve: Option<Resolver>) -> Result<Impo
             "window.blur" => c.rep.unmapped(k, "no equivalent"),
             "window.decorations" => match s {
                 Some("None") | Some("none") => {
-                    c.cfg.appearance.borderless = true;
+                    c.cfg.window.borderless = true;
                     c.rep.converted(k, "borderless");
                 }
                 Some(other) => c.rep.approximated(k, format!("`{other}` handled as normal decorations")),
@@ -172,11 +172,11 @@ pub fn from_alacritty_with(text: &str, resolve: Option<Resolver>) -> Result<Impo
             },
             "window.decorations_theme_variant" => match s {
                 Some("Dark") => {
-                    c.cfg.appearance.color_mode = crate::ColorMode::Dark;
+                    c.profile().color_mode = crate::ColorMode::Dark;
                     c.rep.approximated(k, "forces the dark colour mode");
                 }
                 Some("Light") => {
-                    c.cfg.appearance.color_mode = crate::ColorMode::Light;
+                    c.profile().color_mode = crate::ColorMode::Light;
                     c.rep.approximated(k, "forces the light colour mode");
                 }
                 _ => c.rep.converted(k, "follows the system"),
@@ -294,7 +294,7 @@ pub fn from_alacritty_with(text: &str, resolve: Option<Resolver>) -> Result<Impo
     }
     match size_pad {
         (Some(x), Some(y)) => {
-            c.cfg.appearance.padding = x.max(y);
+            c.profile().padding = x.max(y);
             if (x - y).abs() > f32::EPSILON {
                 c.rep.approximated("window.padding", format!("x={x} y={y}: the larger one is used on all sides"));
             } else {
@@ -302,7 +302,7 @@ pub fn from_alacritty_with(text: &str, resolve: Option<Resolver>) -> Result<Impo
             }
         }
         (Some(x), None) | (None, Some(x)) => {
-            c.cfg.appearance.padding = x;
+            c.profile().padding = x;
             c.rep.approximated("window.padding", "only one axis given, used on all sides");
         }
         _ => {}

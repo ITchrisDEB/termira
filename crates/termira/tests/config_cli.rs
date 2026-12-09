@@ -25,10 +25,13 @@ fn validate_accepts_and_refuses() {
     std::fs::write(&good, "[appearance]\npadding = 4.0\n").unwrap();
     assert!(run(&good, &["validate"]).status.success());
     let bad = d.join("bad.toml");
-    std::fs::write(&bad, "[appearance]\npaddin = 4\n").unwrap();
+    std::fs::write(&bad, "[profiles.default]\npaddin = 4\n").unwrap();
     let o = run(&bad, &["validate"]);
     assert_eq!(o.status.code(), Some(2));
     assert!(text(&o.stderr).contains("did you mean `padding`"), "{}", text(&o.stderr));
+    // A misspelt key of a file written before version 2 points to the new place.
+    std::fs::write(&bad, "[appearance]\npaddin = 4\n").unwrap();
+    assert!(text(&run(&bad, &["validate"]).stderr).contains("did you mean `profiles.*.padding`"));
     // a missing file is not an error: the defaults apply
     assert!(run(&d.join("absent.toml"), &["validate"]).status.success());
 }
@@ -37,28 +40,31 @@ fn validate_accepts_and_refuses() {
 fn set_keeps_comments_and_refuses_bad_values() {
     let d = tmp("set");
     let f = d.join("c.toml");
-    std::fs::write(&f, "# my file\n[appearance]\npadding = 4.0   # margin\n").unwrap();
-    assert!(run(&f, &["set", "appearance.color_mode", "dark"]).status.success());
+    std::fs::write(&f, "# my file\n[profiles.default]\npadding = 4.0   # margin\n").unwrap();
+    assert!(run(&f, &["set", "profiles.default.color_mode", "dark"]).status.success());
     let after = std::fs::read_to_string(&f).unwrap();
     assert!(after.contains("# my file") && after.contains("# margin"), "{after}");
     assert!(after.contains("color_mode = \"dark\""), "{after}");
     // out-of-range value and unknown key: file unchanged
-    for args in [["set", "appearance.padding", "99999"], ["set", "apearance.padding", "3"]] {
+    for args in [["set", "profiles.default.padding", "99999"], ["set", "profils.default.padding", "3"], ["set", "appearance.padding", "3"]] {
         let o = run(&f, &args);
         assert_eq!(o.status.code(), Some(2), "{args:?}");
         assert_eq!(std::fs::read_to_string(&f).unwrap(), after);
     }
+    assert!(text(&run(&f, &["set", "appearance.padding", "3"]).stderr).contains("moved to `profiles.*.padding`"));
 }
 
 #[test]
 fn get_and_diff_report_the_effective_values() {
     let d = tmp("getdiff");
     let f = d.join("c.toml");
+    // An old file: its `[appearance]` padding is read as the profile's.
     std::fs::write(&f, "[appearance]\npadding = 4.0\n").unwrap();
-    assert_eq!(text(&run(&f, &["get", "appearance.padding"]).stdout).trim(), "4.0");
-    assert!(!run(&f, &["get", "appearance.nope"]).status.success());
+    assert_eq!(text(&run(&f, &["get", "profiles.default.padding"]).stdout).trim(), "4.0");
+    assert!(!run(&f, &["get", "window.nope"]).status.success());
+    assert!(text(&run(&f, &["get", "appearance.padding"]).stderr).contains("moved to `profiles.*.padding`"));
     let diff = text(&run(&f, &["diff"]).stdout);
-    assert!(diff.contains("~ appearance.padding: 2.0 -> 4.0"), "{diff}");
+    assert!(diff.contains("~ profiles.default.padding: 2.0 -> 4.0"), "{diff}");
 }
 
 #[test]

@@ -5,7 +5,7 @@
 class Termira < Formula
   desc "Tiling terminal emulator written in Rust"
   homepage "https://github.com/ITchrisDEB/termira"
-  url "https://github.com/ITchrisDEB/termira/archive/v1.4.0.tar.gz"
+  url "https://github.com/ITchrisDEB/termira/archive/v1.6.0.tar.gz"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000" # TODO: real digest of the tag archive
   license "MIT"
   head "https://github.com/ITchrisDEB/termira.git", branch: "main"

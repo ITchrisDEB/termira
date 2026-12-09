@@ -29,7 +29,7 @@ impl App {
     fn shortcut_prompt(&mut self, a: Action, note: &str, text: String) {
         self.shortcut_action = Some(a);
         let label = format!("{} — keys separated by commas, `-` = none, empty = default{note}", a.name());
-        self.overlay = Overlay::Prompt { label, text, kind: PromptKind::Shortcut };
+        self.overlay = Overlay::Prompt { label, text, kind: PromptKind::Shortcut, back: 0 };
         self.request_redraw();
     }
 

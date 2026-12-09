@@ -18,7 +18,7 @@ only as a dev-dependency to compare value trees in the tests).
 
 ```rust
 let v = termira_toml::parse(src)?;          // Value::Table
-v.get_path("appearance.renderer");     // dotted path
+v.get_path("window.renderer");     // dotted path
 ```
 
 All of TOML 1.0 is accepted: tables, arrays of tables, inline tables, four
@@ -48,8 +48,8 @@ text byte for byte (CRLF, BOM, spacing, comments included).
 
 ```rust
 let mut d = Document::parse(&text)?;
-d.set("appearance.renderer", "gpu")?;                  // touches only the value
-d.set_with_comment("appearance.tab_bar", "auto", "auto | always | never")?;
+d.set("window.renderer", "gpu")?;                  // touches only the value
+d.set_with_comment("window.tab_bar", "auto", "auto | always | never")?;
 d.ensure_table("broadcast")?;  d.push_table("hints.rules")?;
 let previous = d.remove("general.watch_config")?;
 ```

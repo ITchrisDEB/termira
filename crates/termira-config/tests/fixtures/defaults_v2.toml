@@ -27,35 +27,20 @@ roam_timeout_secs = 9
 mux_tls_listen = ""
 mux_tls_allow_clients = []
 
-[appearance]
-color_mode = "auto"
+[window]
 renderer = "auto"
 gpu = "auto"
 text_engine = "fontdue"
-dark_theme = "default-dark"
-light_theme = "default-light"
 tab_bar = "auto"
 pane_titlebars = true
-scrollbar = "auto"
 separator_width = 3.0
 separator_color = ""
-padding = 2.0
-block_gutter = 5.0
-block_timestamps = false
-line_timestamps = false
-horizontal_scroll_columns = 240
-ruler_column = 0
-smooth_scroll = false
 blur = false
 borderless = false
-background_image = ""
-background_layout = "fill"
-background_opacity = 1.0
-background_tint = 0.5
 shader = ""
 ui_font_size = 11.0
-window_width = 1000
-window_height = 640
+width = 1000
+height = 640
 
 [broadcast]
 paste_confirm = "multiline"
@@ -114,6 +99,9 @@ font_size = 10.0
 line_height = 1.0
 cursor_shape = "block"
 cursor_blink = false
+color_mode = "auto"
+dark_theme = "default-dark"
+light_theme = "default-light"
 opacity = 1.0
 opacity_cells = false
 minimum_contrast = 1.0
@@ -137,6 +125,18 @@ close_on_exit = "always"
 persistent = false
 badge = ""
 badge_style = "tag"
+padding = 2.0
+scrollbar = "auto"
+block_gutter = 5.0
+block_timestamps = false
+line_timestamps = false
+horizontal_scroll_columns = 240
+ruler_column = 0
+smooth_scroll = false
+background_image = ""
+background_layout = "fill"
+background_opacity = 1.0
+background_tint = 0.5
 
 [profiles.default.env]
 

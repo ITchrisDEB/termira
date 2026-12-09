@@ -83,9 +83,9 @@ fn alacritty_cursor_and_selection() {
 #[test]
 fn alacritty_window_options() {
     let i = alacritty();
-    assert!(i.config.appearance.borderless);
-    assert_eq!(i.config.appearance.padding, 6.0);
-    assert_eq!(i.config.appearance.color_mode, ColorMode::Dark);
+    assert!(i.config.window.borderless);
+    assert_eq!(i.config.profiles["default"].padding, 6.0);
+    assert_eq!(i.config.profiles["default"].color_mode, ColorMode::Dark);
     assert_eq!(i.config.profiles["default"].cwd, "/srv/work");
     assert!(i.config.general.watch_config);
 }
@@ -94,7 +94,7 @@ fn alacritty_window_options() {
 fn alacritty_dimensions_are_approximated() {
     let i = alacritty();
     assert!(has(&i, Status::Approximated, "window.dimensions"));
-    assert!(i.config.appearance.window_width > 800);
+    assert!(i.config.window.width > 800);
 }
 
 #[test]
@@ -113,7 +113,7 @@ fn alacritty_theme_extracted() {
     assert_eq!(t.cursor.hex(), "#f4b86a");
     assert_eq!(t.palette[1].hex(), "#e0556b");
     assert_eq!(t.palette[15].hex(), "#eef0f6");
-    assert_eq!(i.config.profiles["default"].theme.as_deref(), Some("imported-alacritty"));
+    assert_eq!(i.config.profiles["default"].dark_theme, "imported-alacritty");
 }
 
 #[test]
@@ -194,7 +194,7 @@ fn alacritty_unknown_key_reported() {
 #[test]
 fn alacritty_decorations_full_is_not_borderless() {
     let i = from_alacritty("[window]\ndecorations = \"Full\"\n").unwrap();
-    assert!(!i.config.appearance.borderless);
+    assert!(!i.config.window.borderless);
     assert!(has(&i, Status::Approximated, "window.decorations"));
 }
 
@@ -317,8 +317,8 @@ fn ghostty_legacy_scrollback_limit_name() {
 #[test]
 fn ghostty_window_options() {
     let i = ghostty();
-    let a = &i.config.appearance;
-    assert!(a.borderless);
+    assert!(i.config.window.borderless);
+    let a = &i.config.profiles["default"];
     assert_eq!(a.color_mode, ColorMode::Dark);
     assert_eq!(a.padding, 8.0);
     assert!(!i.config.general.confirm_close);
@@ -437,7 +437,7 @@ fn ghostty_cursor_style_block_hollow_approximated() {
 fn ghostty_window_theme_values() {
     for (v, m) in [("light", ColorMode::Light), ("dark", ColorMode::Dark), ("auto", ColorMode::Auto), ("system", ColorMode::Auto)] {
         let i = from_ghostty(&format!("window-theme = {v}\n"));
-        assert_eq!(i.config.appearance.color_mode, m, "{v}");
+        assert_eq!(i.config.profiles["default"].color_mode, m, "{v}");
     }
     assert!(has(&from_ghostty("window-theme = ghostty\n"), Status::Unmapped, "window-theme"));
 }
@@ -478,7 +478,7 @@ fn ghostty_keybind_conflict_dropped() {
 #[test]
 fn ghostty_window_padding_single_axis() {
     let i = from_ghostty("window-padding-x = 5\n");
-    assert_eq!(i.config.appearance.padding, 5.0);
+    assert_eq!(i.config.profiles["default"].padding, 5.0);
 }
 
 #[test]
@@ -539,9 +539,9 @@ fn kitty_scalar_options() {
 #[test]
 fn kitty_window_options() {
     let i = kitty();
-    let a = &i.config.appearance;
+    let a = &i.config.window;
     assert!(a.borderless);
-    assert_eq!(a.padding, 6.0);
+    assert_eq!(i.config.profiles["default"].padding, 6.0);
     assert_eq!(a.tab_bar, TabBar::Always);
     assert!(!i.config.general.confirm_close);
     assert!(has(&i, Status::Approximated, "initial_window_width/height"));
@@ -641,8 +641,8 @@ fn kitty_copy_on_select_private_buffer_unmapped() {
 #[test]
 fn kitty_window_size_pixels() {
     let i = from_kitty("initial_window_width 900\ninitial_window_height 500\n");
-    assert_eq!(i.config.appearance.window_width, 900);
-    assert_eq!(i.config.appearance.window_height, 500);
+    assert_eq!(i.config.window.width, 900);
+    assert_eq!(i.config.window.height, 500);
     assert!(has(&i, Status::Converted, "initial_window_width/height"));
     let i = from_kitty("initial_window_width 900\n");
     assert!(has(&i, Status::Unmapped, "initial_window_width/height"));
@@ -659,7 +659,7 @@ fn kitty_visual_bell_zero_means_none() {
 
 #[test]
 fn kitty_tab_bar_hidden() {
-    assert_eq!(from_kitty("tab_bar_style hidden\n").config.appearance.tab_bar, TabBar::Never);
+    assert_eq!(from_kitty("tab_bar_style hidden\n").config.window.tab_bar, TabBar::Never);
 }
 
 #[test]
@@ -760,7 +760,7 @@ fn iterm2_json_third_profile_directory_no() {
 fn iterm2_json_colours_become_a_theme() {
     let i = iterm_json();
     let p = &i.config.profiles["travail"];
-    let name = p.theme.as_deref().unwrap();
+    let name = p.dark_theme.as_str();
     let t = &i.config.themes[name];
     assert_eq!(t.background.hex(), "#1a1c24");
     assert_eq!(t.palette[1].hex(), "#e0596b");
@@ -871,7 +871,7 @@ fn terminator_second_profile() {
     assert_eq!(p.shell.as_deref(), Some("ssh ops"));
     assert_eq!(p.close_on_exit, CloseOnExit::Never);
     assert!(p.copy_on_select);
-    assert!(p.theme.is_none(), "use_theme_colors keeps the light/dark themes");
+    assert_eq!((p.dark_theme.as_str(), p.light_theme.as_str()), ("default-dark", "default-light"), "use_theme_colors keeps the light/dark themes");
     assert!(has(&i, Status::Approximated, "profiles.ops.exit_action"));
 }
 
@@ -885,12 +885,12 @@ fn terminator_profile_unmapped_keys() {
 #[test]
 fn terminator_global_options() {
     let i = terminator();
-    let a = &i.config.appearance;
+    let a = &i.config.window;
     assert!(a.borderless);
     assert_eq!(a.tab_bar, TabBar::Never);
     assert_eq!(a.separator_width, 4.0);
     assert!(!a.pane_titlebars);
-    assert_eq!(a.scrollbar, ScrollbarMode::Never);
+    assert_eq!(i.config.profiles["default"].scrollbar, ScrollbarMode::Never);
     assert!(!i.config.general.confirm_close);
     assert!(!i.config.profiles["default"].paste_on_middle_click);
     assert!((i.config.profiles["default"].unfocused_dim - 0.3).abs() < 1e-6);
@@ -1002,7 +1002,7 @@ fn terminator_focus_click_is_converted() {
 #[test]
 fn terminator_handle_size_out_of_range_keeps_default() {
     let i = from_terminator("[global_config]\n  handle_size = 99\n");
-    assert_eq!(i.config.appearance.separator_width, termira_config::Config::default().appearance.separator_width);
+    assert_eq!(i.config.window.separator_width, termira_config::Config::default().window.separator_width);
 }
 
 #[test]

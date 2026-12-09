@@ -11,8 +11,8 @@ use crate::ui::{Cmd, Item};
 
 /// What the submenu shows, gathered from the app so that the menu itself can be tested.
 pub(crate) struct MenuInput<'a> {
-    /// Built-in launchers with the full path of their program when installed.
-    pub builtin: Vec<(&'static str, &'static str, Option<String>)>,
+    /// Built-in launchers that are installed: (label, full path of their program).
+    pub builtin: Vec<(&'static str, String)>,
     /// `[[launch_menu]]` entries whose command starts an agent (name, command).
     pub user: Vec<(String, String)>,
     pub place: Place,
@@ -28,16 +28,12 @@ pub(crate) struct MenuInput<'a> {
 /// One level only: the context menu opens a single level of submenus.
 pub(crate) fn build(m: &MenuInput) -> Vec<Item> {
     let it = |label: &str, a: Action| Item::new(label, (m.chords)(a), Cmd::Action(a));
-    let mut items: Vec<Item> = m
-        .builtin
-        .iter()
-        .map(|(label, cmd, path)| match path {
-            Some(p) => Item::new(format!("Launch {label}"), *cmd, Cmd::LaunchAgent { command: p.clone(), installed: true }),
-            None => Item::new(format!("Launch {label}"), "not installed", Cmd::LaunchAgent { command: cmd.to_string(), installed: false }),
-        })
-        .collect();
+    let mut items: Vec<Item> = m.builtin.iter().map(|(label, path)| Item::new(format!("Launch {label}"), path.clone(), Cmd::LaunchAgent { command: path.clone(), installed: true })).collect();
     for (name, cmd) in &m.user {
         items.push(Item::new(format!("Launch {name}"), cmd.clone(), Cmd::LaunchAgent { command: cmd.clone(), installed: true }));
+    }
+    if items.is_empty() {
+        items.push(Item::heading("No agent found (see docs/AGENTS.md)"));
     }
     items.push(Item::separator());
     for p in Place::ALL {
@@ -71,8 +67,8 @@ impl App {
     /// Entries of the "Agent" submenu.
     pub(crate) fn agent_menu(&self) -> Vec<Item> {
         let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
-        let path = launch::search_path(std::env::var_os("PATH").as_deref(), home.as_deref());
-        let builtin = launch::LAUNCHERS.iter().map(|l| (l.label, l.command, launch::which(l.command, &path).map(|p| p.display().to_string()))).collect();
+        let path = launch::search_path(&|k| std::env::var_os(k), launch::login_env(), home.as_deref());
+        let builtin = launch::installed(&path).into_iter().map(|(l, p)| (l.label, p.display().to_string())).collect();
         let user = self.cfg.launch_menu.iter().filter(|e| AgentKind::detect(&e.command).is_some()).map(|e| (e.name.clone(), e.command.clone())).collect();
         let focused = self.focused_id().and_then(|id| self.agent_context(id)).map(|c| c.summary());
         let chords = |a: Action| self.chords(a);
@@ -95,7 +91,15 @@ impl App {
             return self.toast(format!("{command}: not found in PATH, install it first"));
         }
         // A full path from the built-in list runs as is (and is recognised by its name); a user command goes through sh.
-        let argv = if std::path::Path::new(&command).is_absolute() { vec![command] } else { vec!["sh".into(), "-c".into(), command] };
+        // The agent gets the same search path as the menu: a program installed by Homebrew, npm or nvm often needs `node` or
+        // others from there too, which a desktop session's PATH may not list.
+        let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        let path = launch::search_path(&|k| std::env::var_os(k), launch::login_env(), home.as_deref());
+        let env_path = format!("PATH={}", path.to_string_lossy());
+        let mut argv = if std::path::Path::new(&command).is_absolute() { vec![command] } else { vec!["sh".into(), "-c".into(), command] };
+        if cfg!(unix) {
+            argv.splice(0..0, ["env".to_string(), env_path]);
+        }
         let cwd = self.focused_pane().and_then(|p| p.session.cwd());
         let req = SpawnReq { argv: Some(argv), cwd, ..Default::default() };
         let opened = match self.agent_place {
@@ -168,15 +172,7 @@ impl App {
     /// Opens the settings window on its "Agents" page.
     pub(crate) fn agent_settings(&mut self) {
         let title = termira_config::schema::Category::Agents.title();
-        let pages = self.settings_pages();
-        let mut st = self.settings_saved.take().unwrap_or_else(|| Box::new(crate::ui::settings::SettingsState::new(Vec::new())));
-        if let Some(i) = pages.iter().position(|p| p.title == title) {
-            st.page = i;
-            st.sel = 0;
-            st.scroll = 0;
-            st.query.clear();
-        }
-        self.settings_saved = Some(st);
+        self.settings_goto = Some(title.to_string());
         self.settings_show(String::new());
     }
 }
@@ -187,7 +183,7 @@ mod tests {
 
     fn input<'a>(chords: &'a dyn Fn(Action) -> String) -> MenuInput<'a> {
         MenuInput {
-            builtin: vec![("Claude Code", "claude", Some("/u/bin/claude".into())), ("Codex CLI", "codex", None)],
+            builtin: vec![("Claude Code", "/u/bin/claude".into()), ("Kiro CLI", "/u/.local/bin/kiro-cli".into())],
             user: vec![],
             place: Place::SplitRight,
             enabled: false,
@@ -204,14 +200,18 @@ mod tests {
     }
 
     #[test]
-    fn launch_lists_installed_and_missing_agents() {
+    fn launch_lists_only_installed_agents() {
         let ch = |_| String::new();
         let m = build(&input(&ch));
         assert!(m.iter().all(|i| i.sub.is_empty()), "one level only");
         assert_eq!(m[0].label, "Launch Claude Code");
         assert_eq!(m[0].cmd, Some(Cmd::LaunchAgent { command: "/u/bin/claude".into(), installed: true }));
-        assert_eq!(m[1].hint, "not installed");
-        assert_eq!(m[1].cmd, Some(Cmd::LaunchAgent { command: "codex".into(), installed: false }));
+        assert_eq!(m[1].label, "Launch Kiro CLI");
+        assert_eq!(m[1].hint, "/u/.local/bin/kiro-cli");
+        assert!(!labels(&m).iter().any(|l| l.contains("Codex")));
+        let mut none = input(&ch);
+        none.builtin.clear();
+        assert!(build(&none)[0].label.starts_with("No agent found"));
         let place: Vec<&Item> = m.iter().filter(|i| matches!(i.cmd, Some(Cmd::SetAgentPlace(_)))).collect();
         assert_eq!(place.len(), 3);
         assert_eq!(place.iter().filter(|i| i.checked == Some(true)).count(), 1);

@@ -33,7 +33,7 @@ Tolerance: mean absolute error per channel <= 2.0 and at most 1% of pixels off b
 - **User shader and damage tracking** (`gpu_user_shader_inverts_the_scene`, `gpu_incremental_redraw_equals_a_full_replay`): the first runs `data/shaders/invert.wgsl` through the off-screen post pass and checks every pixel is the complement of the plain image, then that removing the shader restores the plain image; the second draws a frame, changes two cells, redraws through the persistent scene with a scissor, and requires pixel equality with a full replay, a damaged area smaller than the window, and zero damage for an identical frame. Both pass (results below).
 - The WGSL of user shaders is also validated **without a GPU** by `naga` in `shader::tests` (`cargo test -p termira --features gpu shader::`), which is safe to run anywhere.
 
-## Custom shaders (`appearance.shader`)
+## Custom shaders (`window.shader`)
 
 A file defining `fn shade(uv: vec2<f32>, size: vec2<f32>, time: f32) -> vec4<f32>` (premultiplied alpha out). `scene(uv)` samples the terminal image. Termira adds the bindings, the vertex stage and the entry point, validates the module with `naga`, and on any error prints it and runs without the effect. `time` advances only when a frame is drawn. The config is re-read on reload. Examples: `data/shaders/crt.wgsl`, `data/shaders/invert.wgsl`.
 
