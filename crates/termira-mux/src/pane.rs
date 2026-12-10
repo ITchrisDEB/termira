@@ -157,13 +157,14 @@ impl Pane {
         })?;
         let mut reader = pty.try_clone_file()?;
         let (l, writer, title, size) = listener();
-        *writer.lock().unwrap() = Some(pty.try_clone_file()?);
         *size.lock().unwrap() = WindowSize { num_lines: rows, num_cols: cols, cell_width: 8, cell_height: 16 };
         let mut term = snapshot::new_term(cols, rows, scrollback, l);
         if let Some(h) = history {
             snapshot::feed(&mut term, h);
             snapshot::feed(&mut term, b"\x1b[0m\r\n");
         }
+        // Connected only now: the terminal queries in the old history must not be answered into the new shell.
+        *writer.lock().unwrap() = Some(pty.try_clone_file()?);
         let pid = pty.pid();
         let pane = Arc::new(Pane {
             id,
@@ -359,5 +360,29 @@ impl Pane {
             argv: sp.0.clone(),
             cwd: sp.1.clone(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    /// A pane respawned with its old history must not answer the terminal queries in that history into the new shell.
+    #[test]
+    fn history_queries_are_not_answered_into_the_new_process() {
+        let out = std::env::temp_dir().join(format!("termira-mux-hist-{}", std::process::id()));
+        let _ = std::fs::remove_file(&out);
+        let script = format!("stty -echo -icanon; cat -v > '{}' & sleep 0.8; kill $!", out.display());
+        let spec = SpawnSpec { argv: vec!["sh".into(), "-c".into(), script], cwd: None, env: vec![], cols: 40, rows: 10 };
+        let hook: ExitHook = Arc::new(|_, _| {});
+        let pane = Pane::spawn(1, &spec, 100, Some(b"old output\x1b[c\x1b[14t\x1b[>q\r\n"), hook).unwrap();
+        let t = Instant::now();
+        while !pane.is_dead() && t.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let got = std::fs::read_to_string(&out).unwrap_or_default();
+        let _ = std::fs::remove_file(&out);
+        assert!(got.is_empty(), "the new process received answers to old queries: {got:?}");
     }
 }

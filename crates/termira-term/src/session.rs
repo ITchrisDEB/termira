@@ -90,10 +90,16 @@ pub struct Listener {
     size: Arc<Mutex<WindowSize>>,
     colors: Arc<Mutex<ThemeColors>>,
     dirty: Arc<AtomicBool>,
+    /// True while a keeper replays its history after an attach: the output is drawn, but nothing in it acts (no answer to the
+    /// terminal queries it contains, no clipboard, notification, bell or file transfer). Those happened when it was live.
+    replaying: Arc<AtomicBool>,
 }
 
 impl EventListener for Listener {
     fn send_event(&self, event: Event) {
+        if self.replaying.load(Ordering::Acquire) && !matches!(event, Event::Wakeup | Event::MouseCursorDirty | Event::CursorBlinkingChange | Event::Title(_) | Event::ResetTitle | Event::Cwd(_)) {
+            return;
+        }
         match event {
             Event::Wakeup | Event::MouseCursorDirty | Event::CursorBlinkingChange => self.wake(),
             Event::Title(t) => (self.sink)(PaneEvent::Title(Some(t))),
@@ -270,11 +276,12 @@ impl Session {
         let exit = Arc::new(Mutex::new(None::<i32>));
         #[cfg(unix)]
         let fd = stream.as_raw_fd();
-        let reader = OutputReader::new(stream.try_clone()?, status.clone(), exit.clone());
+        let replaying = Arc::new(AtomicBool::new(true));
+        let reader = OutputReader::new(stream.try_clone()?, status.clone(), exit.clone(), replaying.clone());
         let writer: SharedWriter = Arc::new(Mutex::new(Box::new(InputWriter(stream.try_clone()?))));
         let transport = Transport::Keeper { name: name.to_string(), ctl: Mutex::new(stream), status };
         let wait: Box<dyn FnOnce() -> Option<i32> + Send> = Box::new(move || *exit.lock().unwrap());
-        Self::assemble(opts, sink, transport, 0, Box::new(reader), fd, writer, wait)
+        Self::assemble_with(opts, sink, transport, 0, Box::new(reader), fd, writer, wait, replaying)
     }
 
     /// Builds a session from an external stream (serial port, tunnel, and so on) instead of a PTY:
@@ -298,6 +305,22 @@ impl Session {
         writer: SharedWriter,
         wait: Box<dyn FnOnce() -> Option<i32> + Send>,
     ) -> io::Result<Session> {
+        Self::assemble_with(opts, sink, transport, pid, reader, fd, writer, wait, Arc::new(AtomicBool::new(false)))
+    }
+
+    /// `assemble` with a replay flag (keeper attach): set while the history is being replayed.
+    #[allow(clippy::too_many_arguments)]
+    fn assemble_with(
+        opts: SessionOptions,
+        sink: Sink,
+        transport: Transport,
+        pid: u32,
+        reader: Box<dyn Read + Send>,
+        fd: PollFd,
+        writer: SharedWriter,
+        wait: Box<dyn FnOnce() -> Option<i32> + Send>,
+        replaying: Arc<AtomicBool>,
+    ) -> io::Result<Session> {
         let size = Arc::new(Mutex::new(WindowSize {
             num_lines: opts.rows,
             num_cols: opts.cols,
@@ -306,7 +329,7 @@ impl Session {
         }));
         let colors = Arc::new(Mutex::new(opts.colors.clone()));
         let dirty = Arc::new(AtomicBool::new(false));
-        let listener = Listener { sink: sink.clone(), writer: writer.clone(), size: size.clone(), colors: colors.clone(), dirty: dirty.clone() };
+        let listener = Listener { sink: sink.clone(), writer: writer.clone(), size: size.clone(), colors: colors.clone(), dirty: dirty.clone(), replaying: replaying.clone() };
         let config = Config {
             scrolling_history: opts.scrollback,
             osc52: match (opts.osc52_write, opts.osc52_read) {
@@ -324,7 +347,7 @@ impl Session {
         {
             let (term, exited, exit_code, dirty) = (term.clone(), exited.clone(), exit_code.clone(), dirty.clone());
             std::thread::Builder::new().name(format!("pty-reader-{}", opts.id)).spawn(move || {
-                read_loop(reader, fd, &term, &dirty, &sink);
+                read_loop(reader, fd, &term, &dirty, &sink, &replaying);
                 let code = wait();
                 if let Some(c) = code {
                     exit_code.store(c as i64, Ordering::Release);
@@ -508,6 +531,30 @@ impl Session {
         }
     }
 
+    /// Text to keep when the session is saved: like [`Session::all_text`], without the prompt the shell is waiting at
+    /// (from the last OSC 133 `A`, when no command was started after it). Restoring then shows the history, and the new
+    /// shell's prompt is the only prompt below it (otherwise the old one is shown too, one more at every reopening).
+    /// Without shell integration marks, or while a command runs, the whole text is kept.
+    pub fn text_for_save(&self, lines: Option<usize>) -> String {
+        let t = self.term();
+        let base = t.grid().scrolled_total as i64;
+        let top = t.topmost_line();
+        let idle = t.marks.last().is_some_and(|m| matches!(m.kind, b'A' | b'B'));
+        let prompt = idle.then(|| t.marks.iter().rposition(|m| m.kind == b'A')).flatten().map(|i| Line((t.marks[i].row - base) as i32));
+        let s = match prompt {
+            Some(l) if l <= top => String::new(),
+            Some(l) => trim_lines(&t.bounds_to_string(Point::new(top, Column(0)), Point::new(l - 1, t.last_column()))),
+            None => trim_lines(&t.bounds_to_string(Point::new(top, Column(0)), Point::new(t.bottommost_line(), t.last_column()))),
+        };
+        match lines {
+            Some(n) => {
+                let all: Vec<&str> = s.lines().collect();
+                all[all.len().saturating_sub(n)..].join("\n")
+            }
+            None => s,
+        }
+    }
+
     /// Grid lines of the shell prompts (OSC 133 `A`), oldest first.
     pub fn prompt_lines(&self) -> Vec<Line> {
         let t = self.term();
@@ -585,17 +632,26 @@ fn poll_readable(fd: i32, timeout_ms: i32) -> io::Result<bool> {
     Ok(r > 0)
 }
 
-fn read_loop(mut reader: Box<dyn Read + Send>, fd: PollFd, term: &Arc<Mutex<Term<Listener>>>, dirty: &AtomicBool, sink: &Sink) {
+fn read_loop(mut reader: Box<dyn Read + Send>, fd: PollFd, term: &Arc<Mutex<Term<Listener>>>, dirty: &AtomicBool, sink: &Sink, replaying: &AtomicBool) {
     let mut proc: Processor<StdSyncHandler> = Processor::new();
     let mut buf = vec![0u8; 1 << 16];
+    let legacy = keeper::LEGACY_REPLAY_SILENCE.as_millis() as i32;
     loop {
-        let timeout = match proc.sync_timeout().sync_timeout() {
+        let mut timeout = match proc.sync_timeout().sync_timeout() {
             Some(t) => t.saturating_duration_since(Instant::now()).as_millis().min(i32::MAX as u128) as i32,
             None => -1,
         };
+        let in_replay = replaying.load(Ordering::Acquire);
+        if in_replay {
+            timeout = if timeout < 0 { legacy } else { timeout.min(legacy) };
+        }
         match poll_readable(fd, timeout) {
             Err(_) => break,
             Ok(false) => {
+                // A keeper started by an earlier version does not mark the end of its replay: a silence does (it is written at once).
+                if in_replay {
+                    replaying.store(false, Ordering::Release);
+                }
                 // Synchronized update expired: flush what we have.
                 if proc.sync_timeout().sync_timeout().is_some_and(|t| t <= Instant::now()) {
                     let mut t = term.lock().unwrap();
@@ -697,6 +753,27 @@ mod tests {
     }
 
     #[test]
+    fn saved_text_stops_before_the_waiting_prompt() {
+        // History, then the prompt the shell waits at: only the history is saved.
+        let (s, rx) = spawn("printf 'before\\n\\033]133;A\\007$ ls\\n\\033]133;C\\007out1\\n\\033]133;D;0\\007\\033]133;A\\007$ \\033]133;B\\007'");
+        wait_exit(&rx);
+        assert_eq!(s.text_for_save(None), "before\n$ ls\nout1");
+        assert_eq!(s.text_for_save(Some(1)), "out1");
+        // Only a prompt: nothing to save, so the restored pane shows the new prompt alone.
+        let (s, rx) = spawn("printf '\\033]133;A\\007$ '");
+        wait_exit(&rx);
+        assert_eq!(s.text_for_save(None), "");
+        // A command still running after its prompt: everything is kept.
+        let (s, rx) = spawn("printf '\\033]133;A\\007$ top\\n\\033]133;C\\007running'");
+        wait_exit(&rx);
+        assert_eq!(s.text_for_save(None), "$ top\nrunning");
+        // No shell integration: unchanged.
+        let (s, rx) = spawn("printf 'plain\\n$ '");
+        wait_exit(&rx);
+        assert_eq!(s.text_for_save(None), s.all_text(None));
+    }
+
+    #[test]
     fn cwd_from_osc7_and_resize() {
         let (s, rx) = spawn("printf '\\033]7;file://h/tmp/a%%20b\\007'; sleep 0.2");
         wait_exit(&rx);
@@ -769,6 +846,80 @@ mod tests {
         assert!(s2.all_text(None).contains("typed-after-reattach"));
         s2.hangup();
         let _ = wait_exit(&rx);
+        let _ = h.join();
+    }
+
+    /// Reattaching replays the history, queries included: they must not be answered again (the answers would be typed into
+    /// the shell, which is what users saw at the prompt after reopening a window).
+    #[test]
+    fn replayed_queries_are_not_answered_again() {
+        let dir = std::env::temp_dir().join(format!("termira-keeper-{}", std::process::id()));
+        // SAFETY: the keeper tests use the same value; nothing else reads it concurrently.
+        unsafe { std::env::set_var("XDG_RUNTIME_DIR", &dir) };
+        let name = format!("s{}q", std::process::id());
+        // DA1 (answered through PtyWrite) and the text area size in pixels (TextAreaSizeRequest); `cat -v` shows what it gets.
+        let script = "stty -echo -icanon; printf 'query-sent\\033[c\\033[14t\\n'; exec cat -v";
+        let cfg = KeeperConfig {
+            name: name.clone(),
+            argv: vec!["sh".into(), "-c".into(), script.into()],
+            cwd: None,
+            env: vec![("TERM".into(), "xterm".into())],
+            cols: 60,
+            rows: 10,
+            cell_width: 8,
+            cell_height: 16,
+        };
+        let h = std::thread::spawn(move || keeper::run(cfg));
+        let start = Instant::now();
+        while keeper::probe(&name).is_none() && start.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let opts = |id| SessionOptions {
+            id,
+            argv: vec![],
+            cwd: None,
+            env: vec![],
+            cols: 60,
+            rows: 10,
+            cell_width: 8,
+            cell_height: 16,
+            scrollback: 1000,
+            osc52_write: true,
+            osc52_read: false,
+            colors: ThemeColors::default(),
+        };
+        let (tx, rx) = mpsc::channel();
+        let tx = Mutex::new(tx);
+        let sink: Sink = Arc::new(move |e| {
+            let _ = tx.lock().unwrap().send(e);
+        });
+        let answers = |s: &Session| s.all_text(None).matches("^[[?").count();
+        let wait_for = |s: &Session, n: usize| {
+            let t = Instant::now();
+            while answers(s) < n && t.elapsed() < Duration::from_secs(5) {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
+        // Live: the queries are answered once, and `cat -v` prints the answer.
+        let s1 = Session::attach(opts(1), &name, sink.clone()).unwrap();
+        wait_for(&s1, 1);
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(answers(&s1), 1, "{}", s1.all_text(None));
+        let live = s1.all_text(None);
+        drop(s1);
+        std::thread::sleep(Duration::from_millis(200));
+        // Reattach twice: the history (queries and the printed answer) is replayed, nothing is answered again.
+        for id in [2, 3] {
+            let s = Session::attach(opts(id), &name, sink.clone()).unwrap();
+            wait_for(&s, 1);
+            std::thread::sleep(Duration::from_millis(800));
+            assert_eq!(answers(&s), 1, "the replayed queries were answered again: {}", s.all_text(None));
+            assert_eq!(s.all_text(None).trim_end(), live.trim_end());
+            if id == 3 {
+                s.hangup();
+                let _ = wait_exit(&rx);
+            }
+        }
         let _ = h.join();
     }
 }

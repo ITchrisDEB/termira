@@ -42,6 +42,9 @@ pub enum UserEvent {
     Assistant(u64, Result<String, String>),
     /// A mux connection changed state (share request, guests, reconnection).
     Mux,
+    /// Files or text dropped on a window (Wayland drop target, see `dnd.rs`): the window's surface, the position in surface
+    /// coordinates, and the text to paste (quoted paths).
+    FileDrop { surface: u32, x: f64, y: f64, text: String },
 }
 
 /// A line kept by a `capture` trigger.
@@ -374,6 +377,8 @@ pub struct App {
     /// CPU renderer on Wayland: our own `ARGB8888` presentation (softbuffer has no alpha there); `surface` stays `None` then.
     #[cfg(target_os = "linux")]
     pub shm: Option<crate::shm::ShmPresenter>,
+    /// Protocol identifier of the window's Wayland surface (to route drops), `None` elsewhere.
+    pub wl_surface: Option<u32>,
 }
 
 pub fn prefers_dark_from(window: &Window) -> bool {
@@ -502,6 +507,7 @@ impl App {
             blur: None,
             #[cfg(target_os = "linux")]
             shm: None,
+            wl_surface: None,
         }
     }
 

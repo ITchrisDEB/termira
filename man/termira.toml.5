@@ -1,4 +1,4 @@
-.TH TERMIRA.TOML 5 "December 2026" "termira 1.6.0" "File Formats"
+.TH TERMIRA.TOML 5 "December 2026" "termira 1.6.2" "File Formats"
 .SH NAME
 termira.toml \- configuration file of termira
 .SH DESCRIPTION
@@ -339,7 +339,10 @@ bool; default true. Never deliver the same keystroke twice to one pane.
 .SS Sessions
 .TP
 \fBsession.restore\fR
-bool; default false. Restore tabs, splits and directories at start\-up.
+bool; default false. Restore tabs and splits at start\-up.
+.TP
+\fBsession.restore_cwd\fR
+bool; default false. With restore: reopen each pane in its last directory (false: in its profile's directory, the home directory for cwd = "inherit").
 .TP
 \fBsession.save_scrollback\fR
 bool; default true. Save the scrollback with the session.

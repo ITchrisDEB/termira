@@ -25,7 +25,7 @@ complete -c termira -n 'not __fish_seen_subcommand_from msg remote completions k
 tab
 group
 off"
-complete -c termira -n 'not __fish_seen_subcommand_from msg remote completions keeper mux plugin shell-integration man config terminfo gpu' -l restore -d 'Restore the previous session (tabs, splits, directories, scrollback)'
+complete -c termira -n 'not __fish_seen_subcommand_from msg remote completions keeper mux plugin shell-integration man config terminfo gpu' -l restore -d 'Restore the previous session (tabs, splits, scrollback; directories with session.restore_cwd)'
 complete -c termira -n 'not __fish_seen_subcommand_from msg remote completions keeper mux plugin shell-integration man config terminfo gpu' -l no-restore -d 'Do not restore the previous session even if the configuration enables it'
 complete -c termira -n 'not __fish_seen_subcommand_from msg remote completions keeper mux plugin shell-integration man config terminfo gpu' -l persistent -d 'Make the terminals of this window persistent: they keep running when the window closes and are re-attached by `--restore` (see `termira keeper`)'
 complete -c termira -n 'not __fish_seen_subcommand_from msg remote completions keeper mux plugin shell-integration man config terminfo gpu' -l domain -d 'Open the first terminal in the remote mux domain NAME (`[[domains]]` of the configuration, reached through the system `ssh`)' -r

@@ -5,6 +5,53 @@
 test, and must come with a versioned migration (`version = N` in the file, backup `NAME.bak-vN` before rewriting) and a line
 in the "Default value changes" section below. Added settings keep the previous behavior by default.
 
+## 1.6.2 (2026-12-10)
+
+Added:
+- **Plugins in the right-click menu.** A "Plugins" submenu lists every `[[plugins]]` of the configuration (name and
+  description, in the file's order), followed by "Plugin palette…". It is built each time the menu opens: a plugin added to
+  the file appears as soon as the configuration is reloaded, without restarting. The right click focuses the pane under the
+  pointer first, so the plugin runs with that pane's context (`TERMIRA_PANE`, `TERMIRA_CWD`). Without any plugin the submenu is
+  not shown. Scripts (`.rhai`) react to events and have no menu entry.
+- **`session.restore_cwd`** (default `false`): with `session.restore = true`, termira reopens the same tabs and splits, and
+  each pane now starts like a new one, in its **profile's directory** (the home directory for `cwd = "inherit"`, or the
+  `--working-directory` given on the command line), not in the last directory visited with `cd`. `restore_cwd = true` brings
+  back the previous behavior: every pane reopens where it was. A persistent pane that is reattached keeps its running shell,
+  and so its directory, either way.
+
+Fixed:
+- **One prompt after a session restore.** The saved text of a pane ended with the prompt the shell was waiting at; restoring
+  showed it above the new shell's prompt, so every reopening added one more identical prompt line. The text is now saved up to
+  that prompt (found through the shell integration marks, OSC 133): a pane reopens with its history and a single prompt, and an
+  empty pane with the prompt alone. While a command runs, or without shell integration, the whole text is kept as before.
+- **No more stray characters typed at the prompt when termira is reopened** (persistent panes). Reattaching to a pane replays
+  its history, and that history contains the questions programs asked the terminal (version, size in pixels, synchronized
+  output, keyboard protocol, colors). termira answered them again, and the shell received the answers as if they had been
+  typed: `>|termira(1.6.2)…62;4;22c…19;8t…2026;2$y` at the prompt, one more series at every reopening. The replayed history is
+  now shown without acting: no answer, no clipboard write, notification or bell. The keeper marks the end of what was already
+  seen live (output written while no window was attached is still answered normally, once); with a keeper started by an older
+  version, the replay ends after a short silence. `termira keeper attach` drops the outer terminal's answers to the replay, and
+  a mux pane restarted with its old history no longer answers it into the new shell. New panes, tabs and windows were not
+  affected. Characters already typed by the old version stay in the history of existing panes (shown once, never answered):
+  `clear` or a new pane starts clean.
+
+## 1.6.1 (2026-12-10)
+
+Fixed:
+- **Dropping files on the window under Wayland.** A file dragged from Dolphin, Nautilus or a browser could not be dropped on
+  termira: the pointer showed "forbidden" over the window. The window library used by termira (winit) only reports drops on
+  X11, Windows and macOS; under Wayland it never registers the window as a drop target. termira now does it itself
+  (`wl_data_device`, on the Wayland connection it already has, no new dependency): the dropped files are written as their
+  paths, decoded from `file://` (spaces, accents) and quoted for the shell, separated by spaces, into the **pane under the
+  pointer**, which takes the focus. Dropped text is pasted as it is. Only "copy" is offered to the source, so a file manager
+  never moves or deletes the file.
+- **A dropped file is pasted, not typed**, on every platform: programs that use bracketed paste (Claude Code and other agents,
+  editors, shells) receive the path and name of the file as one paste, as with Ctrl+Shift+V.
+
+Security:
+- `p521` 0.14.1 and `ecdsa` 0.17.1 (RUSTSEC-2026-0662). termira only *verifies* P-521 signatures (TLS certificates of the
+  optional assistant) and never signs, so it was not exposed; the update clears the advisory.
+
 ## 1.6.0 (2026-12-09)
 
 Fixed (found by trying every option of the settings window, one by one):
@@ -58,7 +105,11 @@ Changed:
 
 ### Default value changes
 
-Defaults checksum: `2c7b93f133704c43` (FNV-1a 64 of `defaults_v2.toml`).
+Defaults checksum: `c8bf42ff83414ebc` (FNV-1a 64 of `defaults_v2.toml`).
+
+1.6.2: new key `session.restore_cwd = false`. With `session.restore = true`, the restored panes start in their profile's
+directory instead of their last one; set `restore_cwd = true` to keep the old behavior. No migration: the key is new, and only
+a session restore is affected.
 
 No value changed; the keys moved (`[appearance]` to `[window]` and to the profiles, `width`/`height` renamed), so the golden
 file is now `defaults_v2.toml`.

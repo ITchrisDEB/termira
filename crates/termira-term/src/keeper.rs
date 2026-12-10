@@ -30,8 +30,17 @@ pub const INFO: u8 = 5;
 pub const OUTPUT: u8 = 16;
 pub const EXIT: u8 = 17;
 pub const STATUS: u8 = 18;
+/// Sent once during the replay that follows ATTACH, after the output some client already received live: until then the client
+/// must not answer the terminal queries found in the stream (they were answered when they were live; answering them again
+/// types the answers into the shell). What follows (output nobody has seen, then live output) is answered normally.
+/// Keepers started by an earlier version do not send it: clients then end the replay after a short silence.
+pub const REPLAY_DONE: u8 = 19;
 
 pub const REPLAY_BYTES: usize = 4 << 20;
+/// With a keeper that does not send [`REPLAY_DONE`]: no output for this long after attaching ends the replay.
+pub const LEGACY_REPLAY_SILENCE: Duration = Duration::from_millis(300);
+/// `keeper attach` in a terminal: input dropped for this long after the replay (the terminal's late answers).
+const ANSWER_GRACE: Duration = Duration::from_millis(250);
 const MAX_FRAME: usize = 8 << 20;
 
 pub fn write_frame(w: &mut impl Write, ty: u8, payload: &[u8]) -> io::Result<()> {
@@ -125,6 +134,9 @@ struct Shared {
     ring: VecDeque<u8>,
     clients: Vec<UnixStream>,
     exit: Option<i32>,
+    /// Bytes at the end of `ring` that no client received live (written while nobody was attached). On attach they come
+    /// after REPLAY_DONE, so the queries among them (a shell starting before its first window) are answered.
+    unseen: usize,
 }
 
 fn broadcast(sh: &mut Shared, ty: u8, payload: &[u8]) {
@@ -164,7 +176,7 @@ pub fn run(cfg: KeeperConfig) -> io::Result<Option<i32>> {
     let writer = Arc::new(Mutex::new(pty.try_clone_file()?));
     let child = pty.take_child();
     let pty = Arc::new(Mutex::new(pty));
-    let shared = Arc::new(Mutex::new(Shared { ring: VecDeque::new(), clients: vec![], exit: None }));
+    let shared = Arc::new(Mutex::new(Shared { ring: VecDeque::new(), clients: vec![], exit: None, unseen: 0 }));
     let done = Arc::new(AtomicBool::new(false));
 
     // PTY -> ring + clients
@@ -183,6 +195,7 @@ pub fn run(cfg: KeeperConfig) -> io::Result<Option<i32>> {
                             s.ring.drain(..over);
                         }
                         broadcast(&mut s, OUTPUT, &buf[..n]);
+                        s.unseen = if s.clients.is_empty() { (s.unseen + n).min(s.ring.len()) } else { 0 };
                     }
                 }
             }
@@ -269,14 +282,22 @@ fn client(mut conn: UnixStream, shared: Arc<Mutex<Shared>>, pty: Arc<Mutex<Pty>>
                     let _ = write_frame(&mut out, EXIT, &code.to_le_bytes());
                     return;
                 }
-                // Replay while holding the lock so no live output interleaves.
-                let (a, b) = s.ring.as_slices();
+                // Replay while holding the lock so no live output interleaves: first what some client already received (its
+                // queries were answered then), REPLAY_DONE, then what nobody has seen yet (answered by this client).
+                let unseen = s.unseen.min(s.ring.len());
+                let split = s.ring.len() - unseen;
+                let (seen, fresh) = s.ring.make_contiguous().split_at(split);
                 let mut ok = true;
-                for chunk in a.chunks(1 << 16).chain(b.chunks(1 << 16)) {
+                for chunk in seen.chunks(1 << 16) {
+                    ok &= write_frame(&mut out, OUTPUT, chunk).is_ok();
+                }
+                ok &= write_frame(&mut out, REPLAY_DONE, &[]).is_ok();
+                for chunk in fresh.chunks(1 << 16) {
                     ok &= write_frame(&mut out, OUTPUT, chunk).is_ok();
                 }
                 if ok {
                     s.clients.push(out);
+                    s.unseen = 0;
                 }
             }
             INPUT => {
@@ -394,18 +415,20 @@ pub fn connect(name: &str, cols: u16, rows: u16, cw: u16, ch: u16) -> io::Result
 }
 
 /// A `Read` adaptor over a keeper connection: yields the payload of OUTPUT frames, records
-/// STATUS, and reports EXIT as end of file (the exit code is stored).
+/// STATUS, clears `replaying` on REPLAY_DONE, and reports EXIT as end of file (the exit code is stored).
 pub struct OutputReader {
     stream: UnixStream,
     pending: Vec<u8>,
     pos: usize,
     pub status: Arc<Mutex<Status>>,
     pub exit: Arc<Mutex<Option<i32>>>,
+    /// True while the attach replay is being read (see [`REPLAY_DONE`]).
+    pub replaying: Arc<AtomicBool>,
 }
 
 impl OutputReader {
-    pub fn new(stream: UnixStream, status: Arc<Mutex<Status>>, exit: Arc<Mutex<Option<i32>>>) -> Self {
-        OutputReader { stream, pending: vec![], pos: 0, status, exit }
+    pub fn new(stream: UnixStream, status: Arc<Mutex<Status>>, exit: Arc<Mutex<Option<i32>>>, replaying: Arc<AtomicBool>) -> Self {
+        OutputReader { stream, pending: vec![], pos: 0, status, exit, replaying }
     }
 }
 
@@ -429,6 +452,8 @@ impl Read for OutputReader {
                         *self.status.lock().unwrap() = s;
                     }
                 }
+                // Every replayed byte was returned (and parsed by the caller) before this frame is read.
+                REPLAY_DONE => self.replaying.store(false, Ordering::Release),
                 EXIT => {
                     let code = (p.len() >= 4).then(|| i32::from_le_bytes([p[0], p[1], p[2], p[3]]));
                     *self.exit.lock().unwrap() = code.filter(|c| *c >= 0);
@@ -521,6 +546,11 @@ pub fn attach_tty(name: &str) -> io::Result<Option<i32>> {
     let stdin_fd = 0;
     let mut buf = [0u8; 4096];
     let mut exit = None;
+    // The replay goes to the calling terminal, which answers the queries it contains: those answers come back on stdin and
+    // must not reach the shell. Input is dropped (except Ctrl+]) during the replay and a short moment after it.
+    let mut replaying = true;
+    let mut last_frame = Instant::now();
+    let mut quiet_until: Option<Instant> = None;
     loop {
         if WINCH.swap(false, Ordering::AcqRel) {
             let (c, r) = tty_size();
@@ -528,31 +558,44 @@ pub fn attach_tty(name: &str) -> io::Result<Option<i32>> {
         }
         let mut fds = [libc::pollfd { fd: stdin_fd, events: libc::POLLIN, revents: 0 }, libc::pollfd { fd, events: libc::POLLIN, revents: 0 }];
         // SAFETY: fds points at two valid pollfd structures.
-        let n = unsafe { libc::poll(fds.as_mut_ptr(), 2, 500) };
+        let n = unsafe { libc::poll(fds.as_mut_ptr(), 2, if replaying { 100 } else { 500 }) };
         if n < 0 {
             if io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {
                 continue;
             }
             break;
         }
+        // A keeper without REPLAY_DONE: the replay is over after a silence.
+        if replaying && fds[1].revents == 0 && last_frame.elapsed() >= LEGACY_REPLAY_SILENCE {
+            replaying = false;
+            quiet_until = Some(Instant::now() + ANSWER_GRACE);
+        }
+        let accept_input = !replaying && quiet_until.is_none_or(|t| Instant::now() >= t);
         if fds[0].revents & libc::POLLIN != 0 {
             let k = io::stdin().lock().read(&mut buf)?;
             if k == 0 {
                 break;
             }
             if let Some(i) = buf[..k].iter().position(|b| *b == 0x1d) {
-                if i > 0 {
+                if i > 0 && accept_input {
                     write_frame(&mut writer, INPUT, &buf[..i])?;
                 }
                 break; // detach
             }
-            write_frame(&mut writer, INPUT, &buf[..k])?;
+            if accept_input {
+                write_frame(&mut writer, INPUT, &buf[..k])?;
+            }
         }
         if fds[1].revents & (libc::POLLIN | libc::POLLHUP) != 0 {
             match read_frame(&mut reader) {
                 Ok((OUTPUT, p)) => {
+                    last_frame = Instant::now();
                     stdout.write_all(&p)?;
                     stdout.flush()?;
+                }
+                Ok((REPLAY_DONE, _)) => {
+                    replaying = false;
+                    quiet_until = Some(Instant::now() + ANSWER_GRACE);
                 }
                 Ok((EXIT, p)) => {
                     exit = (p.len() >= 4).then(|| i32::from_le_bytes([p[0], p[1], p[2], p[3]])).filter(|c| *c >= 0);
@@ -657,12 +700,68 @@ mod tests {
         write_frame(&mut b, EXIT, &3i32.to_le_bytes()).unwrap();
         let st = Arc::new(Mutex::new(Status::default()));
         let ex = Arc::new(Mutex::new(None));
-        let mut r = OutputReader::new(a, st.clone(), ex.clone());
+        let mut r = OutputReader::new(a, st.clone(), ex.clone(), Arc::new(AtomicBool::new(false)));
         let mut buf = [0u8; 16];
         let n = r.read(&mut buf).unwrap();
         assert_eq!(&buf[..n], b"hello");
         assert_eq!(r.read(&mut buf).unwrap(), 0);
         assert_eq!(*ex.lock().unwrap(), Some(3));
         assert_eq!(st.lock().unwrap().child_pid, 7);
+    }
+
+    /// Output nobody received live comes after REPLAY_DONE (it is answered); output a client already had comes before it.
+    #[test]
+    fn replay_done_separates_seen_from_unseen_output() {
+        let dir = std::env::temp_dir().join(format!("termira-keeper-{}", std::process::id()));
+        // SAFETY: tests in this module are the only users of this variable.
+        unsafe { std::env::set_var("XDG_RUNTIME_DIR", &dir) };
+        let name = unique("r");
+        let cfg = KeeperConfig {
+            name: name.clone(),
+            argv: vec!["sh".into(), "-c".into(), "echo before-any-client; read line; echo got:$line; read line".into()],
+            cwd: None,
+            env: vec![("TERM".into(), "xterm".into())],
+            cols: 80,
+            rows: 24,
+            cell_width: 8,
+            cell_height: 16,
+        };
+        let h = std::thread::spawn(move || run(cfg));
+        let start = Instant::now();
+        while probe(&name).is_none() && start.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        std::thread::sleep(Duration::from_millis(300));
+        // Frames until `needle` shows up: the output read before and after REPLAY_DONE.
+        let collect = |s: &mut UnixStream, needle: &str| -> (String, String, bool) {
+            s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let (mut before, mut after, mut done) = (String::new(), String::new(), false);
+            while !(before.contains(needle) || after.contains(needle)) {
+                match read_frame(s) {
+                    Ok((OUTPUT, p)) => if done { &mut after } else { &mut before }.push_str(&String::from_utf8_lossy(&p)),
+                    Ok((REPLAY_DONE, _)) => done = true,
+                    Ok(_) => {}
+                    Err(_) => break,
+                }
+            }
+            (before, after, done)
+        };
+        // First client: everything was written while nobody was attached, so it all follows REPLAY_DONE.
+        let mut c1 = connect(&name, 80, 24, 8, 16).unwrap();
+        let (before, after, done) = collect(&mut c1, "before-any-client");
+        assert!(done && before.is_empty() && after.contains("before-any-client"), "{before:?} / {after:?}");
+        write_frame(&mut c1, INPUT, b"one\n").unwrap();
+        // Live output after the replay: no second REPLAY_DONE.
+        let (live, _, again) = collect(&mut c1, "got:one");
+        assert!(live.contains("got:one") && !again, "{live:?}");
+        drop(c1);
+        std::thread::sleep(Duration::from_millis(200));
+        // Second client: all of it was seen live by the first one, so it is replayed before REPLAY_DONE.
+        let mut c2 = connect(&name, 80, 24, 8, 16).unwrap();
+        let (before, after, done) = collect(&mut c2, "got:one");
+        assert!(!done || after.is_empty(), "{after:?}");
+        assert!(before.contains("before-any-client") && before.contains("got:one"), "{before:?}");
+        write_frame(&mut c2, INPUT, b"end\n").unwrap();
+        let _ = h.join();
     }
 }

@@ -29,6 +29,15 @@ impl App {
         v
     }
 
+    /// Where a pane of this profile starts when nothing else decides: the profile's `cwd`, or for `"inherit"` the
+    /// `--working-directory` given on the command line, else the home directory. Used to restore a session without
+    /// `session.restore_cwd`.
+    pub(super) fn profile_start_dir(&self, profile: Option<&str>) -> Option<PathBuf> {
+        let name = profile.filter(|p| self.cfg.profiles.contains_key(*p)).unwrap_or(&self.cfg.default_profile);
+        let prof = self.cfg.profile(Some(name));
+        start_dir(&prof.cwd, self.cli.working_directory.clone(), std::env::var_os("HOME").map(PathBuf::from))
+    }
+
     pub(super) fn default_cwd(&self, prof: &Profile, req: &SpawnReq) -> Option<PathBuf> {
         if let Some(c) = &req.cwd {
             return Some(c.clone());
@@ -515,5 +524,27 @@ mod domain_tests {
         assert!(a.windows(2).any(|w| w == ["-p", "2222"]) && a.windows(2).any(|w| w == ["-i", "/k"]));
         let tail: Vec<&str> = a.iter().rev().take(4).rev().map(String::as_str).collect();
         assert_eq!(tail, ["me@h.example", "termira", "mux", "proxy"]);
+    }
+}
+
+/// The directory a profile starts in, without a focused pane to follow: its `cwd`, or for `"inherit"` the command line's
+/// `--working-directory`, else the home directory.
+fn start_dir(cwd: &str, cli: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
+    if cwd == "inherit" {
+        return cli.or(home);
+    }
+    Some(expand_tilde(cwd))
+}
+
+#[cfg(test)]
+mod start_dir_tests {
+    use super::*;
+
+    #[test]
+    fn inherit_starts_at_home_unless_the_command_line_says_otherwise() {
+        let home = Some(PathBuf::from("/home/u"));
+        assert_eq!(start_dir("inherit", None, home.clone()), home);
+        assert_eq!(start_dir("inherit", Some("/srv".into()), home.clone()), Some(PathBuf::from("/srv")));
+        assert_eq!(start_dir("/opt/work", None, home), Some(PathBuf::from("/opt/work")));
     }
 }

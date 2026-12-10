@@ -1058,7 +1058,13 @@
         },
         "restore": {
           "type": "boolean",
-          "description": "Restore tabs, splits and directories at start-up.",
+          "description": "Restore tabs and splits at start-up.",
+          "default": false,
+          "x-category": "Sessions"
+        },
+        "restore_cwd": {
+          "type": "boolean",
+          "description": "With restore: reopen each pane in its last directory (false: in its profile's directory, the home directory for cwd = \"inherit\").",
           "default": false,
           "x-category": "Sessions"
         },

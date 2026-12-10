@@ -134,6 +134,9 @@ impl Multi {
         self.apps.retain(|a| !a.quit);
         self.share_sync();
         if self.apps.is_empty() {
+            // The drop thread reads winit's Wayland connection: stopped before the loop closes it.
+            #[cfg(all(unix, not(target_os = "macos")))]
+            crate::dnd::shutdown();
             el.exit();
         }
     }
@@ -211,6 +214,13 @@ impl ApplicationHandler<UserEvent> for Multi {
                     a.on_user_event(el, UserEvent::Mux);
                 }
             }
+            UserEvent::FileDrop { surface, x, y, text } => {
+                // The window whose surface received the drop, otherwise the focused one.
+                let target = self.apps.iter().position(|a| a.wl_surface == Some(surface)).or_else(|| self.apps.iter().position(|a| a.focused)).unwrap_or(0);
+                if let Some(a) = self.apps.get_mut(target) {
+                    a.on_user_event(el, UserEvent::FileDrop { surface, x, y, text });
+                }
+            }
             UserEvent::Tmux(e) => {
                 // tmux control mode is attached to a single window: the one that opened it.
                 let target = self.apps.iter().position(|a| a.tmux_attached()).unwrap_or(0);
@@ -220,6 +230,11 @@ impl ApplicationHandler<UserEvent> for Multi {
             }
         }
         self.settle(el);
+    }
+
+    fn exiting(&mut self, _el: &ActiveEventLoop) {
+        #[cfg(all(unix, not(target_os = "macos")))]
+        crate::dnd::shutdown();
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {

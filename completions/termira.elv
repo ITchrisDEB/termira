@@ -51,7 +51,7 @@ set edit:completion:arg-completer[termira] = {|@words|
             candidate '--working-directory' 'Initial working directory'
             candidate '--group' 'Put the first terminal in a broadcast group'
             candidate '--broadcast' 'Start with input broadcast enabled'
-            candidate '--restore' 'Restore the previous session (tabs, splits, directories, scrollback)'
+            candidate '--restore' 'Restore the previous session (tabs, splits, scrollback; directories with session.restore_cwd)'
             candidate '--no-restore' 'Do not restore the previous session even if the configuration enables it'
             candidate '--persistent' 'Make the terminals of this window persistent: they keep running when the window closes and are re-attached by `--restore` (see `termira keeper`)'
             candidate '--domain' 'Open the first terminal in the remote mux domain NAME (`[[domains]]` of the configuration, reached through the system `ssh`)'

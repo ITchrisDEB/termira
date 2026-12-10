@@ -433,8 +433,11 @@ impl Default for Broadcast {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Session {
-    /// Restore tabs, splits, cwd (and scrollback if enabled) at start-up.
+    /// Restore tabs and splits (and scrollback if enabled) at start-up.
     pub restore: bool,
+    /// With `restore`: reopen each pane in the directory it was last in. Off: each pane starts like a new one, in its
+    /// profile's directory (the home directory for `cwd = "inherit"`).
+    pub restore_cwd: bool,
     pub save_scrollback: bool,
     /// Auto-save interval in seconds (0 = only on exit).
     pub autosave_secs: u32,
@@ -443,7 +446,7 @@ pub struct Session {
 
 impl Default for Session {
     fn default() -> Self {
-        Session { restore: false, save_scrollback: true, autosave_secs: 30, max_saved_lines: 2000 }
+        Session { restore: false, restore_cwd: false, save_scrollback: true, autosave_secs: 30, max_saved_lines: 2000 }
     }
 }
 
@@ -919,7 +922,7 @@ termira_toml::toml_struct_default!(Window {
     blur: bool, borderless: bool, shader: String, ui_font_size: f32, width: u32, height: u32,
 });
 termira_toml::toml_struct_default!(Broadcast { paste_confirm: PasteConfirm, indicator: bool, stagger_ms: u32, dedupe_input: bool });
-termira_toml::toml_struct_default!(Session { restore: bool, save_scrollback: bool, autosave_secs: u32, max_saved_lines: usize });
+termira_toml::toml_struct_default!(Session { restore: bool, restore_cwd: bool, save_scrollback: bool, autosave_secs: u32, max_saved_lines: usize });
 termira_toml::toml_struct_default!(Hints { enabled: bool, open_modifier: String, opener: String, rules: Vec<HintRule> });
 termira_toml::toml_struct!(HintRule { name: String, regex: String, command: String });
 termira_toml::toml_struct_default!(Quake { height: f32, width: f32, animate: bool });

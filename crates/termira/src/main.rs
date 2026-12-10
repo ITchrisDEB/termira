@@ -6,6 +6,8 @@ mod app;
 mod blur;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod display_libs;
+#[cfg(all(unix, not(target_os = "macos")))]
+mod dnd;
 #[cfg(target_os = "linux")]
 mod shm;
 mod builtin;

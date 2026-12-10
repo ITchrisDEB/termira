@@ -20,7 +20,9 @@ command = "termira --socket \"$TERMIRA_SOCKET\" msg send-text --pane \"$TERMIRA_
 "run:notify-send done" = ["ctrl+alt+n"]   # any command on a key
 ```
 
-* The `plugins` action opens the plugin palette; `termira msg plugin NAME` launches one from a script.
+* The `plugins` action opens the plugin palette; the right-click menu has a **Plugins** submenu (shown when at least one
+  plugin is configured, read each time the menu opens, so a plugin added to the file appears after the reload); the plugin
+  gets the context of the pane that was right-clicked. `termira msg plugin NAME` launches one from a script.
 * A plugin drives the application through `termira msg …`: the control API, with its guardrails, is what counts.
 * The command comes from **your configuration**, never from a program's output; it goes through `sh -c`.
 * No sandbox: a plugin has your user's rights. A plugin that keeps running is not waited on (no zombie).

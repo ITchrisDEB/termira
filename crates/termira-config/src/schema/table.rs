@@ -163,7 +163,8 @@ pub const KEYS: &[Key] = &[
     Key::new("broadcast.stagger_ms", Int, Lit::Int(0), Broadcast, "Delay between panes when broadcasting a paste (ms).").range(0.0, 60_000.0),
     Key::new("broadcast.dedupe_input", Bool, Lit::Bool(true), Broadcast, "Never deliver the same keystroke twice to one pane."),
     // --- Sessions --------------------------------------------------------
-    Key::new("session.restore", Bool, Lit::Bool(false), Session, "Restore tabs, splits and directories at start-up."),
+    Key::new("session.restore", Bool, Lit::Bool(false), Session, "Restore tabs and splits at start-up."),
+    Key::new("session.restore_cwd", Bool, Lit::Bool(false), Session, "With restore: reopen each pane in its last directory (false: in its profile's directory, the home directory for cwd = \"inherit\")."),
     Key::new("session.save_scrollback", Bool, Lit::Bool(true), Session, "Save the scrollback with the session."),
     Key::new("session.autosave_secs", Int, Lit::Int(30), Session, "Auto-save interval in seconds (0 = only on exit).").range(0.0, 86_400.0),
     Key::new("session.max_saved_lines", Int, Lit::Int(2000), Session, "Maximum scrollback lines saved per pane.").range(0.0, 1_000_000.0),

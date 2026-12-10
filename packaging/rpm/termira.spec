@@ -5,7 +5,7 @@
 %global _build_id_links none
 
 Name:           termira
-Version:        %{?pkgver}%{!?pkgver:1.6.0}
+Version:        %{?pkgver}%{!?pkgver:1.6.2}
 Release:        1%{?dist}
 Summary:        Tiling terminal emulator written in Rust
 License:        MIT
@@ -72,6 +72,13 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/termira.desktop
 %{_datadir}/terminfo/t/termira*
 %dir %{_datadir}/terminfo
 %changelog
+* Thu Dec 10 2026 termira contributors <noreply@example.invalid> - 1.6.2-1
+- 1.6.2: "Plugins" submenu in the right-click menu (every [[plugins]] entry, with the context of the clicked pane).
+
+* Thu Dec 10 2026 termira contributors <noreply@example.invalid> - 1.6.1-1
+- 1.6.1: files dragged from a file manager can be dropped on the window under Wayland (path quoted and pasted into the
+  pane under the pointer); dropped files are pasted (bracketed paste) on every platform.
+
 * Wed Dec 09 2026 termira contributors <noreply@example.invalid> - 1.6.0-1
 - 1.6.0: settings window fixes (values follow a reload, real text fields with cursor and paste, leader delay, theme lists
   by brightness, selection kept on screen and on its page), background image drawn by the GPU renderer, line times never

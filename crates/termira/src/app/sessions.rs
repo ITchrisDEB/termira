@@ -142,7 +142,7 @@ impl App {
                     profile: Some(p.profile.clone()),
                     keeper: p.session.keeper_name().map(str::to_string),
                     readonly: p.readonly,
-                    scrollback: save_text.then(|| p.session.all_text(Some(max))).filter(|t| !t.is_empty()),
+                    scrollback: save_text.then(|| p.session.text_for_save(Some(max))).filter(|t| !t.is_empty()),
                 })
             })
             .collect();
@@ -183,7 +183,7 @@ impl App {
             let sp = saved.pane(id).cloned().unwrap_or_default();
             let req = SpawnReq {
                 profile: sp.profile.clone(),
-                cwd: sp.cwd.as_ref().map(PathBuf::from),
+                cwd: if self.cfg.session.restore_cwd { sp.cwd.as_ref().map(PathBuf::from) } else { self.profile_start_dir(sp.profile.as_deref()) },
                 title: sp.title.clone(),
                 group: sp.group.clone(),
                 restore_text: sp.scrollback.clone().map(|t| format!("{t}\n")),

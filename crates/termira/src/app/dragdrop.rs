@@ -30,6 +30,19 @@ pub fn drop_zone(x: f32, y: f32, w: f32, h: f32, px: f32, py: f32) -> Zone {
 }
 
 impl App {
+    /// Files or text dropped from another program (Wayland drop target, `dnd.rs`): pasted into the pane under the pointer
+    /// (which takes the focus), otherwise into the focused pane. `x`, `y` in surface coordinates (logical pixels).
+    pub(crate) fn on_file_drop(&mut self, x: f64, y: f64, text: String) {
+        let s = f64::from(self.scale);
+        if let Some((id, _)) = self.pane_at((x * s) as f32, (y * s) as f32)
+            && self.focused_id() != Some(id)
+        {
+            self.focus_pane(id);
+        }
+        self.paste_text(text, false);
+        self.request_redraw();
+    }
+
     /// Has the pointer moved far enough from the press for a drag (not a plain click)?
     pub(crate) fn dragged_far(&self, x: f32, y: f32) -> bool {
         let (px, py) = self.mouse.press_pos;

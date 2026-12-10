@@ -41,7 +41,7 @@ _termira() {
         '--working-directory=[Initial working directory]:DIR:_files -/' \
         '--group=[Put the first terminal in a broadcast group]:GROUP:_default' \
         '--broadcast=[Start with input broadcast enabled]:MODE:(all tab group off)' \
-        '--restore[Restore the previous session (tabs, splits, directories, scrollback)]' \
+        '--restore[Restore the previous session (tabs, splits, scrollback; directories with session.restore_cwd)]' \
         '--no-restore[Do not restore the previous session even if the configuration enables it]' \
         '--persistent[Make the terminals of this window persistent\: they keep running when the window closes and are re-attached by `--restore` (see `termira keeper`)]' \
         '--domain=[Open the first terminal in the remote mux domain NAME (`\[\[domains\]\]` of the configuration, reached through the system `ssh`)]:NAME:_default' \

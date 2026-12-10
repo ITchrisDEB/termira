@@ -26,7 +26,8 @@ stagger_ms    = 0
 dedupe_input  = true          # never deliver the same keystroke twice to one pane
 
 [session]
-restore         = false   # restore tabs, splits, directories and scrollback at start-up
+restore         = false   # restore tabs, splits and scrollback at start-up
+restore_cwd     = false   # with restore: each pane reopens in its last directory (false: in its profile's directory, ~ for "inherit")
 save_scrollback = true
 autosave_secs   = 30
 

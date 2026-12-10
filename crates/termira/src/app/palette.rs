@@ -321,6 +321,14 @@ impl App {
         if cfg!(unix) && self.cfg.general.persistence == termira_config::PersistenceBackend::Mux {
             items.push(it("Shared session guests…", Action::ShareGuests));
         }
+        // Every `[[plugins]]` of the configuration, read when the menu opens (a plugin added and reloaded shows at once). The right
+        // click has focused the pane under the pointer: the plugin gets its context (TERMIRA_PANE, TERMIRA_CWD).
+        if !self.cfg.plugins.is_empty() {
+            let mut plugin_items = super::plugins::plugin_items(&self.cfg.plugins);
+            plugin_items.push(Item::separator());
+            plugin_items.push(it("Plugin palette…", Action::Plugins));
+            items.push(Item::submenu("Plugins", plugin_items));
+        }
         items.push(it("Command palette…", Action::CommandPalette));
         items.push(it("Settings…", Action::Preferences));
         items.push(it("Open the configuration file", Action::OpenConfig));

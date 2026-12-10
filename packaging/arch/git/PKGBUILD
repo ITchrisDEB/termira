@@ -2,7 +2,7 @@
 # Development package: builds the latest commit of the default branch (VCS package, pkgver is computed).
 # Arch ships Rust >= 1.100 (the toolchain pinned by the CI), so the distribution `rust` package is used.
 pkgname=termira-git
-pkgver=1.6.0.r0.g0000000
+pkgver=1.6.2.r0.g0000000
 pkgrel=1
 pkgdesc='Tiling terminal emulator written in Rust'
 arch=('x86_64' 'aarch64')

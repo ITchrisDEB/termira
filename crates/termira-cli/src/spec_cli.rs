@@ -74,7 +74,7 @@ fn terminals() -> Vec<Arg> {
         val("working_directory", "DIR", H, "Initial working directory").hint(ValueHint::Dir),
         val("group", "GROUP", H, "Put the first terminal in a broadcast group"),
         val("broadcast", "MODE", H, "Start with input broadcast enabled").values_of::<enums::BroadcastArg>(),
-        flag("restore", H, "Restore the previous session (tabs, splits, directories, scrollback)").overrides(&["no_restore"]),
+        flag("restore", H, "Restore the previous session (tabs, splits, scrollback; directories with session.restore_cwd)").overrides(&["no_restore"]),
         flag("no_restore", H, "Do not restore the previous session even if the configuration enables it").overrides(&["restore"]),
         flag(
             "persistent",

@@ -50,6 +50,7 @@ dedupe_input = true
 
 [session]
 restore = false
+restore_cwd = false
 save_scrollback = true
 autosave_secs = 30
 max_saved_lines = 2000

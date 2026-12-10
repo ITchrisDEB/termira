@@ -156,6 +156,12 @@ impl App {
         let size = win.inner_size();
         self.frame.resize(size.width.max(1) as usize, size.height.max(1) as usize);
         self.window = Some(win.clone());
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            // Wayland drop target (winit has none there): files dropped from a file manager land in the pane under the pointer.
+            crate::dnd::start(&win, self.proxy.clone());
+            self.wl_surface = crate::dnd::surface_id(&win);
+        }
         self.apply_translucency();
 
         // Initial content.

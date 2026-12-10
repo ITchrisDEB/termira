@@ -8,13 +8,19 @@ use std::process::{Command, Stdio};
 use super::App;
 use crate::ui::{Cmd, Item, Overlay};
 
+/// One entry per `[[plugins]]` (in the file's order), for the plugin palette and the right-click menu: the name, the
+/// description (or the start of the command), and the command to run.
+pub(crate) fn plugin_items(plugins: &[termira_config::Plugin]) -> Vec<Item> {
+    plugins.iter().map(|p| Item::new(p.name.clone(), p.description.clone().unwrap_or_else(|| p.command.chars().take(50).collect()), Cmd::Plugin(p.command.clone()))).collect()
+}
+
 impl App {
     /// `plugins` action: palette of the configured plugins.
     pub(crate) fn plugins_open(&mut self) {
         if self.cfg.plugins.is_empty() {
             return self.toast("No plugin: describe them with [[plugins]] in the configuration (see docs/PLUGINS.md)");
         }
-        let items: Vec<Item> = self.cfg.plugins.iter().map(|p| Item::new(p.name.clone(), p.description.clone().unwrap_or_else(|| p.command.chars().take(50).collect()), Cmd::Plugin(p.command.clone()))).collect();
+        let items = plugin_items(&self.cfg.plugins);
         let filtered: Vec<usize> = (0..items.len()).collect();
         self.overlay = Overlay::Palette { title: "Plugins".into(), query: String::new(), items, filtered, sel: 0 };
         self.request_redraw();
@@ -41,5 +47,27 @@ impl App {
             }
             Err(e) => self.toast(format!("plugin: {e}")),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plugin(name: &str, command: &str, description: Option<&str>) -> termira_config::Plugin {
+        termira_config::Plugin { name: name.into(), command: command.into(), description: description.map(Into::into) }
+    }
+
+    #[test]
+    fn one_item_per_plugin_in_file_order() {
+        let long = "x".repeat(80);
+        let v = plugin_items(&[plugin("Wustamp", "termira msg split vertical --cmd wustamp", Some("Open the player")), plugin("Next", &long, None)]);
+        assert_eq!(v.len(), 2);
+        assert_eq!((v[0].label.as_str(), v[0].hint.as_str()), ("Wustamp", "Open the player"));
+        assert_eq!(v[0].cmd, Some(Cmd::Plugin("termira msg split vertical --cmd wustamp".into())));
+        assert_eq!(v[1].label, "Next");
+        assert_eq!(v[1].hint.chars().count(), 50, "without a description, the start of the command");
+        assert!(v.iter().all(|i| i.sub.is_empty() && i.selectable()));
+        assert!(plugin_items(&[]).is_empty());
     }
 }

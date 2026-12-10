@@ -177,9 +177,12 @@ impl App {
                 self.refresh_theme();
                 self.request_redraw();
             }
+            // X11, Windows, macOS (Wayland: `UserEvent::FileDrop`). Pasted, so programs with bracketed paste (Claude Code, editors)
+            // see it as a paste and not as typed keys.
             WindowEvent::DroppedFile(path) => {
                 let q = crate::clipboard::shell_quote(&path.to_string_lossy());
-                self.send_input(format!("{q} ").as_bytes());
+                self.paste_text(format!("{q} "), false);
+                self.request_redraw();
             }
             _ => {}
         }
@@ -194,6 +197,7 @@ impl App {
             UserEvent::Tmux(e) => self.on_tmux_event(e),
             UserEvent::Assistant(_, r) => self.assistant_done(r),
             UserEvent::Mux => self.on_mux_event(),
+            UserEvent::FileDrop { x, y, text, .. } => self.on_file_drop(x, y, text),
             UserEvent::Ipc(req, tx) => {
                 let r = self.handle_ipc(req);
                 let _ = tx.send(r);
