@@ -62,7 +62,7 @@ selection, sessions that survive the window closing, per-profile configuration f
 </p>
 
 <p align="center">
-  <img src="docs/images/settings.png" alt="Settings window: pages on the left, a control per setting" width="860"><br>
+  <img src="docs/images/settings-1.6.png" alt="Settings window: pages on the left, a control per setting" width="860"><br>
   <em>The settings window: one page per section, a control per setting, search across every page.</em>
 </p>
 
