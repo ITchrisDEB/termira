@@ -6,16 +6,16 @@
 <p align="center">
   <b>A tiling terminal emulator, written in Rust.</b><br>
   Tabs, splits, several windows, input broadcast, persistent sessions, readable configuration —<br>
-  with a core that depends only on <code>libc</code>.
+  with a core that depends only on <code>libc</code>.<br>
+  Packages for Debian/Ubuntu, Fedora, Arch Linux, AppImage and macOS in every <a href="https://github.com/ITchrisDEB/termira/releases/latest">release</a>.
 </p>
 
 <p align="center">
+  <a href="https://github.com/ITchrisDEB/termira/releases/latest">Download</a> ·
   <a href="#features">Features</a> ·
-  <a href="#screenshots">Screenshots</a> ·
   <a href="#installation">Installation</a> ·
   <a href="#getting-started">Getting started</a> ·
   <a href="#configuration">Configuration</a> ·
-  <a href="#architecture">Architecture</a> ·
   <a href="docs/">Documentation</a>
 </p>
 
@@ -25,80 +25,80 @@
 
 ## About
 
-termira takes what makes [Terminator](https://gnome-terminator.org/) strong — several terminals in one
-window, split however you want, driven from the keyboard — and rewrites it **from scratch in Rust**, with no GTK or VTE, adding what
-the Terminator, Alacritty, Ghostty and WezTerm communities have been asking for for years: search with every
-result highlighted, keyboard selection, sessions that survive the window closing, configuration files
-per profile, modal shortcuts, kitty-style hints.
+termira keeps what makes [Terminator](https://gnome-terminator.org/) strong (many terminals in one window, split
+however you want, driven from the keyboard) and rewrites it **from scratch in Rust**, without GTK or VTE. It adds what
+users of Terminator, Alacritty, Ghostty and WezTerm keep asking for: search with every result highlighted, keyboard
+selection, sessions that survive the window closing, per-profile configuration files, modal shortcuts, hints.
 
-Three principles guide the project:
-
-1. **Rust only.** No native toolkit, no C or Zig library; the development tools are in the `xtask` crate. The only other
-   files are the shell-integration scripts (they run inside the user's shell), the packaging scripts and one Python
-   script kept as the source of a test font.
-2. **As few dependencies as possible.** The terminal core (`termira-term`) depends only on `libc`. The useful code taken
-   from Alacritty, from `vte` and from `portable-pty` is **copied into the repository** with its license, not added as a dependency.
-3. **Traceability.** Every taken file is listed in [`VENDORED.md`](VENDORED.md) with its original commit, its license and
-   our modifications.
+- **Rust only**: no native toolkit, no C library.
+- **Few dependencies**: the terminal core depends only on `libc`; code taken from Alacritty, `vte` and `portable-pty`
+  is copied into the repository with its license.
+- **Traceable**: every taken file is listed in [`VENDORED.md`](VENDORED.md) with its origin and our changes.
 
 ## Features
 
 | | |
 |---|---|
-| **Layout** | Tabs, nested splits with the mouse or the keyboard, movable separators, pane zoom, drag and drop of panes by their title (swap, split beside another pane, into another tab or a new tab, out of the window into a new window), reorder tabs with the mouse and drag one out into a new window, named layouts in files |
-| **Windows** | **Several windows in a single process** (shared fonts: about 8 MiB per added window); **detachable tab or pane** into a new window, with its running programs and scrollback (drag it out of the window, or `ctrl+shift+alt+t`) |
-| **Grouped input** | Pane groups chosen from a list (right click → Broadcast, or `group-pane`: no name to type again), broadcast to all / to the tab / to the group with a permanent indicator, a single send per pane, confirmation before a multi-line paste |
-| **Text** | Search with **every result highlighted** (text or regex), selection **from the keyboard** (vi mode), hints (URL, emails, `file:line`, git hashes, OSC 8 links, custom rules), copy of the last command's output |
-| **Shell** | OSC 133 / OSC 7 integration with the **command line** of each block, tested on a real PTY on **bash, zsh, fish, nushell, elvish and xonsh**; prompt-to-prompt jump, new pane in the same directory |
-| **Unicode** | Character widths measured by `ucs-detect` (100% on the sample), **color emoji** (Noto Color Emoji: flags, families, skin tones), enlarged text (OSC 66), bidirectional text |
-| **Compatibility** | `vttest` pass (**VT52** mode, **double width and double height**, character sets, DA1/DA3/DECREQTPARM/DSR replies), Kitty keyboard protocol, Kitty / Sixel / iTerm2 images, file transfer over the TTY |
-| **Sessions** | **Persistent** terminals: a daemon keeps the shell when the window closes, restore reattaches it with its history; also works over `ssh -t` |
-| **Connections** | SSH and SFTP through the system's **native** programs (`ssh`, `sftp`: keys, agent, `ProxyJump` and `~/.ssh/config` as they are), serial port, terminfo install on a remote host |
-| **Ergonomics** | Command palette, launcher (commands, hosts from `~/.ssh/config`, layouts), *leader* key and modal key tables, chained shortcuts (`ctrl+a>c`), clipboard history, rich copy (`copy-html` / `copy_rich`: plain text + styled `text/html`), automatic light/dark theme, guaranteed minimum contrast, background image (PNG/JPEG, theme packs) |
-| **Control** | `termira msg …`: list, split, send text, read a pane's screen, open a window, run an action, over a Unix socket; MCP server for agents |
-| **Agents** | Right click → Agent launches the agents found on the machine (Claude Code, Codex, Gemini, Kiro, Copilot, Cursor, OpenCode, Aider and more, searched in the login shell's `PATH`); per-pane state for Claude Code, Codex, Gemini CLI, OpenCode and Aider (opt-in), notifications, git worktrees per task |
-| **Accessibility** | AT-SPI written by hand: text, cursor, states, selection and focus readable by screen readers |
-| **Memory** | Compacted scrollback: about **160 bytes per line** instead of 4,850 (−97%); application at idle: **90 MiB and 0% CPU** |
-| **Rendering** | **GPU** (wgpu: Vulkan, then OpenGL ES on Linux, Metal on macOS) on the GPU that drives the screen; CPU renderer when no GPU is usable. Translucent window with an opacity slider, blur, contrast raised automatically |
-| **Settings** | A settings window (`ctrl+comma` or right click → Settings…): pages, check boxes, lists, `‹ ›` arrows, search, agents, shortcuts, import from WezTerm, Alacritty, Ghostty, kitty or Terminator; every change written into the file with its comments kept |
-
-The default shortcuts follow Terminator's when possible: [`docs/KEYBINDINGS.md`](docs/KEYBINDINGS.md)
-(all reconfigurable, several keys per action).
-
-## Screenshots
+| **Layout** | Tabs, nested splits, movable separators, pane zoom, drag and drop of panes and tabs with the mouse, named layouts |
+| **Windows** | Several windows in one process (about 8 MiB each); detach a tab or pane into a new window with its programs |
+| **Grouped input** | Broadcast to all panes, the tab or a group, with an indicator and a paste confirmation |
+| **Text** | Search with every result highlighted, keyboard selection (vi mode), hints (URLs, `file:line`, git hashes…) |
+| **Shell** | OSC 133 / OSC 7 integration for bash, zsh, fish, nushell, elvish and xonsh; jump between prompts |
+| **Unicode** | Accurate character widths, color emoji, bidirectional text |
+| **Compatibility** | `vttest` pass, Kitty keyboard protocol, Kitty / Sixel / iTerm2 images |
+| **Sessions** | Persistent terminals: the shell survives the window closing, also over `ssh -t` |
+| **Connections** | SSH and SFTP through the system's `ssh` / `sftp`, serial port |
+| **Ergonomics** | Command palette, launcher, leader key and modal shortcuts, clipboard history, light/dark theme, background image |
+| **Control** | `termira msg …` over a Unix socket; MCP server for agents |
+| **Agents** | Launches the coding agents found on the machine (Claude Code, Codex, Gemini…), per-pane state, notifications |
+| **Accessibility** | AT-SPI: readable by screen readers |
+| **Memory** | About 160 bytes per scrollback line; 90 MiB and 0% CPU at idle |
+| **Rendering** | GPU (Vulkan, OpenGL ES, Metal) with a CPU fallback; translucent window, blur |
+| **Settings** | Settings window (`ctrl+comma`) with search; import from WezTerm, Alacritty, Ghostty, kitty or Terminator |
 
 <p align="center">
-  <img src="docs/images/groups.png" alt="Group picker: existing groups in a list, a new name creates one" width="860"><br>
-  <em>Broadcast groups are picked from a list (<code>ctrl+shift+f9</code> or right click → Broadcast); typing a new name creates one.</em>
+  <img src="docs/images/demo.gif" alt="termira in action: splits, renaming a pane, moving panes with the mouse, resizing, zoom, broadcast, tabs" width="860"><br>
+  <em>Splits, renaming a pane, dragging panes by their title with the mouse (split beside another pane or swap), resizing, zoom, broadcast to every pane, renamed tabs.</em>
 </p>
 
 <p align="center">
   <img src="docs/images/settings.png" alt="Settings window: pages on the left, a control per setting" width="860"><br>
-  <em>The settings window: one page per section, profile and theme, a control per setting, search across every page.</em>
+  <em>The settings window: one page per section, a control per setting, search across every page.</em>
 </p>
 
 ## Installation
 
-Requirements: a recent Rust toolchain (`rustup`), a Wayland or X11 display server.
+**Every release ships ready-to-install packages**: a `.deb` for Debian and Ubuntu, an `.rpm` for Fedora and the
+RHEL family, a package for Arch Linux, an AppImage and a binary archive for any other Linux distribution, and a
+`.dmg` for macOS. No Rust toolchain is needed to install them.
+
+Download the file for your system from the [latest release](https://github.com/ITchrisDEB/termira/releases/latest)
+(`SHA256SUMS` lists the checksums). Linux packages are x86_64 and need glibc 2.36 or newer (Debian 12, Ubuntu 22.10, Fedora 37 and later).
+
+| System | File | Install |
+|---|---|---|
+| Debian, Ubuntu | `termira_<version>-1_amd64.deb` | `sudo apt install ./termira_*_amd64.deb` |
+| Fedora, RHEL family | `termira-<version>-1.fc43.x86_64.rpm` | `sudo dnf install ./termira-*.x86_64.rpm` |
+| Arch Linux | `termira-<version>-1-x86_64.pkg.tar.zst` | `sudo pacman -U termira-*-x86_64.pkg.tar.zst` |
+| Any Linux | `termira-<version>-x86_64.AppImage` | `chmod +x termira-*.AppImage && ./termira-*.AppImage` |
+| Any Linux | `termira-<version>-x86_64-linux.tar.gz` | extract, then `./install.sh` (in `~/.local`, no root) |
+| macOS (Apple Silicon and Intel) | `Termira-<version>.dmg` | open it and drag Termira into Applications |
+
+The macOS build is signed ad hoc, not notarized: the first time, right-click the app → **Open**.
+The AppImage needs a monospace font on the host.
+
+**From source** (Rust toolchain from `rustup`, Wayland or X11):
 
 ```sh
-git clone https://github.com/ITchrisDEB/termira.git
-cd termira
-cargo build --release -p termira            # binary: target/release/termira
-cargo run -p xtask -- install /usr/local          # binary, manual pages, completions, .desktop
+git clone https://github.com/ITchrisDEB/termira.git && cd termira
+cargo build --release -p termira               # target/release/termira
+cargo run -p xtask -- install /usr/local       # binary, man pages, completions, .desktop
 ```
 
-The GPU renderer is built by default (`--no-default-features` builds the CPU renderer only). `termira gpu` lists the GPUs and whether the window can be translucent with each.
+Building the packages yourself: [`docs/PACKAGING.md`](docs/PACKAGING.md) and, for macOS, [`docs/MACOS.md`](docs/MACOS.md).
 
-**AppImage** (any distribution with glibc 2.36 or newer; needs a monospace font on the host): `packaging/appimage/build.sh`, see [`docs/PACKAGING.md`](docs/PACKAGING.md).
-
-**Arch Linux**: `packaging/arch/PKGBUILD` (and `termira-git`), built with `packaging/arch/build.sh`; not on the AUR yet.
-
-**macOS** (Apple Silicon and Intel, built on a Mac): `FEATURES=gpu sh packaging/macos/build.sh` gives a universal `Termira.app` and a `.dmg`
-(ad-hoc signature, not notarized: the first launch needs right-click → Open). Text through CoreText, GPU through Metal; see [`docs/MACOS.md`](docs/MACOS.md).
-
-**Optional** external tools: `fc-match` (font choice), a bitmap emoji font (Noto Color Emoji),
-`wl-clipboard` or `xclip` (system clipboard), `xdg-open` (open links), `ssh` and `sftp` (connections).
+Optional tools: `fc-match` (font choice), Noto Color Emoji, `wl-clipboard` or `xclip` (clipboard), `xdg-open` (links),
+`ssh` and `sftp` (connections).
 
 ## Getting started
 
@@ -106,67 +106,57 @@ The GPU renderer is built by default (`--no-default-features` builds the CPU ren
 termira                                   # one window
 termira -l dev                            # a layout from the configuration
 termira --persistent                      # shells that survive the window closing
-termira --restore                         # find the previous session again, history included
-termira config init                       # writes a commented config.toml
+termira config init                       # write a commented config.toml
 termira config import terminator > ~/.config/termira/config.toml
-termira config import wezterm             # TOML of ~/.config/wezterm/wezterm.lua on stdout, report on stderr
-eval "$(termira shell-integration bash)"  # prompts, current directory, last output (bash, zsh, fish;
-                                                # nushell, elvish and xonsh are injected automatically)
 
-termira msg new-window                    # one more window, in the same process
-termira msg action detach-tab             # move the active tab out into its own window
-termira msg split vertical --cmd htop
+termira msg split vertical --cmd htop     # control a running instance
 termira msg send-text --in-group web -n 'systemctl status nginx'
-termira msg get-text --pane 3 --lines 50
-termira keeper list                       # persistent sessions
 ```
 
-A few shortcuts: `Ctrl+Shift+E` / `O` split, `Ctrl+Shift+T` tab, `Alt+←↑↓→` change pane,
-`Alt+A` / `G` / `O` broadcast, `Ctrl+Shift+F` search, `Ctrl+Shift+K` keyboard selection, `Ctrl+Shift+U` hints,
-`Ctrl+Shift+.` command palette, `F1` shortcut list.
+Main shortcuts (Terminator's when possible, all reconfigurable):
 
-Everything is documented in the manual pages: `man termira`, `man termira.toml`, and one page per
-subcommand (`man termira-msg-split`…).
+| | |
+|---|---|
+| `Ctrl+Shift+E` / `Ctrl+Shift+O` | Split left/right, top/bottom |
+| `Ctrl+Shift+T` | New tab |
+| `Alt+←↑↓→` | Move between panes |
+| `Ctrl+Shift+Z` | Zoom the pane |
+| `Ctrl+Shift+F2` / `Ctrl+Shift+F3` | Rename the pane / the tab |
+| `Alt+A` / `Alt+G` / `Alt+O` | Broadcast to all / to the group / stop |
+| `Ctrl+Shift+F` | Search |
+| `Ctrl+Shift+.` | Command palette |
+| `Ctrl+,` | Settings |
+| `F1` | Every shortcut |
+
+The full list is in [`docs/KEYBINDINGS.md`](docs/KEYBINDINGS.md); the manual pages are `man termira` and `man termira.toml`.
 
 ## Configuration
 
-One TOML file, strict (an unknown key is an error with its line), hot-reloaded, with files to drop alongside:
+One TOML file, strict (an unknown key is reported with its line) and reloaded live, with optional files alongside:
 
 ```
 ~/.config/termira/
-├── config.toml           main file (include = ["other.toml"])
+├── config.toml           main file
 ├── keybindings.toml      shortcuts
-├── profiles/prod.toml    one profile per file, with  extends = "default"
+├── profiles/prod.toml    one profile per file (extends = "default")
 ├── themes/nord.toml      one theme per file
 └── layouts/dev.toml      one layout per file
 ```
 
 ```toml
-# profiles/prod.toml
-extends = "default"
-dark_theme = "high-contrast"     # colours, font, margins, background image: all per profile
-light_theme = "high-contrast"
-persistent = true          # the shell survives the window closing
-minimum_contrast = 4.5
-
-# config.toml
 [leader]
 key = "ctrl+a"
+
 [keybindings]
 "send:ls -la\n" = ["leader+l"]      # type text
 "spawn:htop"    = ["leader+h"]      # open a tab
-"table:resize"  = ["leader+r"]      # enter a key table
-"new-tab"       = ["ctrl+a>c"]      # chained shortcut (ctrl+a, then c)
+"new-tab"       = ["ctrl+a>c"]      # chained shortcut
 ```
 
-**Every option** (174 settings, 136 actions with their default shortcuts, built-in themes) is listed in
-[`docs/OPTIONS.md`](docs/OPTIONS.md) (and [`docs/THEMES.md`](docs/THEMES.md) for a step-by-step custom theme), generated from the schema; the same content is in `man termira.toml` and in
-[`docs/config.schema.json`](docs/config.schema.json). Sections: general, window (renderer, tab bar, dividers, size), profiles
-(everything drawn in a pane: light/dark themes, font, size 10 pt by default, cursor, opacity, contrast, margins, scroll bar,
-background image, scrolling, shell…), colors and themes, shortcuts (`[keybindings]`,
-modal tables, `leader`, chains `ctrl+a>c`), broadcast, sessions, hints, drop-down window, layouts, launcher, agents.
-See [`docs/CONFIG.md`](docs/CONFIG.md) for the examples. `termira config validate` validates, `config show --effective` shows the effective
-configuration, `config import <format>` converts an Alacritty, Ghostty, kitty, iTerm2, Terminator or WezTerm configuration.
+Every option, action and theme is listed in [`docs/OPTIONS.md`](docs/OPTIONS.md) and in `man termira.toml`;
+examples in [`docs/CONFIG.md`](docs/CONFIG.md), custom themes in [`docs/THEMES.md`](docs/THEMES.md).
+`termira config validate` checks the file, `termira config import <format>` converts an Alacritty, Ghostty, kitty,
+iTerm2, Terminator or WezTerm configuration.
 
 ## Architecture
 
