@@ -1,6 +1,6 @@
 pkgbase = termira
 	pkgdesc = Tiling terminal emulator written in Rust
-	pkgver = 1.6.2
+	pkgver = 1.6.3
 	pkgrel = 1
 	url = https://github.com/ITchrisDEB/termira
 	arch = x86_64
@@ -20,7 +20,7 @@ pkgbase = termira
 	optdepends = vulkan-driver: the Vulkan driver of the GPU (mesa vulkan-radeon / vulkan-intel, nvidia-utils)
 	optdepends = bash-completion: completions for bash
 	options = !lto
-	source = termira-1.6.2.tar.gz::https://github.com/ITchrisDEB/termira/archive/v1.6.2.tar.gz
+	source = termira-1.6.3.tar.gz::https://github.com/ITchrisDEB/termira/archive/v1.6.3.tar.gz
 	sha256sums = SKIP
 
 pkgname = termira

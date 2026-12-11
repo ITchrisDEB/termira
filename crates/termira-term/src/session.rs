@@ -531,20 +531,40 @@ impl Session {
         }
     }
 
-    /// Text to keep when the session is saved: like [`Session::all_text`], without the prompt the shell is waiting at
-    /// (from the last OSC 133 `A`, when no command was started after it). Restoring then shows the history, and the new
-    /// shell's prompt is the only prompt below it (otherwise the old one is shown too, one more at every reopening).
-    /// Without shell integration marks, or while a command runs, the whole text is kept.
+    /// Text to keep when the session is saved: the shell's history, read on its primary screen (never the alternate
+    /// screen of a full-screen program), up to the prompt of the last command (OSC 133 marks):
+    /// - shell waiting (last mark `A`/`B`): without that waiting prompt, so the new shell's prompt is the only one shown
+    ///   below the restored history (otherwise one more prompt at every reopening);
+    /// - program still running (last mark `C`: claude, vim, a player…): without its command line and its output, which
+    ///   would come back as a frozen copy of its screen above the new prompt.
+    ///
+    /// - program that drew over the screen above its prompt (top, watch): cut where it started drawing, so only the
+    ///   history it could not reach (scrolled out of the screen) is kept.
+    ///
+    /// Without shell integration marks the whole primary screen is kept.
     pub fn text_for_save(&self, lines: Option<usize>) -> String {
         let t = self.term();
-        let base = t.grid().scrolled_total as i64;
-        let top = t.topmost_line();
-        let idle = t.marks.last().is_some_and(|m| matches!(m.kind, b'A' | b'B'));
-        let prompt = idle.then(|| t.marks.iter().rposition(|m| m.kind == b'A')).flatten().map(|i| Line((t.marks[i].row - base) as i32));
-        let s = match prompt {
-            Some(l) if l <= top => String::new(),
-            Some(l) => trim_lines(&t.bounds_to_string(Point::new(top, Column(0)), Point::new(l - 1, t.last_column()))),
-            None => trim_lines(&t.bounds_to_string(Point::new(top, Column(0)), Point::new(t.bottommost_line(), t.last_column()))),
+        let g = t.primary_grid();
+        let base = g.scrolled_total as i64;
+        let top = Line(-(g.history_size() as i32));
+        let bottom = Line(g.screen_lines() as i32 - 1);
+        let marks = &t.marks;
+        let cut = match marks.last().map(|m| m.kind) {
+            Some(b'A' | b'B') => marks.iter().rposition(|m| m.kind == b'A').map(|i| marks[i].row),
+            Some(b'C') => {
+                let c = marks.len() - 1;
+                let prompt = marks[marks[..c].iter().rposition(|m| m.kind == b'A').unwrap_or(c)].row;
+                // A program that drew over the screen (top, watch) overwrote the history shown above its prompt.
+                Some(t.running_output_top().map_or(prompt, |d| d.min(prompt)))
+            },
+            _ => None,
+        }
+        .map(|row| Line((row - base) as i32));
+        let end = cut.map_or(bottom, |l| l - 1);
+        let s = if end < top {
+            String::new()
+        } else {
+            trim_lines(&t.primary_bounds_to_string(Point::new(top, Column(0)), Point::new(end.min(bottom), t.last_column())))
         };
         match lines {
             Some(n) => {
@@ -763,10 +783,28 @@ mod tests {
         let (s, rx) = spawn("printf '\\033]133;A\\007$ '");
         wait_exit(&rx);
         assert_eq!(s.text_for_save(None), "");
-        // A command still running after its prompt: everything is kept.
-        let (s, rx) = spawn("printf '\\033]133;A\\007$ top\\n\\033]133;C\\007running'");
+        // A program still running (claude, a player…): neither its command line nor its screen is saved.
+        let (s, rx) = spawn("printf 'before\\n\\033]133;A\\007$ top\\n\\033]133;C\\007running'");
         wait_exit(&rx);
-        assert_eq!(s.text_for_save(None), "$ top\nrunning");
+        assert_eq!(s.text_for_save(None), "before");
+        // A full-screen program on the alternate screen: the shell's primary screen is read, not the program's.
+        let (s, rx) = spawn("printf 'before\\n\\033]133;A\\007$ vim\\n\\033]133;C\\007\\033[?1049hFULLSCREEN'");
+        wait_exit(&rx);
+        assert!(s.term().mode().contains(crate::term::TermMode::ALT_SCREEN));
+        assert_eq!(s.text_for_save(None), "before");
+        // A program that homes the cursor and draws over the screen (top): the history it overwrote on the screen is not
+        // saved, nor its drawing; the history scrolled out of the 10-line screen before it ran is.
+        let (s, rx) = spawn("for i in 0 1 2 3 4 5 6 7 8 9 10 11; do echo h$i; done; printf '\\033]133;A\\007$ top\\n\\033]133;C\\007\\033[HTOP1\\nTOP2'");
+        wait_exit(&rx);
+        assert_eq!(s.text_for_save(None), "h0\nh1\nh2\nh3");
+        // Same, clearing the screen first (moved into the scrollback, so nothing above is lost).
+        let (s, rx) = spawn("printf 'before\\n\\033]133;A\\007$ top\\n\\033]133;C\\007\\033[H\\033[2JTOP1'");
+        wait_exit(&rx);
+        assert_eq!(s.text_for_save(None), "before");
+        // Running command without a prompt mark: cut where its output starts.
+        let (s, rx) = spawn("printf 'plain\\n\\033]133;C\\007running'");
+        wait_exit(&rx);
+        assert_eq!(s.text_for_save(None), "plain");
         // No shell integration: unchanged.
         let (s, rx) = spawn("printf 'plain\\n$ '");
         wait_exit(&rx);

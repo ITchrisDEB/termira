@@ -5,7 +5,7 @@
 %global _build_id_links none
 
 Name:           termira
-Version:        %{?pkgver}%{!?pkgver:1.6.2}
+Version:        %{?pkgver}%{!?pkgver:1.6.3}
 Release:        1%{?dist}
 Summary:        Tiling terminal emulator written in Rust
 License:        MIT
@@ -72,6 +72,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/termira.desktop
 %{_datadir}/terminfo/t/termira*
 %dir %{_datadir}/terminfo
 %changelog
+* Thu Dec 10 2026 termira contributors <noreply@example.invalid> - 1.6.3-1
+- 1.6.3: a session restore no longer shows a frozen copy of the program that was running when termira closed.
+
 * Thu Dec 10 2026 termira contributors <noreply@example.invalid> - 1.6.2-1
 - 1.6.2: "Plugins" submenu in the right-click menu (every [[plugins]] entry, with the context of the clicked pane).
 

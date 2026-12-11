@@ -354,6 +354,12 @@ pub struct Term<T> {
     /// An explicit line feed (not an autowrap) was received since the last `A`/`B` mark: tells a prompt that the shell
     /// redraws in place from one that follows a validated or aborted line (see `shell_mark`).
     lf_since_prompt_mark: bool,
+    /// Topmost row (stable id, like the marks) written or erased on the primary screen by the command that runs since the
+    /// last `C` mark: a program that homes the cursor and draws over the screen (top, watch) overwrites the history shown
+    /// above its prompt (session save, see `running_output_top`). `None` when no command runs or it wrote nothing.
+    drawn_top: Option<i64>,
+    /// A `C` mark is the last mark: a command runs.
+    cmd_running: bool,
     /// Write time of each line (see `linetimes.rs`).
     line_times: linetimes::LineTimes,
     /// VT320 status line (see `status.rs`).
@@ -509,6 +515,8 @@ impl<T> Term<T> {
             cmdlines: Default::default(),
             pending_cmdline: None,
             lf_since_prompt_mark: false,
+            drawn_top: None,
+            cmd_running: false,
             line_times: Default::default(),
             status: Default::default(),
             cwd: None,
@@ -618,12 +626,12 @@ impl<T> Term<T> {
             Some(Selection { ty: SelectionType::Block, .. }) => {
                 for line in (start.line.0..end.line.0).map(Line::from) {
                     res += self
-                        .line_to_string(line, start.column..end.column, start.column.0 != 0)
+                        .line_to_string(&self.grid, line, start.column..end.column, start.column.0 != 0)
                         .trim_end();
                     res += "\n";
                 }
 
-                res += self.line_to_string(end.line, start.column..end.column, true).trim_end();
+                res += self.line_to_string(&self.grid, end.line, start.column..end.column, true).trim_end();
             },
             Some(Selection { ty: SelectionType::Lines, .. }) => {
                 res = self.bounds_to_string(start, end) + "\n";
@@ -680,13 +688,38 @@ impl<T> Term<T> {
 
     /// Convert range between two points to a String.
     pub fn bounds_to_string(&self, start: Point, end: Point) -> String {
+        self.grid_bounds_to_string(&self.grid, start, end)
+    }
+
+    /// [`Term::bounds_to_string`] on the primary screen (see [`Term::primary_grid`]).
+    pub fn primary_bounds_to_string(&self, start: Point, end: Point) -> String {
+        self.grid_bounds_to_string(self.primary_grid(), start, end)
+    }
+
+    /// Topmost row (stable id) the running command wrote or erased on the primary screen, if any (see `drawn_top`).
+    pub fn running_output_top(&self) -> Option<i64> {
+        if self.cmd_running { self.drawn_top } else { None }
+    }
+
+    /// Records that `line` of the primary screen is being written or erased by a running command.
+    #[inline]
+    fn note_drawn(&mut self, line: Line) {
+        if self.cmd_running && !self.mode.contains(TermMode::ALT_SCREEN) {
+            let row = self.grid.scrolled_total as i64 + line.0 as i64;
+            if self.drawn_top.map_or(true, |t| row < t) {
+                self.drawn_top = Some(row);
+            }
+        }
+    }
+
+    fn grid_bounds_to_string(&self, grid: &Grid<Cell>, start: Point, end: Point) -> String {
         let mut res = String::new();
 
         for line in (start.line.0..=end.line.0).map(Line::from) {
             let start_col = if line == start.line { start.column } else { Column(0) };
             let end_col = if line == end.line { end.column } else { self.last_column() };
 
-            res += &self.line_to_string(line, start_col..end_col, line == end.line);
+            res += &self.line_to_string(grid, line, start_col..end_col, line == end.line);
         }
 
         res.strip_suffix('\n').map(str::to_owned).unwrap_or(res)
@@ -695,13 +728,14 @@ impl<T> Term<T> {
     /// Convert a single line in the grid to a String.
     fn line_to_string(
         &self,
+        grid: &Grid<Cell>,
         line: Line,
         mut cols: Range<Column>,
         include_wrapped_wide: bool,
     ) -> String {
         let mut text = String::new();
 
-        let grid_line = &self.grid[line];
+        let grid_line = &grid[line];
         let line_length = cmp::min(grid_line.line_length(), cols.end + 1);
 
         // Include wide char when trailing spacer is selected.
@@ -739,7 +773,7 @@ impl<T> Term<T> {
 
         if cols.end >= self.columns() - 1
             && (line_length.0 == 0
-                || !self.grid[line][line_length - 1].flags.contains(Flags::WRAPLINE))
+                || !grid[line][line_length - 1].flags.contains(Flags::WRAPLINE))
         {
             text.push('\n');
         }
@@ -750,7 +784,7 @@ impl<T> Term<T> {
             && grid_line[line_length - 1].flags.contains(Flags::LEADING_WIDE_CHAR_SPACER)
             && include_wrapped_wide
         {
-            text.push(self.grid[line - 1i32][Column(0)].c);
+            text.push(grid[line - 1i32][Column(0)].c);
         }
 
         text
@@ -1393,6 +1427,8 @@ impl<T: EventListener> Handler for Term<T> {
         if matches!(kind, b'A' | b'B') {
             self.lf_since_prompt_mark = false;
         }
+        self.cmd_running = kind == b'C';
+        self.drawn_top = None;
         self.marks.push(ShellMark { kind, row, exit, col, time_ms });
         if self.marks.len() > MAX_MARKS {
             self.marks.drain(..MAX_MARKS / 4);
@@ -1473,6 +1509,7 @@ impl<T: EventListener> Handler for Term<T> {
             self.status.put(c, self.grid.columns());
             return;
         }
+        self.note_drawn(self.grid.cursor.point.line);
         // VT52, direct addressing: `ESC Y line column`, each encoded by the character of code 31 + n. A coordinate off the screen is
         // ignored, axis by axis (the cursor does not move on that axis). CUP clamps to the edge.
         if self.vt52_y.0 != 0 {
@@ -1658,6 +1695,7 @@ impl<T: EventListener> Handler for Term<T> {
         if self.status.active() {
             return;
         }
+        self.note_drawn(self.grid.cursor.point.line);
         // Between the margins (DECLRMM) only, and up to the right margin.
         if !self.cursor_inside_margins() {
             return;
@@ -2131,6 +2169,7 @@ impl<T: EventListener> Handler for Term<T> {
             self.status.erase(count, self.grid.columns());
             return;
         }
+        self.note_drawn(self.grid.cursor.point.line);
         let cursor = &self.grid.cursor;
 
         trace!("Erasing chars: count={}, col={}", count, cursor.point.column);
@@ -2155,6 +2194,7 @@ impl<T: EventListener> Handler for Term<T> {
         if self.status.active() {
             return;
         }
+        self.note_drawn(self.grid.cursor.point.line);
         if !self.cursor_inside_margins() {
             return;
         }
@@ -2262,6 +2302,7 @@ impl<T: EventListener> Handler for Term<T> {
             return;
         }
         trace!("Clearing line: {mode:?}");
+        self.note_drawn(self.grid.cursor.point.line);
 
         let cursor = &self.grid.cursor;
         let bg = cursor.template.bg;
@@ -2383,6 +2424,12 @@ impl<T: EventListener> Handler for Term<T> {
         }
         trace!("Clearing screen: {mode:?}");
         match mode {
+            ansi::ClearMode::Above => self.note_drawn(Line(0)),
+            ansi::ClearMode::Below => self.note_drawn(self.grid.cursor.point.line),
+            // All: noted after `clear_viewport`, which first moves the screen into the scrollback (not overwritten).
+            ansi::ClearMode::All | ansi::ClearMode::Saved => (),
+        }
+        match mode {
             ansi::ClearMode::All => {
                 self.extra.clear();
                 self.gfx_clear(false)
@@ -2441,6 +2488,7 @@ impl<T: EventListener> Handler for Term<T> {
                     let old_offset = self.grid.display_offset();
 
                     self.grid.clear_viewport();
+                    self.note_drawn(Line(0));
 
                     // Compute number of lines scrolled by clearing the viewport.
                     let lines = self.grid.display_offset().saturating_sub(old_offset);

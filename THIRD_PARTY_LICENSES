@@ -638,8 +638,8 @@ Apache License
 ================================================================================
 Apache License 2.0
 Used by:
-  - termira-term 1.6.2
-  - termira-vte 1.6.2
+  - termira-term 1.6.3
+  - termira-vte 1.6.3
   - ab_glyph 0.2.32 (https://github.com/alexheretic/ab-glyph)
   - ab_glyph_rasterizer 0.1.10 (https://github.com/alexheretic/ab-glyph)
   - owned_ttf_parser 0.25.1 (https://github.com/alexheretic/owned-ttf-parser)
@@ -4070,32 +4070,32 @@ SOFTWARE.
 ================================================================================
 MIT License
 Used by:
-  - termira 1.6.2 (https://github.com/ITchrisDEB/termira)
-  - termira-a11y 1.6.2
-  - termira-agent 1.6.2
-  - termira-api 1.6.2
-  - termira-args 1.6.2
-  - termira-assistant 1.6.2
-  - termira-blocks 1.6.2
-  - termira-cli 1.6.2
-  - termira-config 1.6.2
-  - termira-conformance 1.6.2
-  - termira-conn 1.6.2
-  - termira-font 1.6.2
-  - termira-gfx 1.6.2
-  - termira-ipc 1.6.2
-  - termira-json 1.6.2
-  - termira-layout 1.6.2
-  - termira-mux 1.6.2
-  - termira-plugin 1.6.2
-  - termira-shell 1.6.2
-  - termira-term 1.6.2
-  - termira-tmux 1.6.2
-  - termira-toml 1.6.2
-  - termira-unicode 1.6.2
-  - termira-vte 1.6.2
-  - termira-xfer 1.6.2
-  - xtask 1.6.2
+  - termira 1.6.3 (https://github.com/ITchrisDEB/termira)
+  - termira-a11y 1.6.3
+  - termira-agent 1.6.3
+  - termira-api 1.6.3
+  - termira-args 1.6.3
+  - termira-assistant 1.6.3
+  - termira-blocks 1.6.3
+  - termira-cli 1.6.3
+  - termira-config 1.6.3
+  - termira-conformance 1.6.3
+  - termira-conn 1.6.3
+  - termira-font 1.6.3
+  - termira-gfx 1.6.3
+  - termira-ipc 1.6.3
+  - termira-json 1.6.3
+  - termira-layout 1.6.3
+  - termira-mux 1.6.3
+  - termira-plugin 1.6.3
+  - termira-shell 1.6.3
+  - termira-term 1.6.3
+  - termira-tmux 1.6.3
+  - termira-toml 1.6.3
+  - termira-unicode 1.6.3
+  - termira-vte 1.6.3
+  - termira-xfer 1.6.3
+  - xtask 1.6.3
   - block2 0.5.1 (https://github.com/madsmtm/objc2)
   - block2 0.6.2 (https://github.com/madsmtm/objc2)
   - dispatch 0.2.0 (http://github.com/SSheldon/rust-dispatch)

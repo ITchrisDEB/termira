@@ -5,6 +5,17 @@
 test, and must come with a versioned migration (`version = N` in the file, backup `NAME.bak-vN` before rewriting) and a line
 in the "Default value changes" section below. Added settings keep the previous behavior by default.
 
+## 1.6.3 (2026-12-10)
+
+Fixed:
+- **No frozen copy of a running program after a session restore.** When termira was closed while a program ran in a pane
+  (claude, vim, htop, a music player…), the saved text of that pane was its screen: restoring showed that screen, frozen and
+  without colors, above the new shell's prompt. The text is now saved up to the prompt of the running command (shell
+  integration marks, OSC 133): only the history of finished commands comes back, and a pane where the program was the first
+  command reopens empty. A program that draws over the screen in place (top, watch) overwrites the history shown above its
+  prompt: the text is cut where it started drawing, so only the history scrolled out of the screen is kept. A full-screen
+  program's alternate screen is never saved: the shell's own screen is read instead, also without shell integration.
+
 ## 1.6.2 (2026-12-10)
 
 Added:
