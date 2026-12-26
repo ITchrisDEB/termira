@@ -87,6 +87,13 @@ Download the file for your system from the [latest release](https://github.com/I
 | macOS (Apple Silicon and Intel) | `Termira-<version>.dmg` | open it and drag Termira into Applications |
 | FreeBSD 14 (amd64) | `termira-<version>-x86_64-freebsd.pkg` | `sudo pkg add ./termira-*-x86_64-freebsd.pkg` (dependencies: [`docs/FREEBSD.md`](docs/FREEBSD.md)) |
 
+**With Homebrew** (macOS and Linux), from the [termira tap](https://github.com/ITchrisDEB/homebrew-termira):
+
+```sh
+brew install ITchrisDEB/termira/termira          # command line binary, built from source
+brew install --cask ITchrisDEB/termira/termira   # macOS app
+```
+
 The macOS build is signed ad hoc, not notarized: the first time, right-click the app → **Open**.
 The AppImage needs a monospace font on the host.
 
