@@ -90,6 +90,7 @@ Download the file for your system from the [latest release](https://github.com/I
 **With Homebrew** (macOS and Linux), from the [termira tap](https://github.com/ITchrisDEB/homebrew-termira):
 
 ```sh
+brew tap ITchrisDEB/termira                      # add the tap (once)
 brew install ITchrisDEB/termira/termira          # command line binary, built from source
 brew install --cask ITchrisDEB/termira/termira   # macOS app
 xattr -dr com.apple.quarantine /Applications/Termira.app   # macOS app: once after each install or upgrade
