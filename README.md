@@ -92,6 +92,7 @@ Download the file for your system from the [latest release](https://github.com/I
 ```sh
 brew install ITchrisDEB/termira/termira          # command line binary, built from source
 brew install --cask ITchrisDEB/termira/termira   # macOS app
+xattr -dr com.apple.quarantine /Applications/Termira.app   # macOS app: once after each install or upgrade
 ```
 
 The macOS build is signed ad hoc, not notarized: the first time, right-click the app → **Open**.
