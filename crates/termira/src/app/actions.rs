@@ -199,6 +199,7 @@ impl App {
                 let cur = self.tab_bar_visible();
                 self.tab_bar_forced = Some(!cur);
             }
+            Action::ToggleStatusBar => self.toggle_status_bar(),
             Action::ToggleTitlebars => self.titlebars = !self.titlebars,
             Action::ToggleReadonly => {
                 if let Some(p) = self.panes.get_mut(&focus) {

@@ -75,3 +75,9 @@ name = "toml_json"
 path = "fuzz_targets/toml_json.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "modeles"
+path = "fuzz_targets/modeles.rs"
+test = false
+doc = false

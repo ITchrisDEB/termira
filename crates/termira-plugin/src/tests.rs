@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use crate::{Effect, Event, Limits, Runtime};
+use crate::{Effect, Event, Limits, Runtime, MAX_TEXT};
 
 fn tmp(tag: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("termira-plugin-{tag}-{}", std::process::id()));
@@ -136,6 +136,26 @@ fn fresh_fire(src: &str, ev: Event) -> (Vec<Effect>, Vec<crate::Report>) {
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let (mut rt, _, _, _d) = with(&format!("fresh{}", N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)), src, lim());
     rt.fire(&ev)
+}
+
+#[test]
+fn titles_and_status_effects() {
+    let src = "fn on_title(t) { set_title(\"T:\" + t); set_tab_title(t); set_status(\"L\", t); set_status(\"\", \"\"); }";
+    let (fx, rep) = fresh_fire(src, Event::Title("vim".into()));
+    assert!(rep.is_empty(), "{rep:?}");
+    assert_eq!(
+        fx,
+        vec![Effect::Title("T:vim".into()), Effect::TabTitle("vim".into()), Effect::Status("L".into(), "vim".into()), Effect::Status(String::new(), String::new())]
+    );
+    // Hostile characters removed and length bounded, like the badge.
+    let (fx, _) = fresh_fire("fn on_title(t) { set_title(t); set_tab_title(t); set_status(t, t); }", Event::Title("a\u{202e}b\x1b[2Jc\nd".into()));
+    assert_eq!(fx, vec![Effect::Title("ab[2Jcd".into()), Effect::TabTitle("ab[2Jcd".into()), Effect::Status("ab[2Jcd".into(), "ab[2Jcd".into())]);
+    let long = "x".repeat(2000);
+    let (fx, _) = fresh_fire("fn on_title(t) { set_status(t, t); }", Event::Title(long));
+    assert!(matches!(&fx[..], [Effect::Status(l, r)] if l.chars().count() == MAX_TEXT && r.chars().count() == MAX_TEXT));
+    // Wrong number of arguments is an error report, not a crash.
+    let (fx, rep) = fresh_fire("fn on_title(t) { set_status(t); }", Event::Title("x".into()));
+    assert!(fx.is_empty() && !rep.is_empty());
 }
 
 #[test]
@@ -286,4 +306,140 @@ fn check_reports_syntax_errors_and_handlers() {
     assert!(rt.check_source("fn on_bell( {").is_err());
     // Wrong arity: not a handler.
     assert!(rt.check_source("fn on_bell(x) {}").unwrap().is_empty());
+}
+
+#[test]
+fn new_events_reach_their_handlers_with_their_arguments() {
+    let src = r#"
+        fn on_pane_open(id) { log("open " + id); }
+        fn on_pane_close(id, code) { log("close " + id + " " + code); }
+        fn on_focus(id) { log("focus " + id); }
+        fn on_tab(i) { log("tab " + i); }
+        fn on_cwd(p) { log("cwd " + p); }
+        fn on_ssh(u, h) { log("ssh " + u + "@" + h); }
+        fn on_ssh_end() { log("ssh end"); }
+        fn on_output_line(l) { log("line " + l.len); }
+    "#;
+    let (mut rt, _, rep, _d) = with("events", src, lim());
+    assert!(rep.is_empty(), "{rep:?}");
+    let cases = [
+        (Event::PaneOpen(3), "open 3"),
+        (Event::PaneClose { id: 3, code: -1 }, "close 3 -1"),
+        (Event::Focus(4), "focus 4"),
+        (Event::Tab(2), "tab 2"),
+        (Event::Cwd("/srv".into()), "cwd /srv"),
+        (Event::Ssh { user: "root".into(), host: "prod".into() }, "ssh root@prod"),
+        (Event::SshEnd, "ssh end"),
+        (Event::OutputLine("é".repeat(5000)), "line 2048"), // 4096 bytes = 2048 two-byte characters
+    ];
+    for (ev, want) in cases {
+        assert!(rt.handles(&ev), "{ev:?}");
+        let (fx, rep) = rt.fire(&ev);
+        assert!(rep.is_empty(), "{rep:?}");
+        assert_eq!(fx, vec![Effect::Log(format!("[t] {want}"))], "{ev:?}");
+    }
+    assert_eq!(rt.list()[0].handlers.len(), 8);
+}
+
+#[test]
+fn every_handler_has_an_event_and_a_documentation_entry() {
+    use crate::{EVENTS, HANDLERS};
+    assert_eq!(HANDLERS.len(), EVENTS.len());
+    for ((h, arity), e) in HANDLERS.iter().zip(EVENTS) {
+        assert_eq!(*h, e.name);
+        assert_eq!(e.signature.matches(',').count() + usize::from(*arity > 0), *arity, "{}", e.signature);
+        let args: Vec<String> = (0..*arity).map(|i| if i == 1 && *h == "on_command_end" { "true".into() } else { "1".into() }).collect();
+        let ev = Event::parse(h, &args).unwrap();
+        assert_eq!(ev.handler(), (*h, *arity));
+    }
+    assert!(Event::parse("on_nothing", &[]).is_err());
+    assert!(Event::parse("on_focus", &[]).is_err());
+    assert!(Event::parse("on_focus", &["x".into()]).is_err());
+}
+
+#[test]
+fn every_host_function_is_documented_and_exists() {
+    let rt = Runtime::new(lim());
+    for f in crate::FUNCTIONS {
+        let call = f.signature.replace("(direction)", "(\"right\")").replace("(name)", "(\"x\")").replace("(left, right)", "(\"a\", \"b\")");
+        let call = call.replace("(message)", "(\"m\")").replace("(text)", "(\"t\")");
+        assert!(rt.check_source(&format!("fn on_bell() {{ {call}; }}")).is_ok(), "{call}");
+    }
+    let md = crate::api_markdown();
+    assert!(crate::FUNCTIONS.iter().all(|f| md.contains(f.signature)) && crate::EVENTS.iter().all(|e| md.contains(e.signature)));
+}
+
+#[test]
+fn pane_context_is_readable_during_the_call_only() {
+    let src = r#"fn on_bell() { log(pane_id() + " " + cwd() + " " + title() + " " + profile()); }"#;
+    let (mut rt, _, _, _d) = with("ctx", src, lim());
+    let ctx = crate::PaneContext { pane_id: 7, cwd: "/tmp".into(), title: "vim".into(), profile: "work".into() };
+    let (fx, rep) = rt.fire_in(&Event::Bell, &ctx, &|_| true);
+    assert!(rep.is_empty(), "{rep:?}");
+    assert_eq!(fx, vec![Effect::Log("[t] 7 /tmp vim work".into())]);
+    let (fx, _) = rt.fire(&Event::Bell);
+    assert_eq!(fx, vec![Effect::Log("[t] -1   ".into())]);
+}
+
+#[test]
+fn accept_filters_plugins_by_name() {
+    let dir = tmp("accept");
+    std::fs::write(dir.join("a.rhai"), "fn on_bell() { log(\"a\"); }").unwrap();
+    std::fs::write(dir.join("b.rhai"), "fn on_bell() { log(\"b\"); }").unwrap();
+    let mut rt = Runtime::new(lim());
+    rt.load_dir(&dir);
+    let (fx, _) = rt.fire_in(&Event::Bell, &crate::PaneContext::default(), &|n| n == "b");
+    assert_eq!(fx, vec![Effect::Log("[b] b".into())]);
+    assert!(rt.has("a") && !rt.has("c"));
+}
+
+#[test]
+fn layout_effects_are_checked_and_capped() {
+    let (fx, rep) = fresh_fire(r#"fn on_bell() { split("right"); new_tab(); set_profile("work"); open_layout("dev"); }"#, Event::Bell);
+    assert!(rep.is_empty(), "{rep:?}");
+    assert_eq!(fx, vec![Effect::Split("right".into()), Effect::NewTab, Effect::SetProfile("work".into()), Effect::OpenLayout("dev".into())]);
+    let (fx, rep) = fresh_fire(r#"fn on_bell() { split("diagonal"); }"#, Event::Bell);
+    assert!(fx.is_empty() && rep[0].message.contains("direction"), "{rep:?}");
+    let (_, rep) = fresh_fire("fn on_bell() { set_profile(\"a\u{202E}b\"); }", Event::Bell);
+    assert!(rep[0].message.contains("invalid profile name"), "{rep:?}");
+    // Per call: the fifth pane-creating call fails, the four before it are kept.
+    let (fx, rep) = fresh_fire(r#"fn on_bell() { for i in 0..10 { split("down"); } }"#, Event::Bell);
+    assert_eq!(fx.len(), crate::MAX_SPAWN_PER_CALL);
+    assert!(rep[0].message.contains("too many split"), "{rep:?}");
+    // Per minute: 4 per call, so the sixth call goes past 20 and is cut.
+    let (mut rt, _, _, _d) = with("perminute", r#"fn on_bell() { new_tab(); new_tab(); new_tab(); new_tab(); }"#, lim());
+    let mut total = 0;
+    let mut capped = false;
+    for _ in 0..6 {
+        let (fx, rep) = bell(&mut rt);
+        total += fx.len();
+        capped |= rep.iter().any(|r| r.message.contains("in a minute"));
+    }
+    assert_eq!(total, crate::MAX_SPAWN_PER_MINUTE);
+    assert!(capped);
+}
+
+#[test]
+fn run_once_returns_the_effects_without_installing_anything() {
+    let dir = tmp("runonce");
+    let f = dir.join("p.rhai");
+    std::fs::write(&f, r#"log("top"); fn on_title(t) { set_tab_title(t + "!"); }"#).unwrap();
+    let mut rt = Runtime::new(lim());
+    let fx = rt.run_once(&f, &Event::Title("vim".into()), &crate::PaneContext::default()).unwrap();
+    assert_eq!(fx, vec![Effect::Log("[p] top".into()), Effect::TabTitle("vim!".into())]);
+    assert!(rt.is_empty());
+    let e = rt.run_once(&f, &Event::Bell, &crate::PaneContext::default()).unwrap_err();
+    assert!(e.contains("does not define on_bell"), "{e}");
+}
+
+#[test]
+fn published_plugin_api_is_up_to_date() {
+    // `docs/PLUGIN_API.md` is generated (`cargo run -p xtask -- plugin-api`, or `TERMIRA_UPDATE_GOLDEN=1 cargo test -p termira-plugin`).
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("docs").join("PLUGIN_API.md");
+    let current = crate::api_markdown();
+    if std::env::var_os("TERMIRA_UPDATE_GOLDEN").is_some() {
+        std::fs::write(&path, &current).unwrap();
+    }
+    let published = std::fs::read_to_string(&path).expect("docs/PLUGIN_API.md");
+    assert_eq!(published, current, "docs/PLUGIN_API.md is stale: cargo run -p xtask -- plugin-api");
 }

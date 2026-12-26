@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use termira_config::auto_profile::{check_pattern, glob, matching, parse_rules, resolve, resolve_profile, validate_rules, AutoProfile, Context};
+use termira_config::auto_profile::{in_hours, parse_days, parse_hours, check_pattern, glob, matching, parse_rules, resolve, resolve_profile, validate_rules, AutoProfile, Context};
 use termira_config::migrate::load_file;
 use termira_config::Config;
 
@@ -18,6 +18,7 @@ fn ctx(host: Option<&str>, user: Option<&str>, cwd: Option<&str>, cmd: Option<&s
         cwd: cwd.map(Into::into),
         command: cmd.map(Into::into),
         home: Some("/home/user".into()),
+        ..Context::default()
     }
 }
 
@@ -383,4 +384,69 @@ fn parse_table(text: &str) -> termira_toml::Table {
         termira_toml::Value::Table(t) => t,
         other => panic!("table attendue, obtenu {other:?}"),
     }
+}
+
+// --- local_host, os, days, hours ------------------------------------------------------------
+
+#[test]
+fn days_and_hours_parse_and_match() {
+    assert_eq!(parse_days("mon"), Ok(0b1));
+    assert_eq!(parse_days("Monday"), Ok(0b1));
+    assert_eq!(parse_days("mon-fri"), Ok(0b1_1111));
+    assert_eq!(parse_days("fri-mon"), Ok(0b111_0001), "a range can wrap over the week-end");
+    assert!(parse_days("funday").is_err() && parse_days("mon-").is_err());
+    assert_eq!(parse_hours("08:00-18:00"), Ok((480, 1080)));
+    assert_eq!(parse_hours("22:00-06:00"), Ok((1320, 360)));
+    assert_eq!(parse_hours("00:00-24:00"), Ok((0, 1440)));
+    for bad in ["8-18", "25:00-26:00", "08:60-09:00", "08:00", "10:00-10:00", "x"] {
+        assert!(parse_hours(bad).is_err(), "{bad}");
+    }
+    assert!(in_hours(480, (480, 1080)) && in_hours(1079, (480, 1080)) && !in_hours(1080, (480, 1080)));
+    assert!(in_hours(1330, (1320, 360)) && in_hours(0, (1320, 360)) && in_hours(359, (1320, 360)) && !in_hours(360, (1320, 360)));
+}
+
+#[test]
+fn clock_and_machine_criteria_combine_with_the_others() {
+    let r = rules(r#"
+        [[auto_profile]]
+        name = "night"
+        hours = ["22:00-06:00"]
+        days = "mon-fri"
+        profile = "p"
+        [[auto_profile]]
+        name = "mac"
+        os = "macos"
+        local_host = "studio-*"
+        cwd = "~/work/**"
+        profile = "p"
+    "#);
+    assert!(r[0].uses_clock() && !r[1].uses_clock());
+    let at = |day: u8, minute: u16| Context { weekday: Some(day), minute: Some(minute), ..Context::default() };
+    assert!(r[0].matches(&at(0, 23 * 60)), "monday 23:00");
+    assert!(r[0].matches(&at(4, 5 * 60)), "friday 05:00");
+    assert!(!r[0].matches(&at(5, 23 * 60)), "saturday");
+    assert!(!r[0].matches(&at(2, 12 * 60)), "noon");
+    assert!(!r[0].matches(&Context::default()), "no clock, no match");
+    let mut c = ctx(None, None, Some("/home/user/work/a"), None);
+    c.os = Some("macos".into());
+    c.local_host = Some("Studio-1".into());
+    assert!(r[1].matches(&c), "host names ignore case");
+    c.os = Some("linux".into());
+    assert!(!r[1].matches(&c));
+}
+
+#[test]
+fn new_criteria_are_validated() {
+    let cfg = Config::parse("[profiles.p]\n").unwrap();
+    for (rule, want) in [
+        ("hours = \"8h-18h\"", "hours"),
+        ("days = \"someday\"", "days"),
+        ("os = \"[\"", "os"),
+    ] {
+        let r = rules(&format!("[[auto_profile]]\n{rule}\nprofile = \"p\"\n"));
+        let e = validate_rules(&cfg, &r).unwrap_err();
+        assert!(e.contains(want), "{e}");
+    }
+    let r = rules("[[auto_profile]]\nos = \"linux\"\nprofile = \"p\"\n");
+    assert!(validate_rules(&cfg, &r).is_ok(), "os alone is enough");
 }

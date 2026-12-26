@@ -27,6 +27,29 @@ command = "termira --socket \"$TERMIRA_SOCKET\" msg send-text --pane \"$TERMIRA_
 * The command comes from **your configuration**, never from a program's output; it goes through `sh -c`.
 * No sandbox: a plugin has your user's rights. A plugin that keeps running is not waited on (no zombie).
 
+### Tools in a pane (`terminal`)
+
+By default a plugin has no terminal. `terminal` gives it one, like kitty's kittens or zellij's floating panes:
+
+| `terminal` | The command runs in |
+|---|---|
+| `"none"` (default) | the background, with no terminal (above) |
+| `"split"` | a new pane below the focused one |
+| `"tab"` | a new tab |
+| `"float"` | a **floating pane** centred over the tab (80 % × 70 %), drawn above the tiles with an accent frame |
+
+```toml
+[[plugins]]
+name = "Processes"
+command = "htop"
+terminal = "float"
+```
+
+The pane gets the cwd and the profile of the focused pane and the same `TERMIRA_*` variables, and closes when the command
+ends. A tab has one floating pane at most (asking for a second one focuses the first and says so); a split asked while
+the floating pane has the focus splits the tile under it, and closing it gives the focus back to the tile it came from.
+Floating panes are not saved in sessions.
+
 ## Script plugins: sandboxed Rhai in the process (`[scripting]`)
 
 Besides external commands (above), termira runs **scripts inside its own process** with [Rhai](https://rhai.rs) (pure Rust, MIT OR Apache-2.0).
@@ -49,7 +72,17 @@ max_operations = 200000 # operations of one call
 | `fn on_command_end(command, ok, seconds)` | a shell command ends (OSC 133 `D`); `command` is its first line, `ok` a bool |
 | `fn on_title(title)` | a program changes the pane title |
 | `fn on_bell()` | a pane rings the bell |
-| `fn on_output_line(line)` | available in the runtime, not yet delivered by the application |
+| `fn on_output_line(line)` | a line of output is finished (not the alternate screen); cut at 4096 bytes, at most 200 lines a second per window (the next ones are skipped, never queued) |
+| `fn on_pane_open(id)` | a pane is created (tab, split, layout, restored session) |
+| `fn on_pane_close(id, exit_code)` | a pane is closed; `exit_code` is -1 when unknown |
+| `fn on_focus(id)` | another pane gets the focus |
+| `fn on_tab(index)` | another tab becomes active (1 = first) |
+| `fn on_cwd(path)` | the directory of the pane changes (OSC 7); the first report of a pane is not an event |
+| `fn on_ssh(user, host)` | the program in the foreground becomes `ssh` (`user` empty when the command line gives none) |
+| `fn on_ssh_end()` | the foreground program is no longer `ssh` |
+
+During a call, `pane_id()`, `cwd()`, `title()` and `profile()` describe the pane the event comes from (for `on_start`, the
+focused pane). The complete reference, generated from the code, is [PLUGIN_API.md](PLUGIN_API.md) (`termira plugin api`).
 
 A function with another number of parameters is not a handler. The top level of the file runs once at load, under the same limits.
 
@@ -58,12 +91,32 @@ A function with another number of parameters is not a handler. The top level of 
 | Call | Effect |
 |---|---|
 | `notify(msg)` | message in the window (toast; at most one toast every 3 s for all plugins) |
-| `run_action(name)` | one of an **allow-list** of actions, checked in the runtime and again by the application: `new-tab`, `next-tab`, `prev-tab`, `last-tab`, `focus-next/prev/up/down/left/right`, `zoom-pane`, `equalize-panes`, `font-bigger/smaller/reset`, `scroll-page-up/down`, `scroll-line-up/down`, `scroll-top/bottom`, `prev-prompt`, `next-prompt`, `block-prev`, `block-next`, `search`, `command-palette`, `toggle-tab-bar`, `toggle-fullscreen`, `copy-last-output`. Everything else (quit, close-*, paste*, reset-terminal, respawn-pane, reload/open-config, broadcast-*, read-only/passthrough, tmux-*, agent-*, send-*, export-*, and the `run:`/`spawn:`/`send:` forms) is refused |
+| `run_action(name)` | one of an **allow-list** of actions, checked in the runtime and again by the application: `new-tab`, `next-tab`, `prev-tab`, `last-tab`, `focus-next/prev/up/down/left/right`, `zoom-pane`, `equalize-panes`, `font-bigger/smaller/reset`, `scroll-page-up/down`, `scroll-line-up/down`, `scroll-top/bottom`, `prev-prompt`, `next-prompt`, `block-prev`, `block-next`, `search`, `command-palette`, `toggle-tab-bar`, `toggle-fullscreen`, `copy-last-output`, `toggle-status-bar`. Everything else (quit, close-*, paste*, reset-terminal, respawn-pane, reload/open-config, broadcast-*, read-only/passthrough, tmux-*, agent-*, send-*, export-*, and the `run:`/`spawn:`/`send:` forms) is refused |
 | `set_badge(text)` | badge of the pane that raised the event (for `on_start`, which has no pane: the focused pane); `""` removes it |
+| `set_title(text)` | title of that pane (like `msg set-title`); `""` gives back the automatic title |
+| `set_tab_title(text)` | title of that pane's tab (like `msg set-tab-title`); `""` gives back the automatic title |
+| `set_status(left, right)` | text of the status bar (`[window.status_bar]`, see [CONFIG.md](CONFIG.md)); `""` gives that side back its template |
 | `send_text(text)` | types printable text into that pane. **Control characters and invisible or direction-changing ones are refused** (no Enter, Escape or Ctrl codes; no U+2028/2029, bidi marks and overrides, zero-width characters, BOM), 4096 bytes at most: a plugin can fill a command line, never run it. `msg send-text` writes as-is (control API protected by the 0600 socket); a script gets the stricter rule |
+| `split(direction)` | splits that pane, `"right"` or `"down"`, with the profile's shell (never a command) |
+| `new_tab()` | opens a tab with the profile's shell |
+| `set_profile(name)` | gives that pane another profile of the configuration (theme, font, badge); the `[[auto_profile]]` rules apply on top again |
+| `open_layout(name)` | opens a layout of the configuration (`[layouts.NAME]`) in a new tab |
 | `log(msg)`, `print(x)`, `debug(x)` | diagnostic log (`termira --debug`); nothing is written to the terminal |
 
-`notify`, `set_badge` and `log` silently strip the same characters. A handler may make 32 host calls at most. Calls only *record* a request: the application validates and applies it afterwards.
+`notify`, `set_badge`, `set_title`, `set_tab_title`, `set_status` and `log` silently strip the same characters and keep 512 at most. A handler may make 32 host calls at most, and 4 of them that create panes (`split`, `new_tab`, `open_layout`); a plugin creates 20 panes a minute at most. An unknown profile or layout is refused and reported. Calls only *record* a request: the application validates and applies it afterwards.
+
+### Plugins attached to panes
+
+Like kitty's watchers, a plugin can follow only some panes:
+
+```toml
+[profiles.prod]
+scripts = ["prod-guard"]          # also in an [auto_profile.override]
+```
+
+`termira msg script-attach NAME [--pane ID]` attaches it to one more pane, `--detach` removes it. A plugin attached to at
+least one profile or pane gets only the events of its panes; a plugin attached nowhere gets the events of every pane, as
+before. The names are those of the `.rhai` files without the extension.
 
 ### Example plugins
 
@@ -89,6 +142,17 @@ fn on_title(title) {
 fn on_bell() { run_action("next-tab"); }
 ```
 
+```rhai
+// prod-guard.rhai: red theme on ssh to production, back on exit
+fn on_ssh(user, host) { if host.ends_with(".prod.example") { set_profile("prod"); notify(`${user}@${host}`); } }
+fn on_ssh_end() { set_profile("default"); }
+```
+
+```rhai
+// project.rhai: open the project layout when entering it
+fn on_cwd(path) { if path.ends_with("/projects/web") { open_layout("web"); } }
+```
+
 ### Security model and limits
 
 * **No access to the system**: no file, network, process, environment, module (`import`) or `eval`; the engine only has Rhai's pure standard library and the host functions above.
@@ -106,6 +170,9 @@ fn on_bell() { run_action("next-tab"); }
 
 * `termira plugin list`: plugins found, with their handlers; load errors on stderr (exit status 1).
 * `termira plugin check FILE`: compile and run the top level under the limits (exit status 2 on error).
+* `termira plugin run FILE EVENT [ARG]... [--cwd DIR] [--title T] [--profile P]`: runs one handler outside the window and
+  prints the effects it asks for, one per line (nothing is applied). Example: `termira plugin run prod-guard.rhai on_ssh root db.prod.example`.
+* `termira plugin api`: the events and host functions ([PLUGIN_API.md](PLUGIN_API.md)).
 
 Code: `crates/termira-plugin` (runtime, tests of every limit) and `crates/termira/src/app/scripting.rs` (events and effects).
 
@@ -127,7 +194,7 @@ A thin line at the chosen column (0 = none), to mark the 80 or 100 columns (idea
 
 ## Badges: `profiles.*.badge`
 
-A discreet tag in the top-right corner of the profile's panes; `{title}`, `{cwd}` and `{profile}` are replaced.
+A discreet tag in the top-right corner of the profile's panes: a template with the variables of titles (`{title}`, `{cwd}` as a full path, `{profile}`, `{git_branch}`, `{exit}`… see [CONFIG.md](CONFIG.md)).
 Difference from iTerm2: it is a badge the size of the interface, not a watermark in large letters.
 
 ## Instant Replay (`instant-replay`, `ctrl+alt+r`)

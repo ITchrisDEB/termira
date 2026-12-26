@@ -110,9 +110,21 @@ pub fn connect_and_auth(addresses: &str) -> Result<UnixStream, DbusError> {
     err(format!("connection failed ({last})"))
 }
 
-/// EXTERNAL authentication with the process uid (read via `/proc/self`).
+/// Uid of this process: owner of `/proc/self` (Linux), otherwise owner of a file it creates (FreeBSD has no
+/// `/proc` by default; this crate stays free of `unsafe` and of libc).
+pub fn own_uid() -> Result<u32, DbusError> {
+    if let Ok(m) = std::fs::metadata("/proc/self") {
+        return Ok(m.uid());
+    }
+    let path = std::env::temp_dir().join(format!(".termira-uid-{}", std::process::id()));
+    let made = std::fs::File::create(&path).and_then(|f| f.metadata());
+    let _ = std::fs::remove_file(&path);
+    made.map(|m| m.uid()).or_else(|e| err(format!("unreadable uid: {e}")))
+}
+
+/// EXTERNAL authentication with the process uid.
 pub fn auth_external(s: &mut UnixStream) -> Result<(), DbusError> {
-    let uid = std::fs::metadata("/proc/self").or_else(|e| err(format!("unreadable uid: {e}")))?.uid();
+    let uid = own_uid()?;
     let msg = format!("\0AUTH EXTERNAL {}\r\n", hex(&uid.to_string()));
     s.write_all(msg.as_bytes()).or_else(|e| err(format!("write: {e}")))?;
     let reply = read_line(s)?;

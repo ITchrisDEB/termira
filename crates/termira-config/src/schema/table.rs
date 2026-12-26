@@ -22,6 +22,8 @@ const SCROLLBAR: &[&str] = &["auto", "always", "never"];
 const PASTE: &[&str] = &["never", "multiline", "always"];
 const TRIGGER_ACTION: &[&str] = &["highlight", "notify", "run-action", "send", "title", "bell", "capture"];
 const CLOSE: &[&str] = &["always", "clean", "never"];
+const STATUS_POS: &[&str] = &["bottom", "top"];
+const PLUGIN_TERMINAL: &[&str] = &["none", "split", "tab", "float"];
 
 pub const KEYS: &[Key] = &[
     // --- File ------------------------------------------------------------
@@ -95,6 +97,15 @@ pub const KEYS: &[Key] = &[
     Key::new("window.ui_font_size", Float, Lit::Float(11.0), Window, "Font size of the interface (tabs, title bars), in points.").range(4.0, 72.0),
     Key::new("window.width", Int, Lit::Int(1000), Window, "Initial window width in pixels.").range(100.0, 16384.0),
     Key::new("window.height", Int, Lit::Int(640), Window, "Initial window height in pixels.").range(100.0, 16384.0),
+    Key::new("window.tab_title_template", Str, Lit::Str(""), Window, "Tab title template, filled for the focused pane of the tab: {title} {cwd} {command} {id} {host} {user} {git_branch} {exit} {profile} {index} {panes} {time} {date}. Empty = the title of the focused pane. A title given by hand (rename-tab, msg set-tab-title, a layout) wins."),
+    Key::new("window.status_bar.enabled", Bool, Lit::Bool(false), Window, "Show a status bar: one line of text filled from the templates below, for the focused pane."),
+    Key::new("window.status_bar.position", Enum(STATUS_POS), Lit::Str("bottom"), Window, "Where the status bar is drawn: bottom or top of the window."),
+    Key::new("window.status_bar.left", Str, Lit::Str("{cwd}"), Window, "Template of the left part of the status bar (same variables as tab_title_template; cut first when space is short)."),
+    Key::new("window.status_bar.right", Str, Lit::Str("{git_branch}  {time}"), Window, "Template of the right part of the status bar (same variables as tab_title_template)."),
+    Key::new("window.status_bar.refresh_ms", Int, Lit::Int(1000), Window, "Refresh period of the status bar in milliseconds, used only when a template shows {time}; otherwise it follows the panes.").range(250.0, 60_000.0),
+    Key::new("window.status_bar.foreground", Str, Lit::Str(""), Window, "Text colour of the status bar (#rrggbb); empty = the theme's status_bar_foreground, else derived from the theme."),
+    Key::new("window.status_bar.background", Str, Lit::Str(""), Window, "Background colour of the status bar (#rrggbb); empty = the theme's status_bar_background, else derived from the theme."),
+    Key::new("window.status_bar.on_click.*", Str, Lit::None, Window, "What a click on the text of a template variable does, per variable (git_branch = \"run:lazygit\"): an action name, run:COMMAND, spawn:COMMAND, split-right:COMMAND or split-down:COMMAND, in the focused pane's directory."),
     // --- Profiles --------------------------------------------------------
     Key::new("profiles.*.font_family", Str, Lit::Str("monospace"), Profile, "Font family."),
     Key::new("profiles.*.font_size", Float, Lit::Float(10.0), Profile, "Font size in points.").range(4.0, 200.0),
@@ -120,13 +131,13 @@ pub const KEYS: &[Key] = &[
     Key::new("profiles.*.osc52_write", Bool, Lit::Bool(true), Profile, "Allow programs to write the clipboard through OSC 52."),
     Key::new("profiles.*.osc52_read", Bool, Lit::Bool(false), Profile, "Allow programs to read the clipboard through OSC 52."),
     Key::new("profiles.*.word_chars", Str, Lit::Str("-,./?%&#:_=+@~"), Profile, "Non-alphanumeric characters considered part of a word (double-click selection)."),
-    Key::new("profiles.*.title_template", Str, Lit::Str("{title}"), Profile, "Pane title template."),
+    Key::new("profiles.*.title_template", Str, Lit::Str("{title}"), Profile, "Pane title template: {title} {cwd} {command} {id} {host} {user} {git_branch} {exit} {profile} {index} {panes} {time} {date} (see docs/CONFIG.md)."),
     Key::new("profiles.*.scroll_on_output", Bool, Lit::Bool(false), Profile, "Scroll to the bottom when output arrives."),
     Key::new("profiles.*.scroll_on_keystroke", Bool, Lit::Bool(true), Profile, "Scroll to the bottom on a key press."),
     Key::new("profiles.*.unfocused_dim", Float, Lit::Float(0.15), Profile, "Dim unfocused panes by this fraction (0 = off).").range(0.0, 1.0),
     Key::new("profiles.*.bold_is_bright", Bool, Lit::Bool(false), Profile, "Draw bold text with the bright colours."),
     Key::new("profiles.*.close_on_exit", Enum(CLOSE), Lit::Str("always"), Profile, "What happens when the child process exits."),
-    Key::new("profiles.*.badge", Str, Lit::Str(""), Profile, "Badge drawn in a corner of the pane; {title}, {cwd} and {profile} are replaced (empty = none)."),
+    Key::new("profiles.*.badge", Str, Lit::Str(""), Profile, "Badge drawn in a corner of the pane, a template with the same variables as title_template ({cwd} is the full path); empty = none."),
     Key::new("profiles.*.badge_style", Enum(BADGE), Lit::Str("tag"), Profile, "How the badge is drawn: tag (small label) or watermark (large faint text in the top-right corner)."),
     Key::new("profiles.*.padding", Float, Lit::Float(2.0), Profile, "Padding around the terminal grid, in pixels.").range(0.0, 200.0),
     Key::new("profiles.*.scrollbar", Enum(SCROLLBAR), Lit::Str("auto"), Profile, "Scrollbar visibility."),
@@ -140,6 +151,7 @@ pub const KEYS: &[Key] = &[
     Key::new("profiles.*.background_layout", Enum(LAYOUT), Lit::Str("fill"), Profile, "Placement of the background image: center, fit (inside, aspect kept), fill (cover, cropped) or tile."),
     Key::new("profiles.*.background_opacity", Float, Lit::Float(1.0), Profile, "Weight of the background image against the theme background (0 = invisible, 1 = full). Not the window transparency: that is `opacity`.").range(0.0, 1.0),
     Key::new("profiles.*.background_tint", Float, Lit::Float(0.5), Profile, "How much of the theme background is laid back over the image so text stays readable (0 = none, 1 = image hidden).").range(0.0, 1.0),
+    Key::new("profiles.*.scripts", StrList, Lit::StrList(&[]), Profile, "Script plugins (.rhai file names without .rhai) attached to the panes of this profile: they get the events of these panes only. A plugin no profile names gets the events of every pane."),
     Key::new("profiles.*.persistent", Bool, Lit::Bool(false), Profile, "Run the terminals under a keeper daemon so they survive closing the window."),
     // --- Colours ---------------------------------------------------------
     Key::new("themes.*.foreground", Color, Lit::None, Colors, "Default text colour.").req(),
@@ -152,6 +164,8 @@ pub const KEYS: &[Key] = &[
     Key::new("themes.*.background_layout", Enum(LAYOUT), Lit::None, Colors, "Placement of the theme's background image (center, fit, fill, tile)."),
     Key::new("themes.*.background_opacity", Float, Lit::None, Colors, "Weight of the theme's background image against its background colour.").range(0.0, 1.0),
     Key::new("themes.*.background_tint", Float, Lit::None, Colors, "Share of the theme background laid over the theme's image for readability.").range(0.0, 1.0),
+    Key::new("themes.*.status_bar_foreground", Color, Lit::None, Colors, "Text colour of the status bar (optional; derived from the theme when absent)."),
+    Key::new("themes.*.status_bar_background", Color, Lit::None, Colors, "Background colour of the status bar (optional; derived from the theme when absent)."),
     // --- Keys ------------------------------------------------------------
     Key::new("leader.key", Str, Lit::None, Keys, "Leader key chord, e.g. \"ctrl+a\".").req(),
     Key::new("leader.timeout_ms", Int, Lit::Int(1000), Keys, "Time allowed between the leader key and the next chord.").range(1.0, 60_000.0),
@@ -188,6 +202,7 @@ pub const KEYS: &[Key] = &[
     Key::new("plugins[].name", Str, Lit::None, Launcher, "Plugin name shown in the plugins palette.").req(),
     Key::new("plugins[].command", Str, Lit::None, Launcher, "Command run in the background through sh -c, with TERMIRA_PANE, TERMIRA_SOCKET and the pane directory.").req(),
     Key::new("plugins[].description", Str, Lit::None, Launcher, "Short description."),
+    Key::new("plugins[].terminal", Enum(PLUGIN_TERMINAL), Lit::Str("none"), Launcher, "Where the command runs: none (background, no terminal), split (a pane split from the focused one), tab (a new tab) or float (a floating pane over the tab); a terminal closes when the command ends."),
     Key::new("launch_menu[].name", Str, Lit::None, Launcher, "Entry name.").req(),
     Key::new("launch_menu[].command", Str, Lit::None, Launcher, "Command line run through sh -c.").req(),
     Key::new("launch_menu[].cwd", Str, Lit::None, Launcher, "Working directory of the entry."),
@@ -214,6 +229,10 @@ pub const KEYS: &[Key] = &[
     Key::new("auto_profile[].user", StrOrList, Lit::None, Meta, "User name glob(s)."),
     Key::new("auto_profile[].cwd", StrOrList, Lit::None, Meta, "Working directory glob(s); ~ is the home directory."),
     Key::new("auto_profile[].command", StrOrList, Lit::None, Meta, "Foreground command line glob(s)."),
+    Key::new("auto_profile[].local_host", StrOrList, Lit::None, Meta, "Name glob(s) of this machine (the local host name, not the ssh target)."),
+    Key::new("auto_profile[].os", StrOrList, Lit::None, Meta, "Operating system(s): linux, macos, freebsd (globs allowed)."),
+    Key::new("auto_profile[].days", StrOrList, Lit::None, Meta, "Days of the week: mon, tue, wed, thu, fri, sat, sun, or ranges such as mon-fri."),
+    Key::new("auto_profile[].hours", StrOrList, Lit::None, Meta, "Local time range(s) \"HH:MM-HH:MM\"; a range may cross midnight (\"22:00-06:00\"). Rechecked every minute."),
     Key::new("auto_profile[].priority", Int, Lit::Int(0), Meta, "Higher wins; ties go to the first rule in the file.").range(-1000.0, 1000.0),
     Key::new("auto_profile[].override", Any, Lit::None, Meta, "Profile fields applied on top of the selected profile."),
 ];

@@ -177,6 +177,7 @@ pane and runs the command in the new pane, right or below, in the focused pane's
 | `font-reset` | Reset the font size |
 | `toggle-fullscreen` | Toggle full screen |
 | `toggle-tab-bar` | Show/hide the tab bar |
+| `toggle-status-bar` | Show/hide the status bar ([window.status_bar]) |
 | `toggle-titlebars` | Show/hide pane title bars |
 | `toggle-readonly` | Make the focused pane read-only (ignore keyboard input) |
 | `broadcast-all` | Broadcast typed input to all panes of the window |

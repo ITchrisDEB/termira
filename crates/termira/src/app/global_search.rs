@@ -146,9 +146,35 @@ impl App {
                     _ => "closed".into(),
                 });
             }
+            // The settings window: text goes to its search field, the named keys move and change values.
+            Overlay::Settings(st) => {
+                use winit::keyboard::NamedKey as K;
+                let (named, text) = match k {
+                    GsKey::Text(t) => (None, Some(t)),
+                    GsKey::Escape => (Some(K::Escape), None),
+                    GsKey::Enter => (Some(K::Enter), None),
+                    GsKey::Down => (Some(K::ArrowDown), None),
+                    GsKey::Up => (Some(K::ArrowUp), None),
+                    GsKey::Right => (Some(K::ArrowRight), None),
+                    GsKey::Left => (Some(K::ArrowLeft), None),
+                    GsKey::PageDown => (Some(K::PageDown), None),
+                    GsKey::PageUp => (Some(K::PageUp), None),
+                    GsKey::Backspace => (Some(K::Backspace), None),
+                    GsKey::ToggleCase | GsKey::ToggleRegex => {
+                        self.overlay = Overlay::Settings(st);
+                        return Err("the settings window takes text:…, enter, escape, arrows, pageup, pagedown and backspace".into());
+                    }
+                };
+                self.settings_key(st, named, text);
+                self.request_redraw();
+                return Ok(match &self.overlay {
+                    Overlay::Settings(st) => format!("settings page={:?} query={:?} status={:?}", st.pages.get(st.page).map(|p| p.title.as_str()).unwrap_or(""), st.query, st.status),
+                    _ => "closed".into(),
+                });
+            }
             other => {
                 self.overlay = other;
-                return Err("neither the global search overlay nor the context menu is open (`msg action global-search` or `context-menu` opens one)".into());
+                return Err("neither the global search overlay, the context menu nor the settings window is open (`msg action global-search`, `context-menu` or `preferences` opens one)".into());
             }
         }
         Ok(match &self.overlay {
@@ -179,7 +205,7 @@ impl App {
             return;
         }
         for (tab, t) in self.ws.tabs.iter().enumerate() {
-            let tab_title = t.title.clone().unwrap_or_else(|| self.display_title(t.focus));
+            let tab_title = self.tab_label(t);
             for id in t.root.panes() {
                 let Some(p) = self.panes.get(&id) else { continue };
                 // Computed before locking the terminal: `display_title` locks it too (deadlock otherwise).

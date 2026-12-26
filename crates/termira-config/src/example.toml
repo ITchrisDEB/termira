@@ -18,6 +18,14 @@ pane_titlebars  = true
 separator_width = 3.0
 width           = 1000             # size of a new window, in logical pixels
 height          = 640
+tab_title_template = ""            # e.g. "{index}: {title}"; empty = title of the focused pane
+
+[window.status_bar]                # one line at the bottom or top, filled for the focused pane (off by default)
+enabled    = false
+position   = "bottom"              # bottom | top
+left       = "{cwd}"               # variables: {title} {cwd} {command} {host} {user} {git_branch} {exit}
+right      = "{git_branch}  {time}"  # {profile} {index} {panes} {id} {time} {date}
+refresh_ms = 1000                  # used only when a template shows {time}
 
 [broadcast]
 paste_confirm = "multiline"   # never | multiline | always

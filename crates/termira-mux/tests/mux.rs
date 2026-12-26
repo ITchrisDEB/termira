@@ -30,8 +30,18 @@ fn start(base: &Path) -> Daemon {
     Daemon::start(cfg).unwrap()
 }
 
+
+/// Test shell: `/bin/sh`, except where it is busybox `ash` (Alpine) and bash is installed. `ash` asks the
+/// terminal for the cursor position (`ESC[6n`) at every prompt and the daemon answers at once; a test that
+/// types the next command in the same instant races with that answer and loses the start of its line
+/// (a person never types that fast). The tests are about the daemon, not about `ash`.
+fn test_shell() -> String {
+    let busybox = std::fs::canonicalize("/bin/sh").is_ok_and(|p| p.ends_with("busybox"));
+    if busybox && std::path::Path::new("/bin/bash").exists() { "/bin/bash".into() } else { "/bin/sh".into() }
+}
+
 fn sh() -> SpawnSpec {
-    SpawnSpec { argv: vec!["/bin/sh".into()], cwd: Some("/".into()), env: vec![("PS1".into(), "$ ".into())], cols: 80, rows: 24 }
+    SpawnSpec { argv: vec![test_shell()], cwd: Some("/".into()), env: vec![("PS1".into(), "$ ".into())], cols: 80, rows: 24 }
 }
 
 fn client(base: &Path) -> Client {
@@ -389,7 +399,15 @@ fn agent_survit_a_la_fermeture_de_la_fenetre() {
     let d = start(&base);
     let bin = base.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
-    std::os::unix::fs::symlink("/bin/sleep", bin.join("claude")).unwrap();
+    // A program named `claude`: a link to `sleep`, or a script where `sleep` is busybox (Alpine), which picks its
+    // applet from the name it is called by. Both show `…/claude 60` in the process list.
+    if std::fs::canonicalize("/bin/sleep").is_ok_and(|p| p.ends_with("busybox")) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::write(bin.join("claude"), "#!/bin/sh\nsleep \"$1\"\n").unwrap();
+        std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    } else {
+        std::os::unix::fs::symlink("/bin/sleep", bin.join("claude")).unwrap();
+    }
     let c = client(&base);
     let pane = c.create_session("agent", sh()).unwrap();
     c.attach(pane, 80, 24, 100).unwrap();

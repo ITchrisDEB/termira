@@ -6,7 +6,7 @@ use super::*;
 use crate::import::value::{parse_json, Val};
 use crate::{
     BellMode, CloseOnExit, ColorMode, Config, CursorShape, HintRule, LaunchEntry, Leader, PasteConfirm, Profile, Renderer, TextEngine,
-    AccessibilityMode, BadgeStyle, DomainKind, PredictMode, PersistenceBackend, ScrollbarMode, TabBar,
+    AccessibilityMode, BadgeStyle, DomainKind, PredictMode, PersistenceBackend, ScrollbarMode, StatusBarPosition, TabBar,
 };
 use termira_layout::{LayoutSpec, Spec, TabSpec};
 use termira_toml::ToToml;
@@ -25,7 +25,7 @@ fn full_config() -> Config {
     c.launch_menu.push(LaunchEntry { name: "n".into(), command: "c".into(), cwd: Some("/".into()), profile: Some("default".into()), persistent: true });
     c.domains.push(crate::SshDomainSpec { name: "d".into(), kind: Default::default(), address: Some("h:1".into()), pin: Some("SHA256:aa".into()), client_cert: false, accept_new: false, host: "h".into(), user: Some("u".into()), port: Some(22), identity_file: Some("/k".into()), remote_command: vec!["termira".into()] });
     c.hints.rules.push(HintRule { name: "n".into(), regex: "r".into(), command: "c".into() });
-    c.plugins.push(crate::Plugin { name: "p".into(), command: "true".into(), description: Some("d".into()) });
+    c.plugins.push(crate::Plugin { name: "p".into(), command: "true".into(), description: Some("d".into()), terminal: crate::PluginTerminal::None });
     c.triggers.push(crate::TriggerRule {
         profile: Some("default".into()),
         fg: Some("#ffffff".into()),
@@ -45,8 +45,11 @@ fn full_config() -> Config {
     th.background_layout = Some(crate::BackgroundLayout::Tile);
     th.background_opacity = Some(0.5);
     th.background_tint = Some(0.25);
+    th.status_bar_foreground = Some(crate::theme::Rgb(4, 5, 6));
+    th.status_bar_background = Some(crate::theme::Rgb(7, 8, 9));
     c.themes.insert("x".into(), th);
     c.keybindings.insert("copy".into(), vec!["ctrl+c".into()]);
+    c.window.status_bar.on_click.insert("git_branch".into(), "run:lazygit".into());
     c.layouts.insert(
         "l".into(),
         LayoutSpec { description: Some("d".into()), tabs: vec![TabSpec { title: Some("t".into()), root: Some(Spec::pane()) }] },
@@ -65,6 +68,9 @@ fn flatten(v: &termira_toml::Value, path: &mut Vec<String>, out: &mut BTreeSet<S
             }
         }
         if segs.len() > 2 && segs[0] == "profiles" && segs[2] == "env" && segs.len() > 3 {
+            segs[3] = "*".into();
+        }
+        if segs.len() == 4 && segs[..3] == ["window", "status_bar", "on_click"] {
             segs[3] = "*".into();
         }
         segs.join(".")
@@ -389,6 +395,11 @@ fn enum_variants_are_complete() {
             CloseOnExit::Always | CloseOnExit::Clean | CloseOnExit::Never => {}
         }
     }
+    fn _sbpos(v: StatusBarPosition) {
+        match v {
+            StatusBarPosition::Bottom | StatusBarPosition::Top => {}
+        }
+    }
     let decl = |p: &str| -> BTreeSet<String> {
         match find(p).unwrap().kind {
             Kind::Enum(v) => v.iter().map(|s| s.to_string()).collect(),
@@ -409,6 +420,26 @@ fn enum_variants_are_complete() {
     assert_eq!(decl("profiles.*.scrollbar"), variants(&[ScrollbarMode::Auto, ScrollbarMode::Always, ScrollbarMode::Never]));
     assert_eq!(decl("broadcast.paste_confirm"), variants(&[PasteConfirm::Never, PasteConfirm::Multiline, PasteConfirm::Always]));
     assert_eq!(decl("profiles.*.close_on_exit"), variants(&[CloseOnExit::Always, CloseOnExit::Clean, CloseOnExit::Never]));
+    assert_eq!(decl("window.status_bar.position"), variants(&[StatusBarPosition::Bottom, StatusBarPosition::Top]));
+}
+
+#[test]
+fn status_bar_and_tab_template_keys() {
+    let c = Config::parse("[window]\ntab_title_template = \"{index}: {title}\"\n[window.status_bar]\nenabled = true\nposition = \"top\"\nleft = \"L\"\nright = \"R\"\nrefresh_ms = 250\n").unwrap();
+    assert_eq!(c.window.tab_title_template, "{index}: {title}");
+    let sb = &c.window.status_bar;
+    assert_eq!((sb.enabled, sb.position, sb.left.as_str(), sb.right.as_str(), sb.refresh_ms), (true, StatusBarPosition::Top, "L", "R", 250));
+    assert!(c.validate().is_ok());
+    let k = find("window.status_bar.refresh_ms").unwrap();
+    assert_eq!((k.min, k.max), (Some(250.0), Some(60_000.0)));
+    for (ms, ok) in [(249, false), (250, true), (60_000, true), (60_001, false)] {
+        let c = Config::parse(&format!("[window.status_bar]\nrefresh_ms = {ms}\n")).unwrap();
+        assert_eq!(c.validate().is_ok(), ok, "refresh_ms = {ms}");
+    }
+    // Defaults: nothing changes on screen.
+    let d = Config::default();
+    assert!(d.window.tab_title_template.is_empty() && !d.window.status_bar.enabled);
+    assert!(Config::parse("[window.status_bar]\nenabeld = true\n").is_err(), "typo rejected");
 }
 
 #[test]

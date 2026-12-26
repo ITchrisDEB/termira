@@ -42,11 +42,16 @@ fn minire() {
 }
 
 #[test]
+fn modeles_de_titres() {
+    boucle(5000, 120, fuzz::modeles);
+}
+
+#[test]
 fn corpus_de_depart_rejoue() {
     // Replays each file of the fuzz/corpus/* corpus on the matching target.
     let racine = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/corpus");
     type Cible = fn(&[u8]);
-    let cibles: [(&str, Cible); 10] = [
+    let cibles: [(&str, Cible); 11] = [
         ("parseur_vt", fuzz::parseur_vt),
         ("flux_complet", fuzz::flux_complet),
         ("osc_52_8_133", fuzz::osc_52_8_133),
@@ -57,6 +62,7 @@ fn corpus_de_depart_rejoue() {
         ("mux_cadres", fuzz::mux_cadres),
         ("graphiques", fuzz::graphiques),
         ("toml_json", fuzz::toml_json),
+        ("modeles", fuzz::modeles),
     ];
     for (nom, f) in cibles {
         let dir = racine.join(nom);

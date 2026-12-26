@@ -227,6 +227,7 @@ impl App {
                 noticed: false,
                 plugin_badge: None,
                 script_done: None,
+                script: Default::default(),
                 block_book: termira_blocks::BlockBook::new(),
                 block_sel: None,
                 replay: Default::default(),
@@ -342,7 +343,15 @@ impl App {
             }
         }
         self.mux_tree_release(id);
+        // The floating pane of a tab whose last tile closes goes with the tab.
+        let float = self.ws.find(id).and_then(|t| self.ws.tabs[t].floating).filter(|f| *f != id);
         let empty = self.ws.close_pane(id);
+        if let Some(f) = float.filter(|f| self.ws.find(*f).is_none())
+            && let Some(p) = self.panes.remove(&f)
+            && p.session.keeper_name().is_some() && !p.session.is_exited()
+        {
+            p.session.hangup();
+        }
         if empty {
             self.quit = true;
             return;
@@ -413,12 +422,8 @@ impl App {
         if let Some(t) = &p.custom_title {
             return t.clone();
         }
-        let prof_owned = self.profile_of(id);
-        let prof = &prof_owned;
-        let cwd = p.session.cwd().map(|c| c.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_else(|| "/".into())).unwrap_or_default();
-        let cmd = p.session.foreground().unwrap_or_default();
-        let title = if p.title.is_empty() { if cmd.is_empty() { cwd.clone() } else { format!("{cmd} — {cwd}") } } else { p.title.clone() };
-        prof.title_template.replace("{title}", &title).replace("{cwd}", &cwd).replace("{command}", &cmd).replace("{id}", &id.to_string())
+        let prof = self.profile_of(id);
+        self.expand_template(id, &prof.title_template, super::templates::CwdForm::Last)
     }
 
     // ---- broadcast / input -------------------------------------------------------------

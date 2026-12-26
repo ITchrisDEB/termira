@@ -214,6 +214,11 @@ impl ApplicationHandler<UserEvent> for Multi {
                     a.on_user_event(el, UserEvent::Mux);
                 }
             }
+            UserEvent::Git => {
+                for a in &mut self.apps {
+                    a.on_user_event(el, UserEvent::Git);
+                }
+            }
             UserEvent::FileDrop { surface, x, y, text } => {
                 // The window whose surface received the drop, otherwise the focused one.
                 let target = self.apps.iter().position(|a| a.wl_surface == Some(surface)).or_else(|| self.apps.iter().position(|a| a.focused)).unwrap_or(0);

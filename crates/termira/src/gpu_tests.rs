@@ -361,3 +361,55 @@ fn gpu_incremental_redraw_equals_a_full_replay() {
     let full = gpu_only(&mut e, &t);
     assert_eq!(inc.rgba, full.rgba, "incremental image differs from a full replay");
 }
+
+/// Tab bar (labels from a tab template, without numbers) and status bar, drawn by `ui` the same way as in `handler/draw.rs`.
+fn bars(f: &mut Frame, p: &mut Painter, theme: &Theme, w: i32, h: i32) {
+    let chrome = crate::ui::Chrome::from_theme(theme);
+    let tb = crate::ui::tab_bar_height(p);
+    let tabs = vec![
+        crate::ui::TabInfo { label: "1: src [main]".into(), numbered: false, activity: false },
+        crate::ui::TabInfo { label: "2: logs".into(), numbered: false, activity: true },
+    ];
+    let mut hits = Vec::new();
+    crate::ui::draw_tab_bar(f, p, &chrome, Px::new(0, 0, w, tb), &tabs, 0, None, &mut hits);
+    // Colours from the theme or the configuration, and an underlined clickable variable, like `handler/draw.rs`.
+    let (left, ls) = termira_config::template::expand_spans("{cwd} exit=1 — a long left part that gets cut", |_| Some("/home/u/projet/src".into()));
+    let (right, rs) = termira_config::template::expand_spans("{git_branch}  10:25", |_| Some("main".into()));
+    let clickable = |n: &str| n == "git_branch";
+    let view = crate::ui::StatusView {
+        left: &left,
+        right: &right,
+        left_spans: &ls,
+        right_spans: &rs,
+        fg: Some(termira_config::Rgb(0x20, 0x20, 0x20)),
+        bg: Some(termira_config::Rgb(0xe8, 0xc8, 0x70)),
+        clickable: &clickable,
+        top: false,
+    };
+    crate::ui::draw_status_bar(f, p, &chrome, Px::new(0, h - tb, w, tb), &view, &mut hits);
+}
+
+#[test]
+fn gpu_tab_and_status_bars_match_software() {
+    let Some(mut e) = env(60, 8) else { return };
+    let (w, h) = ((e.painter.cw * 60) as i32, (e.painter.ch * 8) as i32);
+    let mut sw = Frame::new(w as usize, h as usize);
+    bars(&mut sw, &mut e.painter, &e.theme, w, h);
+    let soft = Img { w: w as usize, h: h as usize, rgba: sw.pix.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8, 255]).collect() };
+    let mut gf = Frame::new(w as usize, h as usize);
+    gf.recording = true;
+    gf.cmds.clear();
+    gf.generation = e.painter.cache.generation;
+    bars(&mut gf, &mut e.painter, &e.theme, w, h);
+    gf.generation = e.painter.cache.generation;
+    let rgba = e.gpu.render_rgba(&mut gf, [0.0, 0.0, 0.0, 1.0]).expect("off-screen render");
+    let gpu = Img { w: w as usize, h: h as usize, rgba };
+    // Something is drawn in both bars on both sides.
+    let tb = crate::ui::tab_bar_height(&e.painter) as usize;
+    for img in [&soft, &gpu] {
+        let row_varies = |y: usize| (0..img.w).any(|x| img.px(x, y) != img.px(0, y));
+        assert!((0..tb).any(row_varies), "tab bar empty");
+        assert!((img.h - tb..img.h).any(row_varies), "status bar empty");
+    }
+    assert_close("bars", &soft, &gpu, MAE, BAD);
+}

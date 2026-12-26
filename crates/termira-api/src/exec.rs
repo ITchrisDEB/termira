@@ -86,6 +86,7 @@ fn pane_json(p: &PaneInfo) -> Value {
         ("profile", p.profile.as_str().into()),
         ("rules", Value::Array(p.rules.iter().map(|r| r.as_str().into()).collect())),
         ("agent", Value::from(p.agent.clone())),
+        ("tab_title", p.tab_title.as_str().into()),
     ])
 }
 
@@ -207,12 +208,16 @@ impl Executor {
         tabs.sort_unstable();
         tabs.dedup();
         let focused = panes.iter().find(|p| p.focused).map(|p| p.id);
+        // Status bar text, only when the focused pane is visible to this session and the bar is shown.
+        let status = panes.iter().find(|p| p.focused).and_then(|p| p.status.clone());
+        let status = status.map_or(Value::Null, |(l, r)| Value::object([("left", l.into()), ("right", r.into())]));
         let tools: Vec<Value> = self.policy.enabled_tools().into_iter().map(Value::from).collect();
         Ok(Outcome::data(Value::object([
             ("version", Value::from(version)),
             ("panes", Value::from(panes.len())),
             ("tabs", Value::from(tabs.len())),
             ("focused", Value::from(focused)),
+            ("status", status),
             (
                 "permissions",
                 Value::object([

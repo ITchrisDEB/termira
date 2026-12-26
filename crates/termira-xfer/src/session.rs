@@ -642,11 +642,36 @@ impl Transfer {
     }
 }
 
+/// `O_NOFOLLOW` differs between systems (this crate has no libc dependency). The Linux x86 value is `O_DIRECTORY` on
+/// FreeBSD (every file failed to open) and means nothing useful on macOS (links were followed).
+#[cfg(any(target_os = "macos", target_os = "ios", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly"))]
+const O_NOFOLLOW: i32 = 0x100;
+#[cfg(all(any(target_os = "linux", target_os = "android"), any(target_arch = "aarch64", target_arch = "arm", target_arch = "powerpc", target_arch = "powerpc64", target_arch = "m68k")))]
+const O_NOFOLLOW: i32 = 0o100000;
+#[cfg(all(any(target_os = "linux", target_os = "android"), not(any(target_arch = "aarch64", target_arch = "arm", target_arch = "powerpc", target_arch = "powerpc64", target_arch = "m68k"))))]
+const O_NOFOLLOW: i32 = 0o400000;
+
 #[cfg(unix)]
 fn open_nofollow(p: &Path) -> std::io::Result<fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
-    const O_NOFOLLOW: i32 = 0o400000;
     fs::OpenOptions::new().read(true).custom_flags(O_NOFOLLOW).open(p)
+}
+
+#[cfg(all(test, unix))]
+mod nofollow_tests {
+    use super::*;
+
+    #[test]
+    fn opens_a_file_and_refuses_a_link() {
+        let d = std::env::temp_dir().join(format!("termira-nofollow-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join("f"), b"x").unwrap();
+        std::os::unix::fs::symlink(d.join("f"), d.join("l")).unwrap();
+        assert!(open_nofollow(&d.join("f")).is_ok(), "a regular file opens");
+        assert!(open_nofollow(&d.join("l")).is_err(), "a symbolic link is refused");
+        let _ = fs::remove_dir_all(&d);
+    }
 }
 
 impl Drop for Transfer {

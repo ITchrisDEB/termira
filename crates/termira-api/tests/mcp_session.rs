@@ -186,3 +186,28 @@ fn end_to_end_over_ipc_socket() {
     assert_eq!(w.opened.len(), 2);
     assert_eq!(confirms.load(Ordering::SeqCst), 3);
 }
+
+#[test]
+fn tab_title_and_status_bar() {
+    let mut r = rig(Policy::read_only_all(), false);
+    {
+        let mut w = r.world.lock().unwrap();
+        w.panes[0].tab_title = "1: shell".into();
+        w.panes[0].status = Some(("~/src".into(), "main 10:25".into()));
+    }
+    let out = session(&mut r.server, &[&call(1, "list_panes", "{}"), &call(2, "get_state", "{}")]);
+    let panes = structured(&out[0])["panes"].as_array().unwrap();
+    assert_eq!(panes[0]["tab_title"].as_str(), Some("1: shell"));
+    let s = structured(&out[1]);
+    assert_eq!((s["status"]["left"].as_str(), s["status"]["right"].as_str()), (Some("~/src"), Some("main 10:25")));
+    // Status bar hidden: null.
+    let mut r = rig(Policy::read_only_all(), false);
+    let out = session(&mut r.server, &[&call(1, "get_state", "{}")]);
+    assert!(structured(&out[0])["status"].is_null());
+    // The focused pane hidden by the policy: its status text is not given either.
+    let p = Policy::parse(r#"{"tools":{"get_state":{"panes":["title:build"]}}}"#).unwrap();
+    let mut r = rig(p, false);
+    r.world.lock().unwrap().panes[0].status = Some(("secret".into(), "x".into()));
+    let out = session(&mut r.server, &[&call(1, "get_state", "{}")]);
+    assert!(structured(&out[0])["status"].is_null(), "{:?}", structured(&out[0]));
+}

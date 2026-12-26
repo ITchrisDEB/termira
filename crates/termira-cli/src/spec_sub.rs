@@ -74,7 +74,7 @@ fn tls_args(c: Command) -> Command {
 
 fn plugin() -> Command {
     Command::new("plugin")
-        .about("Script plugins (.rhai) of the in-process sandboxed runtime: list, check")
+        .about("Script plugins (.rhai) of the in-process sandboxed runtime: list, check, run, api")
         .subcommand_required()
         .arg_required_else_help()
         .subcommand(Command::new("list").about("List the plugins of the plugin directory with the events they handle"))
@@ -83,6 +83,19 @@ fn plugin() -> Command {
                 .about("Compile a plugin file and run its top level under the sandbox limits (exit status 2 on error)")
                 .arg(Arg::new("file").positional().required().value_name("FILE").hint(ValueHint::File).help("Plugin file to check")),
         )
+        .subcommand(
+            Command::new("run")
+                .about("Run one event handler of a plugin file outside the window and print the effects it asks for (nothing is applied)")
+                .arg(Arg::new("file").positional().required().value_name("FILE").hint(ValueHint::File).help("Plugin file"))
+                .arg(Arg::new("event").positional().required().value_name("EVENT").help("Handler to call: on_start, on_title, on_cwd... (see `termira plugin api`)"))
+                .arg(Arg::new("arg1").positional().value_name("ARG").help("First argument of the handler"))
+                .arg(Arg::new("arg2").positional().value_name("ARG").help("Second argument"))
+                .arg(Arg::new("arg3").positional().value_name("ARG").help("Third argument"))
+                .arg(Arg::new("cwd").long("cwd").value().value_name("DIR").hint(ValueHint::Dir).help("What cwd() returns during the call"))
+                .arg(Arg::new("title").long("title").value().value_name("TEXT").help("What title() returns during the call"))
+                .arg(Arg::new("profile").long("profile").value().value_name("NAME").help("What profile() returns during the call (default: default)")),
+        )
+        .subcommand(Command::new("api").about("Print the plugin API (events, host functions, limits) as Markdown"))
 }
 
 fn terminfo() -> Command {

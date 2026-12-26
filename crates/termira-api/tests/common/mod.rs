@@ -15,7 +15,7 @@ use termira_ipc::{Request, Response, Target};
 use termira_json::Value;
 
 pub fn pane(id: u64, tab: usize, title: &str, focused: bool) -> PaneInfo {
-    PaneInfo { id, tab, title: title.into(), cwd: Some("/home/u".into()), group: None, focused, size: (80, 24), running: true, profile: String::new(), rules: vec![], agent: None }
+    PaneInfo { id, tab, title: title.into(), cwd: Some("/home/u".into()), group: None, focused, size: (80, 24), running: true, profile: String::new(), rules: vec![], agent: None, tab_title: String::new(), status: None }
 }
 
 pub fn default_panes() -> Vec<PaneInfo> {

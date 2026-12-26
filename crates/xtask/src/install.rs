@@ -3,8 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+/// The binary `cargo build --release` just made: in `CARGO_TARGET_DIR` when it is set, else in `target/`.
 fn release_bin(root: &Path) -> PathBuf {
-    root.join("target/release/termira")
+    let dir = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from).map_or_else(|| root.join("target"), |d| if d.is_absolute() { d } else { root.join(d) });
+    dir.join("release").join("termira")
 }
 
 fn build(root: &Path) -> bool {
@@ -28,7 +30,7 @@ pub fn regenerate_docs(root: &Path) -> ExitCode {
     }
     let bin = release_bin(root);
     let ok = Command::new(&bin).args(["man", "--dir"]).arg(root.join("man")).status().is_ok_and(|s| s.success())
-        && ["bash", "zsh", "fish"].iter().all(|sh| run_to_file(&bin, &["completions", sh], &root.join(format!("completions/termira.{sh}"))));
+        && [("bash", "bash"), ("zsh", "zsh"), ("fish", "fish"), ("elvish", "elv")].iter().all(|(sh, ext)| run_to_file(&bin, &["completions", sh], &root.join(format!("completions/termira.{ext}"))));
     if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 

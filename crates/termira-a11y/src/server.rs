@@ -14,8 +14,7 @@ fn session_address() -> Result<String, DbusError> {
         Ok(a) if !a.is_empty() => return Ok(a),
         _ => {}
     }
-    use std::os::unix::fs::MetadataExt;
-    let uid = std::fs::metadata("/proc/self").or_else(|e| err(format!("unreadable uid: {e}")))?.uid();
+    let uid = crate::dbus::transport::own_uid()?;
     Ok(format!("unix:path=/run/user/{uid}/bus"))
 }
 

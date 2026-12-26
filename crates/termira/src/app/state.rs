@@ -45,6 +45,8 @@ pub enum UserEvent {
     /// Files or text dropped on a window (Wayland drop target, see `dnd.rs`): the window's surface, the position in surface
     /// coordinates, and the text to paste (quoted paths).
     FileDrop { surface: u32, x: f64, y: f64, text: String },
+    /// A git branch was read in the background (`{git_branch}`): redraw if it changed.
+    Git,
 }
 
 /// A line kept by a `capture` trigger.
@@ -91,6 +93,8 @@ pub struct PaneState {
     pub plugin_badge: Option<String>,
     /// Last command block already delivered to the script plugins.
     pub script_done: Option<termira_blocks::BlockId>,
+    /// What the script plugins already know of this pane (directory, ssh, output lines) and the plugins attached to it.
+    pub script: super::scripting::ScriptPane,
     /// Bookmarks, labels and notes of command blocks.
     pub block_book: termira_blocks::BlockBook,
     /// Block selected by navigation.
@@ -104,8 +108,8 @@ pub struct PaneState {
     pub auto_profile: Option<termira_config::Profile>,
     /// Labels of the rules that produced `auto_profile`.
     pub auto_matched: Vec<String>,
-    /// Last evaluated context (directory, command line) and time of the evaluation.
-    pub auto_seen: Option<(String, String)>,
+    /// Last evaluated context (directory, command line, minute when a rule uses the clock) and time of the evaluation.
+    pub auto_seen: Option<(String, String, u64)>,
     pub auto_checked: Option<Instant>,
     /// An evaluation was skipped (too close together): redo it as soon as possible.
     pub auto_pending: bool,
@@ -276,6 +280,16 @@ pub struct App {
     pub fullscreen: bool,
     pub quit: bool,
     pub tab_bar_forced: Option<bool>,
+    /// `toggle-status-bar`: shown or hidden against `window.status_bar.enabled` until the next reload changes that key.
+    pub status_forced: Option<bool>,
+    /// Text given by `msg set-status` or a script, per side; `None` = the template of the configuration. Kept across reloads.
+    pub status_set: (Option<String>, Option<String>),
+    /// Rectangle of the status bar (empty when hidden).
+    pub status_area: Px,
+    /// Text last drawn in the status bar (left, right): screen readers are told when it changes.
+    pub status_shown: (String, String),
+    /// Local minute last shown by a template using `{time}` / `{date}` (redraw when it changes).
+    pub clock_minute: u64,
     pub titlebars: bool,
     pub socket_path: PathBuf,
     pub pane_boxes: HashMap<u64, (Px, Px)>,
@@ -297,11 +311,19 @@ pub struct App {
     pub scripts: Option<termira_plugin::Runtime>,
     /// When a script plugin last showed a toast (rate limit).
     pub script_toast_at: Option<Instant>,
+    /// Window-level state of the script events (known panes, focus, output-line budget).
+    pub script_watch: super::scripting::ScriptWatch,
+    /// Git branches of the pane directories, read on a background thread (`{git_branch}` of the templates).
+    pub git: std::cell::RefCell<crate::git_head::GitBranches>,
+    /// Fixed clock for the tests of `{time}` / `{date}` (milliseconds since the epoch); `None` = the real clock.
+    pub clock_ms: Option<u64>,
     pub overlay_hits_from: usize,
     /// Engine for the `[[triggers]]` rules.
     pub triggers: super::triggers::TriggerEngine,
     /// `[[auto_profile]]` rules from the configuration.
     pub auto_rules: Vec<termira_config::auto_profile::AutoProfile>,
+    /// Minute (since the epoch) of the last clock check of the `[[auto_profile]]` rules that use `days` or `hours`.
+    pub auto_minute: u64,
     /// Agent tracking (opt-in).
     pub agents: super::agents::AgentTracker,
     /// `block-toggle-gutter`, `block-toggle-times`, `toggle-line-times`, `toggle-scrollbar`: what the window shows instead of
@@ -402,6 +424,10 @@ impl App {
         let theme = cfg.resolve_theme(cfg.profile(None), true);
         let cfg_sidebar_on = cfg.agents.enabled && cfg.agents.sidebar;
         let socket_path = cli.socket.clone().unwrap_or_else(|| termira_config::runtime_socket(&cfg.general));
+        let git_proxy = proxy.clone();
+        let git = std::cell::RefCell::new(crate::git_head::GitBranches::new(move || {
+            let _ = git_proxy.send_event(UserEvent::Git);
+        }));
         let pending_restore = if window_index != 0 && cfg.general.persistence == termira_config::PersistenceBackend::Mux { Self::mux_tree_take_pending() } else { None };
         App {
             window_index,
@@ -415,6 +441,11 @@ impl App {
             pending_restore,
             window_title: cli.title.clone(),
             tab_bar_forced: None,
+            status_forced: None,
+            status_set: (None, None),
+            status_area: Px::new(0, 0, 0, 0),
+            status_shown: Default::default(),
+            clock_minute: 0,
             titlebars: cfg.window.pane_titlebars,
             cli,
             proxy,
@@ -459,9 +490,13 @@ impl App {
             started: false,
             scripts: None,
             script_toast_at: None,
+            script_watch: Default::default(),
+            git,
+            clock_ms: None,
             overlay_hits_from: 0,
             triggers: Default::default(),
             auto_rules: Vec::new(),
+            auto_minute: 0,
             agents: Default::default(),
             gutter_forced: None,
             times_forced: None,
@@ -654,6 +689,16 @@ impl App {
         let sep = self.cfg.window.separator_width.round().max(1.0);
         let (cw, ch) = (painter.cw as i32, painter.ch as i32);
         self.tab_area = Px::new(0, 0, w, tb_h);
+        // Status bar: the whole width, at the bottom, or at the top under the tab bar.
+        let sb_h = if self.status_bar_visible() { crate::ui::tab_bar_height(painter).min((h - tb_h - 1).max(0)) } else { 0 };
+        let top = self.cfg.window.status_bar.position == termira_config::StatusBarPosition::Top;
+        self.status_area = match (sb_h, top) {
+            (0, _) => Px::new(0, 0, 0, 0),
+            (_, true) => Px::new(0, tb_h, w, sb_h),
+            (_, false) => Px::new(0, h - sb_h, w, sb_h),
+        };
+        let tb_h = if top { tb_h + sb_h } else { tb_h };
+        let h = if top { h } else { h - sb_h };
         // Agent sidebar: taken from the right of the body.
         let sw = if self.sidebar_on && self.cfg.agents.enabled { (painter.ui_cw as i32 * 30).clamp(120, (w / 3).max(120)) } else { 0 };
         self.sidebar_area = if sw > 0 { Px::new(w - sw, tb_h, sw, (h - tb_h).max(1)) } else { Px::new(0, 0, 0, 0) };

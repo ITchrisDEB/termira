@@ -18,6 +18,9 @@ const SCROLLBACK_LINES: usize = 2000;
 // Identifiers of the drawn elements (stable while the element exists, see `UiNode::id`).
 const UI_TAB_LIST: u64 = 1;
 const UI_TAB: u64 = 100;
+const UI_STATUS_BAR: u64 = 2;
+/// Clickable parts of the status bar: this id plus the index of the variable in `template::VARIABLES`.
+const UI_STATUS_ZONE: u64 = 20_000;
 const UI_OVERLAY: u64 = 10_000;
 const UI_ENTRY: u64 = 10_100;
 const UI_SUB_ENTRY: u64 = 10_600;
@@ -196,11 +199,36 @@ impl App {
                     activatable: true,
                     rect: r,
                     description: format!("{} pane(s)", t.root.count()),
-                    ..node(UI_TAB + i as u64, Some(UI_TAB_LIST), UiRole::Tab, t.title.clone().unwrap_or_else(|| self.display_title(t.focus)))
+                    ..node(UI_TAB + i as u64, Some(UI_TAB_LIST), UiRole::Tab, self.tab_label(t))
                 });
             }
             list.rect = union_rect(&rects);
             out.insert(0, list);
+        }
+        // Status bar: the text last drawn.
+        if self.status_area.h > 0 {
+            let a = self.status_area;
+            let (l, r) = &self.status_shown;
+            let text = [l.as_str(), r.as_str()].iter().filter(|t| !t.is_empty()).copied().collect::<Vec<_>>().join(" — ");
+            out.push(UiNode { rect: (a.x, a.y, a.w, a.h), ..node(UI_STATUS_BAR, None, UiRole::StatusBar, text) });
+            // Its clickable variables, as buttons named after their text.
+            let ((lt, ls), (rt, rs)) = self.status_line();
+            let mut seen = std::collections::HashSet::new();
+            for (text, spans) in [(&lt, &ls), (&rt, &rs)] {
+                for s in spans {
+                    let Some(i) = termira_config::template::VARIABLES.iter().position(|(n, _)| *n == s.name) else { continue };
+                    if !seen.insert(i) {
+                        continue;
+                    }
+                    let r = self.a11y_hit_rect(|h| *h == Hit::StatusVar(i));
+                    if r.2 == 0 {
+                        continue; // not clickable, or not shown
+                    }
+                    let label: String = text.chars().skip(s.start).take(s.end - s.start).collect();
+                    let action = self.cfg.window.status_bar.on_click.get(s.name).cloned().unwrap_or_default();
+                    out.push(UiNode { activatable: true, rect: r, description: action, ..node(UI_STATUS_ZONE + i as u64, Some(UI_STATUS_BAR), UiRole::PushButton, label) });
+                }
+            }
         }
         // The open overlay.
         match &self.overlay {
@@ -290,6 +318,10 @@ impl App {
 
     /// `Action.DoAction` from a screen reader on a drawn element: what a click would do.
     fn a11y_activate(&mut self, id: u64) {
+        if let Some((name, _)) = id.checked_sub(UI_STATUS_ZONE).and_then(|i| termira_config::template::VARIABLES.get(i as usize)) {
+            self.status_click(name);
+            return;
+        }
         if (UI_TAB..UI_OVERLAY).contains(&id) {
             let i = (id - UI_TAB) as usize;
             if i < self.ws.tabs.len() {

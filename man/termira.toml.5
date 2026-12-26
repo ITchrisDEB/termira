@@ -1,4 +1,4 @@
-.TH TERMIRA.TOML 5 "December 2026" "termira 1.6.3" "File Formats"
+.TH TERMIRA.TOML 5 "December 2026" "termira 1.7.0" "File Formats"
 .SH NAME
 termira.toml \- configuration file of termira
 .SH DESCRIPTION
@@ -143,6 +143,33 @@ integer; default 1000, range 100\-16384. Initial window width in pixels.
 .TP
 \fBwindow.height\fR
 integer; default 640, range 100\-16384. Initial window height in pixels.
+.TP
+\fBwindow.tab_title_template\fR
+string; default "". Tab title template, filled for the focused pane of the tab: {title} {cwd} {command} {id} {host} {user} {git_branch} {exit} {profile} {index} {panes} {time} {date}. Empty = the title of the focused pane. A title given by hand (rename\-tab, msg set\-tab\-title, a layout) wins.
+.TP
+\fBwindow.status_bar.enabled\fR
+bool; default false. Show a status bar: one line of text filled from the templates below, for the focused pane.
+.TP
+\fBwindow.status_bar.position\fR
+bottom | top; default "bottom". Where the status bar is drawn: bottom or top of the window.
+.TP
+\fBwindow.status_bar.left\fR
+string; default "{cwd}". Template of the left part of the status bar (same variables as tab_title_template; cut first when space is short).
+.TP
+\fBwindow.status_bar.right\fR
+string; default "{git_branch}  {time}". Template of the right part of the status bar (same variables as tab_title_template).
+.TP
+\fBwindow.status_bar.refresh_ms\fR
+integer; default 1000, range 250\-60000. Refresh period of the status bar in milliseconds, used only when a template shows {time}; otherwise it follows the panes.
+.TP
+\fBwindow.status_bar.foreground\fR
+string; default "". Text colour of the status bar (#rrggbb); empty = the theme's status_bar_foreground, else derived from the theme.
+.TP
+\fBwindow.status_bar.background\fR
+string; default "". Background colour of the status bar (#rrggbb); empty = the theme's status_bar_background, else derived from the theme.
+.TP
+\fBwindow.status_bar.on_click.*\fR
+string; default (none). What a click on the text of a template variable does, per variable (git_branch = "run:lazygit"): an action name, run:COMMAND, spawn:COMMAND, split\-right:COMMAND or split\-down:COMMAND, in the focused pane's directory.
 .SS Profiles
 .TP
 \fBprofiles.*.font_family\fR
@@ -218,7 +245,7 @@ bool; default false. Allow programs to read the clipboard through OSC 52.
 string; default "\-,./?%&#:_=+@~". Non\-alphanumeric characters considered part of a word (double\-click selection).
 .TP
 \fBprofiles.*.title_template\fR
-string; default "{title}". Pane title template.
+string; default "{title}". Pane title template: {title} {cwd} {command} {id} {host} {user} {git_branch} {exit} {profile} {index} {panes} {time} {date} (see docs/CONFIG.md).
 .TP
 \fBprofiles.*.scroll_on_output\fR
 bool; default false. Scroll to the bottom when output arrives.
@@ -236,7 +263,7 @@ bool; default false. Draw bold text with the bright colours.
 always | clean | never; default "always". What happens when the child process exits.
 .TP
 \fBprofiles.*.badge\fR
-string; default "". Badge drawn in a corner of the pane; {title}, {cwd} and {profile} are replaced (empty = none).
+string; default "". Badge drawn in a corner of the pane, a template with the same variables as title_template ({cwd} is the full path); empty = none.
 .TP
 \fBprofiles.*.badge_style\fR
 tag | watermark; default "tag". How the badge is drawn: tag (small label) or watermark (large faint text in the top\-right corner).
@@ -277,6 +304,9 @@ number; default 1.0, range 0\-1. Weight of the background image against the them
 \fBprofiles.*.background_tint\fR
 number; default 0.5, range 0\-1. How much of the theme background is laid back over the image so text stays readable (0 = none, 1 = image hidden).
 .TP
+\fBprofiles.*.scripts\fR
+list of strings; default []. Script plugins (.rhai file names without .rhai) attached to the panes of this profile: they get the events of these panes only. A plugin no profile names gets the events of every pane.
+.TP
 \fBprofiles.*.persistent\fR
 bool; default false. Run the terminals under a keeper daemon so they survive closing the window.
 .SS Colours and themes
@@ -310,6 +340,12 @@ number; default (none), range 0\-1. Weight of the theme's background image again
 .TP
 \fBthemes.*.background_tint\fR
 number; default (none), range 0\-1. Share of the theme background laid over the theme's image for readability.
+.TP
+\fBthemes.*.status_bar_foreground\fR
+colour (#rrggbb); default (none). Text colour of the status bar (optional; derived from the theme when absent).
+.TP
+\fBthemes.*.status_bar_background\fR
+colour (#rrggbb); default (none). Background colour of the status bar (optional; derived from the theme when absent).
 .SS Keys
 .TP
 \fBleader.key\fR
@@ -413,6 +449,9 @@ string; default (none). Command run in the background through sh \-c, with TERMI
 .TP
 \fBplugins[].description\fR
 string; default (none). Short description.
+.TP
+\fBplugins[].terminal\fR
+none | split | tab | float; default "none". Where the command runs: none (background, no terminal), split (a pane split from the focused one), tab (a new tab) or float (a floating pane over the tab); a terminal closes when the command ends.
 .TP
 \fBlaunch_menu[].name\fR
 string; default (none). Entry name.
@@ -545,6 +584,18 @@ string or list of strings; default (none). Working directory glob(s); ~ is the h
 \fBauto_profile[].command\fR
 string or list of strings; default (none). Foreground command line glob(s).
 .TP
+\fBauto_profile[].local_host\fR
+string or list of strings; default (none). Name glob(s) of this machine (the local host name, not the ssh target).
+.TP
+\fBauto_profile[].os\fR
+string or list of strings; default (none). Operating system(s): linux, macos, freebsd (globs allowed).
+.TP
+\fBauto_profile[].days\fR
+string or list of strings; default (none). Days of the week: mon, tue, wed, thu, fri, sat, sun, or ranges such as mon\-fri.
+.TP
+\fBauto_profile[].hours\fR
+string or list of strings; default (none). Local time range(s) "HH:MM\-HH:MM"; a range may cross midnight ("22:00\-06:00"). Rechecked every minute.
+.TP
 \fBauto_profile[].priority\fR
 integer; default 0, range \-1000\-1000. Higher wins; ties go to the first rule in the file.
 .TP
@@ -598,6 +649,7 @@ background_image = ""
 background_layout = Fill
 background_opacity = 1.0
 background_tint = 0.5
+scripts = []
 .fi
 .SH ACTIONS
 Names usable in [keybindings] and with termira msg action:
@@ -754,6 +806,9 @@ Toggle full screen
 .TP
 \fBtoggle\-tab\-bar\fR
 Show/hide the tab bar
+.TP
+\fBtoggle\-status\-bar\fR
+Show/hide the status bar ([window.status_bar])
 .TP
 \fBtoggle\-titlebars\fR
 Show/hide pane title bars

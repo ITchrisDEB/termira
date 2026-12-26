@@ -61,7 +61,8 @@ impl App {
                 .tabs
                 .iter()
                 .map(|t| TabInfo {
-                    label: t.title.clone().unwrap_or_else(|| self.display_title(t.focus)),
+                    label: self.tab_label(t),
+                    numbered: self.cfg.window.tab_title_template.is_empty(),
                     activity: t.panes().iter().any(|i| self.panes.get(i).is_some_and(|p| p.noticed)),
                 })
                 .collect();
@@ -72,6 +73,27 @@ impl App {
                 termira_ipc::BroadcastMode::Group => Some("BROADCAST GROUP".to_string()),
             };
             ui::draw_tab_bar(&mut frame, &mut painter, &chrome, self.tab_area, &tabs, self.ws.active, b.as_deref(), &mut self.hits);
+        }
+
+        // Status bar
+        if self.status_area.h > 0 {
+            let ((l, ls), (r, rs)) = self.status_line();
+            let (fg, bg) = self.status_colors(&theme);
+            let on_click = &self.cfg.window.status_bar.on_click;
+            let clickable = |n: &str| on_click.contains_key(n);
+            let view = ui::StatusView {
+                left: &l,
+                right: &r,
+                left_spans: &ls,
+                right_spans: &rs,
+                fg,
+                bg,
+                clickable: &clickable,
+                top: self.cfg.window.status_bar.position == termira_config::StatusBarPosition::Top,
+            };
+            ui::draw_status_bar(&mut frame, &mut painter, &chrome, self.status_area, &view, &mut self.hits);
+            // Kept for screen readers (published with the next accessibility snapshot).
+            self.status_shown = (l, r);
         }
 
         // Panes of the active tab.
@@ -98,9 +120,28 @@ impl App {
                 }
             }
         }
+        // Separators first: a floating pane covers them.
+        let sep = termira_config::Rgb::parse(&self.cfg.window.separator_color).unwrap_or(chrome.border);
+        for (_, r) in &self.separators {
+            frame.fill(*r, sep, 255);
+        }
+        let floating = self.ws.tabs.get(self.ws.active).and_then(|t| t.floating);
+        // Area of the floating pane with its frame: what the tiles draw on top of their content must stay under it.
+        let float_area = floating.and_then(|f| self.pane_boxes.get(&f)).map(|(t, c)| Px::new(t.x - 1, t.y - 1, c.x + c.w - t.x + 2, c.y + c.h - t.y + 2));
+        let under_float = |r: Px| float_area.is_some_and(|f| r.x < f.x + f.w && f.x < r.x + r.w && r.y < f.y + f.h && f.y < r.y + r.h);
         for id in ids {
             let Some((title_box, content)) = self.pane_boxes.get(&id).copied() else { continue };
             let Some(pane) = self.panes.get(&id) else { continue };
+            if floating == Some(id) {
+                // Opaque under the floating pane (the panes below must not show through) and a frame around it.
+                let outer = Px::new(title_box.x, title_box.y, content.x + content.w - title_box.x, content.y + content.h - title_box.y);
+                let fb = self.gutter_boxes.get(&id).map_or(outer, |g| Px::new(g.x.min(outer.x), outer.y, outer.w + (outer.x - g.x.min(outer.x)), outer.h));
+                frame.fill(fb, theme.background, 255);
+                let b = Px::new(fb.x - 1, fb.y - 1, fb.w + 2, fb.h + 2);
+                for edge in [Px::new(b.x, b.y, b.w, 1), Px::new(b.x, b.y + b.h - 1, b.w, 1), Px::new(b.x, b.y, 1, b.h), Px::new(b.x + b.w - 1, b.y, 1, b.h)] {
+                    frame.fill(edge, chrome.accent, 255);
+                }
+            }
             pane.session.take_dirty();
             let prof = self.profile_of(id);
             let pth = self.theme_for(&prof);
@@ -230,11 +271,6 @@ impl App {
                 painter.text(&mut frame, content.x + 6, content.y + content.h - painter.ui_ch as i32 - 4, " KEYBOARD SELECT: hjkl/arrows move · v/V select · y copy · / find · Esc exit ", chrome.fg, content);
             }
         }
-        // Separators
-        let sep = termira_config::Rgb::parse(&self.cfg.window.separator_color).unwrap_or(chrome.border);
-        for (_, r) in &self.separators {
-            frame.fill(*r, sep, 255);
-        }
         // Hint labels
         if let (Overlay::Hints { hints, typed }, Some(fid)) = (&self.overlay, focus)
             && let (Some((_, content)), Some(p)) = (self.pane_boxes.get(&fid), self.panes.get(&fid)) {
@@ -272,10 +308,14 @@ impl App {
             if (prof.badge.is_empty() && scripted.is_none()) || content.w < 120 {
                 continue;
             }
-            let cwd = self.panes.get(id).and_then(|p| p.session.cwd()).map(|c| c.display().to_string()).unwrap_or_default();
-            let pname = self.panes.get(id).map(|p| p.profile.clone()).unwrap_or_default();
-            let text = scripted.unwrap_or_else(|| prof.badge.clone()).replace("{title}", &self.display_title(*id)).replace("{cwd}", &cwd).replace("{profile}", &pname);
-            let text: String = text.chars().filter(|c| !c.is_control()).take(60).collect();
+            // Same variables as the titles; `{title}` stays the shown pane title (template applied), as before.
+            let shown_title = self.display_title(*id);
+            let source = scripted.unwrap_or_else(|| prof.badge.clone());
+            let text = termira_config::template::expand(&source, |n| match n {
+                "title" => Some(shown_title.clone()),
+                _ => self.template_value(*id, n, crate::app::CwdForm::Full),
+            });
+            let text: String = text.chars().take(60).collect();
             if prof.badge_style == termira_config::BadgeStyle::Watermark {
                 let th = self.theme_for(&prof);
                 render::draw_watermark(&mut frame, &mut painter, &text, *content, th.foreground.mix(th.background, 0.88));
@@ -284,6 +324,9 @@ impl App {
             let shown = painter.fit(&text, (content.w / 2).max(60));
             let w = painter.text_width(&shown) + 16;
             let r = Px::new(content.x + content.w - w - 12, content.y + 8, w, painter.ui_ch as i32 + 8);
+            if floating != Some(*id) && under_float(r) {
+                continue;
+            }
             frame.fill(r, chrome.bar_active, 190);
             painter.text(&mut frame, r.x + 8, r.y + 4, &shown, chrome.muted, r);
         }

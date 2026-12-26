@@ -170,6 +170,21 @@
             "description": "Working directory glob(s); ~ is the home directory.",
             "x-category": "File structure"
           },
+          "days": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Days of the week: mon, tue, wed, thu, fri, sat, sun, or ranges such as mon-fri.",
+            "x-category": "File structure"
+          },
           "host": {
             "anyOf": [
               {
@@ -185,9 +200,54 @@
             "description": "SSH host glob(s); a single string is accepted.",
             "x-category": "File structure"
           },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Local time range(s) \"HH:MM-HH:MM\"; a range may cross midnight (\"22:00-06:00\"). Rechecked every minute.",
+            "x-category": "File structure"
+          },
+          "local_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Name glob(s) of this machine (the local host name, not the ssh target).",
+            "x-category": "File structure"
+          },
           "name": {
             "type": "string",
             "description": "Rule label, used in diagnostics.",
+            "x-category": "File structure"
+          },
+          "os": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Operating system(s): linux, macos, freebsd (globs allowed).",
             "x-category": "File structure"
           },
           "override": {
@@ -650,6 +710,13 @@
             "type": "string",
             "description": "Plugin name shown in the plugins palette.",
             "x-category": "Launcher"
+          },
+          "terminal": {
+            "type": "string",
+            "enum": ["none", "split", "tab", "float"],
+            "description": "Where the command runs: none (background, no terminal), split (a pane split from the focused one), tab (a new tab) or float (a floating pane over the tab); a terminal closes when the command ends.",
+            "default": "none",
+            "x-category": "Launcher"
           }
         },
         "additionalProperties": false,
@@ -692,7 +759,7 @@
           },
           "badge": {
             "type": "string",
-            "description": "Badge drawn in a corner of the pane; {title}, {cwd} and {profile} are replaced (empty = none).",
+            "description": "Badge drawn in a corner of the pane, a template with the same variables as title_template ({cwd} is the full path); empty = none.",
             "default": "",
             "x-category": "Profiles"
           },
@@ -904,6 +971,15 @@
             "default": 0,
             "x-category": "Profiles"
           },
+          "scripts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Script plugins (.rhai file names without .rhai) attached to the panes of this profile: they get the events of these panes only. A plugin no profile names gets the events of every pane.",
+            "default": [],
+            "x-category": "Profiles"
+          },
           "scroll_on_keystroke": {
             "type": "boolean",
             "description": "Scroll to the bottom on a key press.",
@@ -953,7 +1029,7 @@
           },
           "title_template": {
             "type": "string",
-            "description": "Pane title template.",
+            "description": "Pane title template: {title} {cwd} {command} {id} {host} {user} {git_branch} {exit} {profile} {index} {panes} {time} {date} (see docs/CONFIG.md).",
             "default": "{title}",
             "x-category": "Profiles"
           },
@@ -1153,6 +1229,18 @@
             "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
             "description": "Selection text colour (optional).",
             "x-category": "Colours and themes"
+          },
+          "status_bar_background": {
+            "type": "string",
+            "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+            "description": "Background colour of the status bar (optional; derived from the theme when absent).",
+            "x-category": "Colours and themes"
+          },
+          "status_bar_foreground": {
+            "type": "string",
+            "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+            "description": "Text colour of the status bar (optional; derived from the theme when absent).",
+            "x-category": "Colours and themes"
           }
         },
         "additionalProperties": false,
@@ -1313,11 +1401,76 @@
           "default": "",
           "x-category": "Window"
         },
+        "status_bar": {
+          "type": "object",
+          "properties": {
+            "background": {
+              "type": "string",
+              "description": "Background colour of the status bar (#rrggbb); empty = the theme's status_bar_background, else derived from the theme.",
+              "default": "",
+              "x-category": "Window"
+            },
+            "enabled": {
+              "type": "boolean",
+              "description": "Show a status bar: one line of text filled from the templates below, for the focused pane.",
+              "default": false,
+              "x-category": "Window"
+            },
+            "foreground": {
+              "type": "string",
+              "description": "Text colour of the status bar (#rrggbb); empty = the theme's status_bar_foreground, else derived from the theme.",
+              "default": "",
+              "x-category": "Window"
+            },
+            "left": {
+              "type": "string",
+              "description": "Template of the left part of the status bar (same variables as tab_title_template; cut first when space is short).",
+              "default": "{cwd}",
+              "x-category": "Window"
+            },
+            "on_click": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "description": "What a click on the text of a template variable does, per variable (git_branch = \"run:lazygit\"): an action name, run:COMMAND, spawn:COMMAND, split-right:COMMAND or split-down:COMMAND, in the focused pane's directory.",
+                "x-category": "Window"
+              }
+            },
+            "position": {
+              "type": "string",
+              "enum": ["bottom", "top"],
+              "description": "Where the status bar is drawn: bottom or top of the window.",
+              "default": "bottom",
+              "x-category": "Window"
+            },
+            "refresh_ms": {
+              "type": "integer",
+              "minimum": 250.0,
+              "maximum": 60000.0,
+              "description": "Refresh period of the status bar in milliseconds, used only when a template shows {time}; otherwise it follows the panes.",
+              "default": 1000,
+              "x-category": "Window"
+            },
+            "right": {
+              "type": "string",
+              "description": "Template of the right part of the status bar (same variables as tab_title_template).",
+              "default": "{git_branch}  {time}",
+              "x-category": "Window"
+            }
+          },
+          "additionalProperties": false
+        },
         "tab_bar": {
           "type": "string",
           "enum": ["auto", "always", "never"],
           "description": "When the tab bar is shown; auto = two or more tabs.",
           "default": "auto",
+          "x-category": "Window"
+        },
+        "tab_title_template": {
+          "type": "string",
+          "description": "Tab title template, filled for the focused pane of the tab: {title} {cwd} {command} {id} {host} {user} {git_branch} {exit} {profile} {index} {panes} {time} {date}. Empty = the title of the focused pane. A title given by hand (rename-tab, msg set-tab-title, a layout) wins.",
+          "default": "",
           "x-category": "Window"
         },
         "text_engine": {

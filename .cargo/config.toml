@@ -1,0 +1,7 @@
+# musl (Alpine): link dynamically. A static musl binary cannot dlopen anything, so winit could not load
+# libxkbcommon (nor the GPU driver) and no window could open. glibc targets are not affected.
+[target.x86_64-unknown-linux-musl]
+rustflags = ["-C", "target-feature=-crt-static"]
+
+[target.aarch64-unknown-linux-musl]
+rustflags = ["-C", "target-feature=-crt-static"]

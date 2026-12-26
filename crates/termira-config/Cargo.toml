@@ -9,3 +9,4 @@ description = "Configuration, themes, key bindings and Terminator-config import 
 [dependencies]
 termira-toml.workspace = true
 termira-layout.workspace = true
+termira-unicode.workspace = true

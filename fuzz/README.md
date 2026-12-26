@@ -14,6 +14,7 @@ Targets (bodies in `crates/termira-conformance/src/fuzz.rs`, shared with the det
 | `mux_cadres` | multiplexer daemon frames and messages, round trip |
 | `graphiques` | Kitty command, PNG, base64 |
 | `toml_json` | TOML and JSON parsers |
+| `modeles` | title and status bar templates (template, then `\0`, then the value of every variable), kitty `tab_title_template` |
 
 `corpus/<target>/` holds a few starter seeds (also replayed by `cargo test -p termira-conformance`).
 

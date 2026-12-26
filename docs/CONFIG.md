@@ -128,11 +128,88 @@ priority = 10
 cwd = "~/work/*"
 [auto_profile.override]
 theme = "default-light"
+
+[[auto_profile]]
+name       = "office hours on the laptop"
+local_host = ["laptop-*"]        # name of this machine (gethostname)
+os         = ["linux", "freebsd"] # linux, macos, freebsd...
+days       = "mon-fri"           # mon,wed,fri / sat-sun / fri-mon (wraps)
+hours      = "08:00-18:00"       # local time; "22:00-06:00" crosses midnight
+profile    = "work"
 ```
+
+All the conditions of a rule must hold. `days` and `hours` are local time, checked again every minute (only when a rule
+uses them); the start is included, the end is not. An override can also attach script plugins (`scripts = [...]`, see
+[PLUGINS.md](PLUGINS.md)).
 
 `termira msg list` shows each pane's profile and the rules that apply to it. Limits: the host and the user are
 known only for a local terminal that launches `ssh` (not for a persistent `keeper` terminal, which does not pass the command line);
 a font override applies only to the focused pane.
+
+## Titles, tab titles and the status bar
+
+Pane titles (`title_template` of a profile), tab titles (`window.tab_title_template`), the status bar
+(`[window.status_bar]`) and badges (`badge` of a profile) are **templates**: `{name}` is replaced by the value of a
+variable, the same everywhere.
+
+| Variable | Value |
+|---|---|
+| `{title}` | title set by the program (OSC 0/2), else `command — directory`, else the directory |
+| `{cwd}` | current directory: its last component in pane and tab titles, the full path in badges and the status bar |
+| `{command}` | program running in the foreground |
+| `{id}` | pane identifier |
+| `{host}` | remote host of the foreground `ssh` command, empty otherwise |
+| `{user}` | remote user of the foreground `ssh` command, else the local user |
+| `{git_branch}` | git branch of the current directory (detached: the first 8 characters of the commit), empty outside a repository |
+| `{exit}` | exit code of the last command (needs the shell integration, OSC 133), empty when unknown |
+| `{profile}` | profile of the pane |
+| `{index}` | number of the tab, from 1 |
+| `{panes}` | number of panes in the tab |
+| `{time}` / `{date}` | local time `HH:MM` / date `YYYY-MM-DD` |
+
+An unknown name (`{nope}`) stays as written, so a typo shows. Values come from programs and repositories: control,
+invisible and direction-changing characters are removed, and a result is cut at 512 characters. `{git_branch}` reads
+`.git/HEAD` (also through the `gitdir:` file of a worktree) on a background thread, at most every 2 seconds per
+directory, and only when a shown template uses it: no `git` process, no symbolic link followed, never a pause of the window.
+
+```toml
+[window]
+tab_title_template = "{index}: {cwd} {git_branch}"   # empty (default): the title of the focused pane, numbered
+
+[window.status_bar]                # off by default
+enabled    = true
+position   = "bottom"              # bottom | top (under the tab bar)
+left       = "{user}@{host} {cwd}" # cut first, with "…", when space is short
+right      = "{git_branch}  {exit}  {time}"
+refresh_ms = 1000                  # 250 to 60000; used only when a template shows {time} or {date}
+foreground = ""                    # "#rrggbb"; empty: the theme's status_bar_foreground, else the tab bar colours
+background = ""
+
+[window.status_bar.on_click]       # variable = what a click on its text does
+git_branch = "run:lazygit"         # an action, run:, spawn:, send:, split-right:, split-down:
+cwd        = "spawn:xdg-open ."
+```
+
+- **Tab titles.** A title given by hand (`rename-tab`, `termira msg set-tab-title`, a layout, a script) wins over the
+  template; the template is filled for the focused pane of each tab. With a template the tab bar no longer adds the tab
+  number itself (use `{index}`). The same label is shown in the tab bar, the command palette, the global search and to
+  screen readers; the window title does not change (it follows the focused pane).
+- **Status bar.** One line for the whole window, for the focused pane, in the colours of the tab bar and at the height
+  of `ui_font_size` (colours: `foreground`/`background` above, else the theme's `status_bar_foreground` /
+`status_bar_background`, else the tab bar). It takes its space from the panes (also in the drop-down window and full screen, and with a zoomed
+  pane). A variable listed in `on_click` is underlined where it shows; a click on it (the cursor becomes a hand) runs
+its binding for the focused pane, with that pane's directory and `TERMIRA_*` variables. Screen readers see each one as a
+button. Elsewhere clicks do nothing; key tables and `pop` are refused in `on_click`. Action `toggle-status-bar` (no default key) shows or hides it until the file changes
+  `enabled`. No timer runs unless a shown template uses `{time}`/`{date}` (one wake-up a minute, or every `refresh_ms`)
+  or `{git_branch}` (a background read every 2 s); a frame is drawn only when the text changes. Screen readers see it
+  as a status bar whose changes are read politely.
+- **From outside.** `termira msg set-status --left TEXT --right TEXT` replaces one side or both (an empty text gives
+  the side back its template), `--clear` goes back to both templates; the text stays across configuration reloads.
+  Scripts have `set_status(left, right)`, `set_title(text)` and `set_tab_title(text)` ([PLUGINS.md](PLUGINS.md)).
+  `termira msg list --json` and the MCP tools `list_panes` / `get_state` give the tab title and the status text.
+- **Import.** kitty's `tab_title_template` is converted (`{index}`, `{title}`, `{num_windows}` → `{panes}`,
+  `{tab.active_wd}` → `{cwd}`; styling and Python expressions dropped and reported). WezTerm's `format-tab-title` and
+  `update-status` handlers are Lua code: reported as not translated, with a pointer to these options.
 
 ## Settings window (`ctrl+comma`, action `preferences`, or right click → Settings…)
 

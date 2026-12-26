@@ -10,7 +10,7 @@
 //! opacity = 0.9
 //! ```
 //!
-//! Criteria (all optional, at least one required): `host`, `user`, `cwd`, `command`. Each
+//! Criteria (all optional, at least one required): `host`, `user`, `cwd`, `command`, `local_host`, `os`, `days`, `hours`. Each
 //! accepts a string or a list (OR between patterns); a pattern prefixed with `!` excludes.
 //! Criteria of the same rule combine with AND.
 //!
@@ -53,6 +53,14 @@ pub struct AutoProfile {
     pub user: Patterns,
     pub cwd: Patterns,
     pub command: Patterns,
+    /// Name of this machine (glob).
+    pub local_host: Patterns,
+    /// `linux`, `macos`, `freebsd` (glob).
+    pub os: Patterns,
+    /// Days of the week (`mon`..`sun`, ranges `mon-fri`).
+    pub days: Patterns,
+    /// Local time ranges `HH:MM-HH:MM` (may cross midnight).
+    pub hours: Patterns,
     pub priority: i32,
     /// TOML key `override` (a reserved word in Rust).
     pub overrides: Option<termira_toml::Table>,
@@ -67,6 +75,10 @@ impl FromToml for AutoProfile {
         let user = r.field_or("user", Patterns::default())?;
         let cwd = r.field_or("cwd", Patterns::default())?;
         let command = r.field_or("command", Patterns::default())?;
+        let local_host = r.field_or("local_host", Patterns::default())?;
+        let os = r.field_or("os", Patterns::default())?;
+        let days = r.field_or("days", Patterns::default())?;
+        let hours = r.field_or("hours", Patterns::default())?;
         let priority = r.field_or::<i32>("priority", 0)?;
         let overrides = match r.raw("override") {
             None => None,
@@ -74,13 +86,18 @@ impl FromToml for AutoProfile {
             Some(other) => return Err(DecodeError::expected("a table", other).in_key("override")),
         };
         r.finish()?;
-        Ok(AutoProfile { name, profile, host, user, cwd, command, priority, overrides })
+        Ok(AutoProfile { name, profile, host, user, cwd, command, local_host, os, days, hours, priority, overrides })
     }
 }
 
 impl AutoProfile {
     pub fn label(&self, index: usize) -> String {
         self.name.clone().unwrap_or_else(|| format!("#{}", index + 1))
+    }
+
+    /// Whether the rule depends on the clock (`days` or `hours`): such rules are evaluated again every minute.
+    pub fn uses_clock(&self) -> bool {
+        !self.days.0.is_empty() || !self.hours.0.is_empty()
     }
 }
 
@@ -99,6 +116,69 @@ pub struct Context {
     pub command: Option<String>,
     /// Home directory, used to expand `~` in `cwd` patterns.
     pub home: Option<String>,
+    /// Name of this machine.
+    pub local_host: Option<String>,
+    /// Operating system (`linux`, `macos`, `freebsd`...: [`current_os`]).
+    pub os: Option<String>,
+    /// Local day of the week, 0 = Monday .. 6 = Sunday.
+    pub weekday: Option<u8>,
+    /// Local time in minutes since midnight (0..1440).
+    pub minute: Option<u16>,
+}
+
+/// Name of the operating system as `os` patterns see it (`linux`, `macos`, `freebsd`...: Rust's `std::env::consts::OS`).
+pub fn current_os() -> &'static str {
+    std::env::consts::OS
+}
+
+const DAYS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+fn day_index(s: &str) -> Option<u8> {
+    let s = s.trim().to_ascii_lowercase();
+    let s = s.get(..3)?;
+    DAYS.iter().position(|d| *d == s).map(|i| i as u8)
+}
+
+/// Days of a `days` entry (`mon`, `Monday`, `mon-fri`, `fri-mon`), as a set of bits (bit 0 = Monday).
+pub fn parse_days(s: &str) -> Result<u8, String> {
+    let (a, b) = match s.split_once('-') {
+        Some((a, b)) => (a, b),
+        None => (s, s),
+    };
+    let bad = || format!("`{s}`: a day is mon, tue, wed, thu, fri, sat or sun (or a range such as mon-fri)");
+    let (a, b) = (day_index(a).ok_or_else(bad)?, day_index(b).ok_or_else(bad)?);
+    let mut bits = 0u8;
+    let mut d = a;
+    loop {
+        bits |= 1 << d;
+        if d == b {
+            break;
+        }
+        d = (d + 1) % 7;
+    }
+    Ok(bits)
+}
+
+fn hhmm(s: &str) -> Option<u16> {
+    let (h, m) = s.trim().split_once(':')?;
+    let (h, m): (u16, u16) = (h.parse().ok()?, m.parse().ok()?);
+    (h <= 24 && m < 60 && h * 60 + m <= 1440).then_some(h * 60 + m)
+}
+
+/// A `hours` entry `HH:MM-HH:MM` as (start, end) in minutes; the end is excluded, and a start after the end crosses midnight.
+pub fn parse_hours(s: &str) -> Result<(u16, u16), String> {
+    let bad = || format!("`{s}`: write a time range as \"HH:MM-HH:MM\" (for example \"08:00-18:00\" or \"22:00-06:00\")");
+    let (a, b) = s.split_once('-').ok_or_else(bad)?;
+    let (a, b) = (hhmm(a).ok_or_else(bad)?, hhmm(b).ok_or_else(bad)?);
+    if a == b {
+        return Err(format!("`{s}`: empty time range"));
+    }
+    Ok((a, b))
+}
+
+/// Whether `minute` (since midnight) is in the range `(start, end)` of [`parse_hours`].
+pub fn in_hours(minute: u16, (start, end): (u16, u16)) -> bool {
+    if start < end { (start..end).contains(&minute) } else { minute >= start || minute < end }
 }
 
 impl Context {
@@ -438,6 +518,10 @@ impl AutoProfile {
             criterion(&self.user, ctx.user.as_deref(), false, false, home),
             criterion(&self.cwd, ctx.cwd.as_deref(), true, false, home),
             criterion(&self.command, ctx.command.as_deref(), false, false, home),
+            criterion(&self.local_host, ctx.local_host.as_deref(), false, true, home),
+            criterion(&self.os, ctx.os.as_deref(), false, true, home),
+            (!self.days.0.is_empty()).then(|| ctx.weekday.is_some_and(|d| self.days.0.iter().any(|e| parse_days(e).is_ok_and(|b| b & (1 << d) != 0)))),
+            (!self.hours.0.is_empty()).then(|| ctx.minute.is_some_and(|m| self.hours.0.iter().any(|e| parse_hours(e).is_ok_and(|r| in_hours(m, r))))),
         ];
         let mut constrained = false;
         for p in parts.into_iter().flatten() {
@@ -509,13 +593,20 @@ pub fn resolve_profile(cfg: &Config, rules: &[AutoProfile], ctx: &Context, base:
 pub fn validate_rules(cfg: &Config, rules: &[AutoProfile]) -> Result<(), String> {
     for (i, r) in rules.iter().enumerate() {
         let l = r.label(i);
-        if r.host.0.is_empty() && r.user.0.is_empty() && r.cwd.0.is_empty() && r.command.0.is_empty() {
-            return Err(format!("auto_profile {l}: needs at least one of host, user, cwd, command"));
+        let all = [&r.host, &r.user, &r.cwd, &r.command, &r.local_host, &r.os, &r.days, &r.hours];
+        if all.iter().all(|p| p.0.is_empty()) {
+            return Err(format!("auto_profile {l}: needs at least one of host, user, cwd, command, local_host, os, days, hours"));
         }
-        for (what, p) in [("host", &r.host), ("user", &r.user), ("cwd", &r.cwd), ("command", &r.command)] {
+        for (what, p) in [("host", &r.host), ("user", &r.user), ("cwd", &r.cwd), ("command", &r.command), ("local_host", &r.local_host), ("os", &r.os)] {
             for pat in &p.0 {
                 check_pattern(pat).map_err(|e| format!("auto_profile {l}: {what}: {e}"))?;
             }
+        }
+        for d in &r.days.0 {
+            parse_days(d).map_err(|e| format!("auto_profile {l}: days: {e}"))?;
+        }
+        for h in &r.hours.0 {
+            parse_hours(h).map_err(|e| format!("auto_profile {l}: hours: {e}"))?;
         }
         if r.profile.is_none() && r.overrides.is_none() {
             return Err(format!("auto_profile {l}: needs `profile` or `override`"));

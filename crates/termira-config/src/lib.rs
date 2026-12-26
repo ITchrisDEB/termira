@@ -15,6 +15,7 @@ pub mod keys;
 pub mod edit_file;
 pub mod migrate;
 pub mod schema;
+pub mod template;
 pub mod theme;
 pub mod triggers;
 
@@ -285,6 +286,9 @@ pub struct Profile {
     pub background_opacity: f32,
     /// How much of the theme background is laid back over the image, 0..=1 (readability).
     pub background_tint: f32,
+    /// Script plugins (`.rhai` file names without the extension) attached to the panes of this profile: they receive the events
+    /// of these panes only. A plugin named by no profile receives the events of every pane. Empty = none.
+    pub scripts: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -354,6 +358,7 @@ impl Default for Profile {
             background_layout: BackgroundLayout::Fill,
             background_opacity: 1.0,
             background_tint: 0.5,
+            scripts: vec![],
         }
     }
 }
@@ -390,6 +395,54 @@ pub struct Window {
     /// Initial size in pixels.
     pub width: u32,
     pub height: u32,
+    /// Tab title template (`termira_config::template` variables, for the focused pane of the tab); empty = the title of the
+    /// focused pane. A title given by hand (`rename-tab`, `msg set-tab-title`, a layout) still wins.
+    pub tab_title_template: String,
+    /// `[window.status_bar]`: one line of text at the bottom or top of the window.
+    pub status_bar: StatusBar,
+}
+
+/// Where the status bar is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StatusBarPosition {
+    #[default]
+    Bottom,
+    Top,
+}
+
+/// `[window.status_bar]`: a line of text filled from templates (same variables as the titles), off by default.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StatusBar {
+    pub enabled: bool,
+    pub position: StatusBarPosition,
+    /// Template of the left part (cut first when space is short).
+    pub left: String,
+    /// Template of the right part.
+    pub right: String,
+    /// Refresh period in milliseconds, used only when a template shows `{time}`; otherwise the bar follows events.
+    pub refresh_ms: u32,
+    /// Text colour (`#rrggbb`); empty = the theme's `status_bar_foreground`, else derived from the theme.
+    pub foreground: String,
+    /// Background colour (`#rrggbb`); empty = the theme's `status_bar_background`, else derived from the theme.
+    pub background: String,
+    /// `[window.status_bar.on_click]`: template variable -> what a click on its text does (an action name, `run:COMMAND`,
+    /// `spawn:COMMAND`, like a key binding).
+    pub on_click: BTreeMap<String, String>,
+}
+
+impl Default for StatusBar {
+    fn default() -> Self {
+        StatusBar {
+            enabled: false,
+            position: StatusBarPosition::Bottom,
+            left: "{cwd}".into(),
+            right: "{git_branch}  {time}".into(),
+            refresh_ms: 1000,
+            foreground: String::new(),
+            background: String::new(),
+            on_click: BTreeMap::new(),
+        }
+    }
 }
 
 impl Default for Window {
@@ -408,6 +461,8 @@ impl Default for Window {
             ui_font_size: 11.0,
             width: 1000,
             height: 640,
+            tab_title_template: String::new(),
+            status_bar: StatusBar::default(),
         }
     }
 }
@@ -631,6 +686,22 @@ pub struct Plugin {
     /// Command line run through `sh -c`.
     pub command: String,
     pub description: Option<String>,
+    /// Where the command runs: in the background without a terminal (`none`), or in a terminal pane that closes when it ends.
+    pub terminal: PluginTerminal,
+}
+
+/// `[[plugins]] terminal`: where a plugin command runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PluginTerminal {
+    /// In the background, without a terminal (it drives termira through `termira msg`).
+    #[default]
+    None,
+    /// In a new pane split from the focused one.
+    Split,
+    /// In a new tab.
+    Tab,
+    /// In a floating pane over the tab.
+    Float,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -812,8 +883,23 @@ impl Config {
                 }
             }
         }
-        if !self.window.separator_color.is_empty() && Rgb::parse(&self.window.separator_color).is_none() {
-            return bad(format!("window.separator_color `{}` is not a colour (use #rrggbb)", self.window.separator_color));
+        if !(250..=60_000).contains(&self.window.status_bar.refresh_ms) {
+            return bad("window.status_bar.refresh_ms must be between 250 and 60000".into());
+        }
+        for (k, v) in [("separator_color", &self.window.separator_color), ("status_bar.foreground", &self.window.status_bar.foreground), ("status_bar.background", &self.window.status_bar.background)] {
+            if !v.is_empty() && Rgb::parse(v).is_none() {
+                return bad(format!("window.{k} `{v}` is not a colour (use #rrggbb)"));
+            }
+        }
+        for (var, act) in &self.window.status_bar.on_click {
+            if !template::is_variable(var) {
+                return bad(format!("window.status_bar.on_click: `{var}` is not a template variable (see docs/CONFIG.md)"));
+            }
+            match keys::parse_binding(act) {
+                Ok(keys::Bound::Table(_) | keys::Bound::Pop) => return bad(format!("window.status_bar.on_click.{var}: key tables are for keys only")),
+                Ok(_) => {}
+                Err(e) => return bad(format!("window.status_bar.on_click.{var}: {e}")),
+            }
         }
         for (n, t) in &self.themes {
             for (k, v) in [("background_opacity", t.background_opacity), ("background_tint", t.background_tint)] {
@@ -846,6 +932,11 @@ impl Config {
         for p in &self.plugins {
             if p.name.trim().is_empty() || p.command.trim().is_empty() {
                 return bad("every [[plugins]] entry needs a name and a command".into());
+            }
+        }
+        for (n, p) in &self.profiles {
+            if let Some(s) = p.scripts.iter().find(|s| s.is_empty() || s.contains(['/', '\\']) || s.ends_with(".rhai") || s.chars().any(|c| c.is_control())) {
+                return bad(format!("profiles.{n}.scripts: `{s}` is not a plugin name (the file name without .rhai)"));
             }
         }
         for e in &self.launch_menu {
@@ -904,6 +995,8 @@ termira_toml::toml_enum!(BackgroundLayout { Center = "center", Fit = "fit", Fill
 termira_toml::toml_enum!(ScrollbarMode { Auto = "auto", Always = "always", Never = "never" });
 termira_toml::toml_enum!(PasteConfirm { Never = "never", Multiline = "multiline", Always = "always" });
 termira_toml::toml_enum!(CloseOnExit { Always = "always", Clean = "clean", Never = "never" });
+termira_toml::toml_enum!(StatusBarPosition { Bottom = "bottom", Top = "top" });
+termira_toml::toml_enum!(PluginTerminal { None = "none", Split = "split", Tab = "tab", Float = "float" });
 
 termira_toml::toml_struct_default!(Profile {
     font_family: String, font_size: f32, line_height: f32, cursor_shape: CursorShape, cursor_blink: bool,
@@ -915,12 +1008,14 @@ termira_toml::toml_struct_default!(Profile {
     close_on_exit: CloseOnExit, persistent: bool, badge: String, badge_style: BadgeStyle,
     padding: f32, scrollbar: ScrollbarMode, block_gutter: f32, block_timestamps: bool, line_timestamps: bool,
     horizontal_scroll_columns: u32, ruler_column: u32, smooth_scroll: bool,
-    background_image: String, background_layout: BackgroundLayout, background_opacity: f32, background_tint: f32,
+    background_image: String, background_layout: BackgroundLayout, background_opacity: f32, background_tint: f32, scripts: Vec<String>,
 });
 termira_toml::toml_struct_default!(Window {
     renderer: Renderer, gpu: String, text_engine: TextEngine, tab_bar: TabBar, pane_titlebars: bool, separator_width: f32, separator_color: String,
-    blur: bool, borderless: bool, shader: String, ui_font_size: f32, width: u32, height: u32,
+    blur: bool, borderless: bool, shader: String, ui_font_size: f32, width: u32, height: u32, tab_title_template: String,
+    status_bar: StatusBar,
 });
+termira_toml::toml_struct_default!(StatusBar { enabled: bool, position: StatusBarPosition, left: String, right: String, refresh_ms: u32, foreground: String, background: String, on_click: BTreeMap<String, String> });
 termira_toml::toml_struct_default!(Broadcast { paste_confirm: PasteConfirm, indicator: bool, stagger_ms: u32, dedupe_input: bool });
 termira_toml::toml_struct_default!(Session { restore: bool, restore_cwd: bool, save_scrollback: bool, autosave_secs: u32, max_saved_lines: usize });
 termira_toml::toml_struct_default!(Hints { enabled: bool, open_modifier: String, opener: String, rules: Vec<HintRule> });
@@ -929,7 +1024,7 @@ termira_toml::toml_struct_default!(Quake { height: f32, width: f32, animate: boo
 termira_toml::toml_struct_default!(Scripting { enabled: bool, dir: String, timeout_ms: u32, max_operations: u32 });
 termira_toml::toml_struct_default!(General { confirm_close: bool, socket: String, single_instance: bool, watch_config: bool, replay_snapshots: u32, accessibility: AccessibilityMode, file_transfer: bool, persistence: PersistenceBackend, file_transfer_password: String, share: bool, share_max_ttl_secs: u32, share_max_guests: u32, share_history_lines: u32, predict: PredictMode, roam_heartbeat_secs: u32, roam_timeout_secs: u32, mux_tls_listen: String, mux_tls_allow_clients: Vec<String> });
 termira_toml::toml_struct!(Leader { key: String, timeout_ms: u32 = 1000 });
-termira_toml::toml_struct!(Plugin { name: String, command: String, description: Option<String> });
+termira_toml::toml_struct!(Plugin { name: String, command: String, description: Option<String>, terminal: PluginTerminal = PluginTerminal::None });
 termira_toml::toml_struct!(LaunchEntry {
     name: String, command: String, cwd: Option<String>, profile: Option<String>, persistent: bool = false,
 });

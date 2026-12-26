@@ -50,14 +50,14 @@ pub fn definition(name: &str) -> Option<Value> {
         "list_panes" => tool(
             "list_panes",
             "List panes",
-            "Lists the visible panes (id, tab, title, directory, group, size, focus).",
+            "Lists the visible panes (id, tab, title, tab title, directory, group, size, focus).",
             schema(vec![], &[]),
             true,
         ),
         "get_state" => tool(
             "get_state",
             "Terminal state",
-            "Terminal version, number of panes and tabs, focused pane, rights granted to this session.",
+            "Terminal version, number of panes and tabs, focused pane, status bar text (null when hidden), rights granted to this session.",
             schema(vec![], &[]),
             true,
         ),

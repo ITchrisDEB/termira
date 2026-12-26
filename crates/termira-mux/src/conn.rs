@@ -23,7 +23,7 @@ use crate::state::SessionNode;
 const QUEUE: usize = 1024;
 
 /// UID of the process at the other end of the socket (SO_PEERCRED).
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
 fn peer_uid(s: &UnixStream) -> io::Result<u32> {
     use std::os::fd::AsRawFd;
     let mut cred = libc::ucred { pid: 0, uid: 0, gid: 0 };
@@ -36,8 +36,8 @@ fn peer_uid(s: &UnixStream) -> io::Result<u32> {
     Ok(cred.uid)
 }
 
-/// UID of the peer on macOS: `getpeereid`. Written, not run on a Mac.
-#[cfg(target_os = "macos")]
+/// UID of the peer on macOS and FreeBSD: `getpeereid`.
+#[cfg(any(target_os = "macos", target_os = "freebsd"))]
 fn peer_uid(s: &UnixStream) -> io::Result<u32> {
     use std::os::fd::AsRawFd;
     let (mut uid, mut gid): (libc::uid_t, libc::gid_t) = (0, 0);

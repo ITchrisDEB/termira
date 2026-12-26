@@ -15,7 +15,7 @@ impl App {
         if !self.cfg.agents.command_done_notify {
             return;
         }
-        let visible = self.focused && self.ws.tabs.get(self.ws.active).is_some_and(|t| t.root.contains(id));
+        let visible = self.focused && self.ws.tabs.get(self.ws.active).is_some_and(|t| t.contains(id));
         if visible {
             return;
         }

@@ -14,9 +14,9 @@ use termira_term::session::{PaneEvent, SessionOptions, Sink, ThemeColors};
 fn pty_pair() -> (std::fs::File, String, OwnedFd) {
     let (mut m, mut s) = (-1, -1);
     // SAFETY: openpty fills two descriptors; the pointers are valid for the call.
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
     let r = unsafe { libc::openpty(&mut m, &mut s, std::ptr::null_mut(), std::ptr::null(), std::ptr::null()) };
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "freebsd"))]
     let r = unsafe { libc::openpty(&mut m, &mut s, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut()) };
     assert_eq!(r, 0, "openpty");
     // ttyname_r (rather than ttyname: shared static buffer, race between parallel tests).

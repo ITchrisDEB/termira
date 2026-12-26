@@ -8,3 +8,4 @@ description = "Rust development tools: vendored-code check, man pages, installat
 
 [dependencies]
 termira-config.workspace = true
+termira-plugin.workspace = true

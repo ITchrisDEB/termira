@@ -282,31 +282,68 @@ pub struct Tab {
     pub zoomed: Option<PaneId>,
     #[serde(default)]
     pub title: Option<String>,
+    /// Floating pane drawn over the tiled ones (a tool started by a `[[plugins]] terminal = "float"` entry). Not saved: it
+    /// ends with its program.
+    #[serde(skip)]
+    pub floating: Option<PaneId>,
+    /// Tile focused when the floating pane opened: it gets the focus back when the floating pane closes, and is the one split
+    /// while the floating pane has the focus.
+    #[serde(skip)]
+    pub floating_from: Option<PaneId>,
 }
+
+/// Share of the tab area a floating pane takes, in width and in height (centred, like zellij's floating panes).
+pub const FLOAT_SIZE: (f32, f32) = (0.8, 0.7);
 
 impl Tab {
     pub fn new(id: PaneId) -> Self {
-        Tab { root: Node::pane(id), focus: id, zoomed: None, title: None }
+        Tab { root: Node::pane(id), focus: id, zoomed: None, title: None, floating: None, floating_from: None }
     }
 
     pub fn from_node(root: Node) -> Self {
         let focus = root.panes()[0];
-        Tab { root, focus, zoomed: None, title: None }
+        Tab { root, focus, zoomed: None, title: None, floating: None, floating_from: None }
     }
 
+    /// The panes of the tab: the tiled ones, then the floating one.
     pub fn panes(&self) -> Vec<PaneId> {
-        self.root.panes()
+        let mut v = self.root.panes();
+        v.extend(self.floating);
+        v
     }
 
-    /// Visible pane rectangles (only the zoomed pane when zoomed).
-    pub fn rects(&self, area: Rect, sep: f32) -> Vec<(PaneId, Rect)> {
-        if let Some(z) = self.zoomed {
-            if self.root.contains(z) {
-                return vec![(z, area)];
-            }
+    /// Whether `id` is a pane of this tab (tiled or floating).
+    pub fn contains(&self, id: PaneId) -> bool {
+        self.root.contains(id) || self.floating == Some(id)
+    }
+
+    /// Rectangle of the floating pane in `area`: centred, [`FLOAT_SIZE`] of it.
+    pub fn float_rect(area: Rect) -> Rect {
+        let (w, h) = (area.w * FLOAT_SIZE.0, area.h * FLOAT_SIZE.1);
+        Rect::new((area.x + (area.w - w) / 2.0).round(), (area.y + (area.h - h) / 2.0).round(), w.round(), h.round())
+    }
+
+    /// Puts `id` as the floating pane of the tab and focuses it; false when the tab already has one.
+    pub fn set_floating(&mut self, id: PaneId) -> bool {
+        if self.floating.is_some() || self.root.contains(id) {
+            return false;
         }
+        self.floating = Some(id);
+        self.floating_from = Some(self.focus);
+        self.focus = id;
+        true
+    }
+
+    /// Visible pane rectangles (only the zoomed pane when zoomed); the floating pane comes last, over the others.
+    pub fn rects(&self, area: Rect, sep: f32) -> Vec<(PaneId, Rect)> {
         let mut out = Vec::new();
-        self.root.layout(area, sep, &mut out);
+        match self.zoomed.filter(|z| self.root.contains(*z)) {
+            Some(z) => out.push((z, area)),
+            None => self.root.layout(area, sep, &mut out),
+        }
+        if let Some(f) = self.floating {
+            out.push((f, Tab::float_rect(area)));
+        }
         out
     }
 
@@ -322,7 +359,16 @@ impl Tab {
         self.split_ratio(target, o, new_id, before, 0.5)
     }
 
+    /// The tile to use for `id`: itself, or for the floating pane the tile it was opened from.
+    pub fn tile_of(&self, id: PaneId) -> PaneId {
+        match self.floating_from {
+            Some(from) if self.floating == Some(id) && self.root.contains(from) => from,
+            _ => id,
+        }
+    }
+
     pub fn split_ratio(&mut self, target: PaneId, o: Orientation, new_id: PaneId, before: bool, ratio: f32) -> bool {
+        let target = self.tile_of(target);
         if !self.root.contains(target) {
             return false;
         }
@@ -338,6 +384,14 @@ impl Tab {
 
     /// Close a pane. Returns `false` if it is the last pane (close the tab instead).
     pub fn close(&mut self, target: PaneId) -> bool {
+        if self.floating == Some(target) {
+            let from = self.floating_from.take().filter(|f| self.root.contains(*f));
+            self.floating = None;
+            if self.focus == target {
+                self.focus = from.unwrap_or_else(|| self.root.panes()[0]);
+            }
+            return true;
+        }
         if self.root.count() <= 1 || !self.root.contains(target) {
             return false;
         }
@@ -361,7 +415,7 @@ impl Tab {
         let i = order.iter().position(|p| *p == self.focus).unwrap_or(0);
         let n = order.len();
         self.focus = order[if forward { (i + 1) % n } else { (i + n - 1) % n }];
-        if self.zoomed.is_some() {
+        if self.zoomed.is_some() && self.root.contains(self.focus) {
             self.zoomed = Some(self.focus);
         }
     }
@@ -576,7 +630,7 @@ impl Workspace {
     /// Close a pane anywhere; removes its tab when it was the last one.
     /// Returns true if the workspace is now empty.
     pub fn close_pane(&mut self, id: PaneId) -> bool {
-        if let Some(i) = self.tabs.iter().position(|t| t.root.contains(id)) {
+        if let Some(i) = self.tabs.iter().position(|t| t.contains(id)) {
             if !self.tabs[i].close(id) {
                 self.close_tab(i);
             }
@@ -585,11 +639,22 @@ impl Workspace {
     }
 
     pub fn find(&self, id: PaneId) -> Option<usize> {
-        self.tabs.iter().position(|t| t.root.contains(id))
+        self.tabs.iter().position(|t| t.contains(id))
     }
 
     pub fn all_panes(&self) -> Vec<PaneId> {
         self.tabs.iter().flat_map(|t| t.panes()).collect()
+    }
+
+    /// A copy without the floating panes (what a saved session keeps): a tab focused on its floating pane gets its first tile.
+    pub fn without_floating(&self) -> Workspace {
+        let mut w = self.clone();
+        for t in &mut w.tabs {
+            if t.floating.take().is_some_and(|f| f == t.focus) {
+                t.focus = t.root.panes()[0];
+            }
+        }
+        w
     }
 
     /// Fix the allocator and active index after loading a saved workspace.
@@ -886,5 +951,30 @@ mod tests {
         t.equalize();
         let r = t.rects(AREA, 0.0);
         assert!((r[0].1.w - 1000.0 / 3.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn floating_pane_sits_over_the_tiles_and_closes_alone() {
+        let mut ws = Workspace::empty();
+        let a = ws.new_tab();
+        let f = ws.alloc();
+        assert!(ws.tabs[0].set_floating(f));
+        let other = ws.alloc();
+        assert!(!ws.tabs[0].set_floating(other), "one floating pane per tab");
+        assert_eq!(ws.tabs[0].focus, f);
+        assert_eq!(ws.tabs[0].panes(), vec![a, f]);
+        assert_eq!(ws.find(f), Some(0));
+        let r = ws.tabs[0].rects(Rect::new(0.0, 0.0, 1000.0, 600.0), 2.0);
+        assert_eq!(r.len(), 2);
+        assert_eq!(r[1], (f, Rect::new(100.0, 90.0, 800.0, 420.0)), "centred, last");
+        let saved = ws.without_floating();
+        assert_eq!((saved.tabs[0].floating, saved.tabs[0].focus), (None, a));
+        let b = ws.alloc();
+        assert!(ws.tabs[0].split(f, Orientation::Vertical, b, false), "splitting the floating pane splits the tile under it");
+        assert_eq!(ws.tabs[0].panes(), vec![a, b, f]);
+        ws.tabs[0].focus = f;
+        assert!(!ws.close_pane(f), "the tab stays");
+        assert_eq!((ws.tabs[0].floating, ws.tabs[0].focus), (None, a), "the focus goes back to the tile it came from");
+        assert_eq!(ws.tabs[0].panes(), vec![a, b]);
     }
 }

@@ -189,14 +189,16 @@ pub fn inner(root: &Path, args: &[String]) -> ExitCode {
         std::thread::sleep(Duration::from_millis(100));
     }
     let mut app = isolated(&o.bin, life);
-    app.env("XDG_RUNTIME_DIR", &rt).env("WAYLAND_DISPLAY", SOCKET).env_remove("DISPLAY").arg("--socket").arg(&sock);
+    app.env("XDG_RUNTIME_DIR", &rt).env("WAYLAND_DISPLAY", SOCKET).env_remove("DISPLAY").env_remove("TERMIRA_PANE").env_remove("TERMIRA_SOCKET").arg("--socket").arg(&sock);
     if let Some(c) = &o.config {
         app.arg("--config").arg(c);
     }
     for (k, v) in &o.env {
         app.env(k, v);
     }
-    match app.args(&o.app_args).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+    // `<prefix>-app.log` keeps the terminal's messages (with `-d`: the renderer actually used).
+    let log = std::fs::File::create(format!("{}-app.log", o.prefix.display())).map(Stdio::from).unwrap_or_else(|_| Stdio::null());
+    match app.args(&o.app_args).stdout(Stdio::null()).stderr(log).spawn() {
         Ok(a) => guard.0.push(a),
         Err(e) => {
             eprintln!("xtask shot: cannot start {} ({e})", o.bin.display());
@@ -212,7 +214,8 @@ pub fn inner(root: &Path, args: &[String]) -> ExitCode {
             "msg" => {
                 // Arguments separated by `|` (the text to send may contain spaces).
                 let words: Vec<&str> = arg.split('|').collect();
-                let _ = Command::new(&o.bin).arg("--socket").arg(&sock).arg("msg").args(words).stdin(Stdio::null()).stdout(Stdio::inherit()).stderr(Stdio::inherit()).status();
+                // Launched from inside a termira pane, the variables of that real session would pick its pane ids.
+                let _ = Command::new(&o.bin).env_remove("TERMIRA_PANE").env_remove("TERMIRA_SOCKET").arg("--socket").arg(&sock).arg("msg").args(words).stdin(Stdio::null()).stdout(Stdio::inherit()).stderr(Stdio::inherit()).status();
                 std::thread::sleep(Duration::from_millis(500));
             }
             "shot" => {

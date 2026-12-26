@@ -6,24 +6,20 @@ use std::time::Instant;
 
 use rhai::{Dynamic, Engine, EvalAltResult};
 
-use crate::{Effect, Limits, MAX_EFFECTS, MAX_SEND, MAX_TEXT};
+use crate::{Effect, Limits, MAX_EFFECTS, MAX_SEND, MAX_SPAWN_PER_CALL, MAX_TEXT, PaneContext};
 
-/// Effects recorded during one call, and the deadline of that call.
+/// Effects recorded during one call, the deadline of that call and the pane it runs for (read by `pane_id()`, `cwd()`...).
 #[derive(Clone, Default)]
 pub(crate) struct Shared {
     pub effects: Rc<RefCell<Vec<Effect>>>,
     pub deadline: Rc<Cell<Option<Instant>>>,
+    pub ctx: Rc<RefCell<PaneContext>>,
 }
 
 type Res = Result<(), Box<EvalAltResult>>;
 
-/// Characters a plugin can never put into a message, badge, log line or typed text: control characters, and the invisible or
-/// direction-changing ones (line/paragraph separators, bidi marks and overrides, zero-width, BOM, soft hyphen, tag characters) that
-/// make a text show something other than what it is.
-pub fn is_hostile(c: char) -> bool {
-    c.is_control()
-        || matches!(c, '\u{AD}' | '\u{61C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}' | '\u{E0000}'..='\u{E007F}')
-}
+/// Characters a plugin can never put into a message, badge, log line or typed text (shared rule, see `termira_unicode::is_hostile`).
+pub use termira_unicode::is_hostile;
 
 fn clip(s: &str) -> String {
     s.chars().filter(|c| !is_hostile(*c)).take(MAX_TEXT).collect()
@@ -35,7 +31,7 @@ pub const ALLOWED_ACTIONS: &[&str] = &[
     "new-tab", "next-tab", "prev-tab", "last-tab", "focus-next", "focus-prev", "focus-up", "focus-down", "focus-left", "focus-right",
     "zoom-pane", "equalize-panes", "font-bigger", "font-smaller", "font-reset", "scroll-page-up", "scroll-page-down", "scroll-line-up",
     "scroll-line-down", "scroll-top", "scroll-bottom", "prev-prompt", "next-prompt", "block-prev", "block-next", "search", "command-palette",
-    "toggle-tab-bar", "toggle-fullscreen", "copy-last-output",
+    "toggle-tab-bar", "toggle-status-bar", "toggle-fullscreen", "copy-last-output",
 ];
 
 /// Whether a plugin may run action `name` (exact match on [`ALLOWED_ACTIONS`]).
@@ -48,8 +44,20 @@ fn record(sh: &Shared, e: Effect) -> Res {
     if v.len() >= MAX_EFFECTS {
         return Err(format!("too many host calls in one handler (limit {MAX_EFFECTS})").into());
     }
+    if e.creates_panes() && v.iter().filter(|x| x.creates_panes()).count() >= MAX_SPAWN_PER_CALL {
+        return Err(format!("too many split/new_tab/open_layout calls in one handler (limit {MAX_SPAWN_PER_CALL})").into());
+    }
     v.push(e);
     Ok(())
+}
+
+/// Directions accepted by `split(direction)`.
+pub const SPLIT_DIRECTIONS: &[&str] = &["right", "down"];
+
+/// Whether `name` can be the name of a profile or a layout given by a script: 1 to 64 characters, no control, invisible or
+/// direction-changing character. The application then accepts only a name that exists in the configuration.
+pub fn valid_name(name: &str) -> bool {
+    !name.is_empty() && name.chars().count() <= 64 && !name.chars().any(is_hostile)
 }
 
 /// Whether `name` looks like an action name (`new-tab`, `focus-up`...): lower-case letters, digits and `-` only.
@@ -95,6 +103,12 @@ pub(crate) fn build(limits: &Limits, sh: &Shared) -> Engine {
     let s = sh.clone();
     e.register_fn("set_badge", move |m: &str| -> Res { record(&s, Effect::Badge(clip(m))) });
     let s = sh.clone();
+    e.register_fn("set_title", move |m: &str| -> Res { record(&s, Effect::Title(clip(m))) });
+    let s = sh.clone();
+    e.register_fn("set_tab_title", move |m: &str| -> Res { record(&s, Effect::TabTitle(clip(m))) });
+    let s = sh.clone();
+    e.register_fn("set_status", move |l: &str, r: &str| -> Res { record(&s, Effect::Status(clip(l), clip(r))) });
+    let s = sh.clone();
     e.register_fn("run_action", move |name: &str| -> Res {
         if !valid_action_name(name) || !action_allowed(name) {
             return Err(format!("run_action: `{}` is not an action plugins may run", clip(name)).into());
@@ -111,6 +125,38 @@ pub(crate) fn build(limits: &Limits, sh: &Shared) -> Engine {
         }
         record(&s, Effect::SendText(t.to_string()))
     });
+    let s = sh.clone();
+    e.register_fn("split", move |dir: &str| -> Res {
+        if !SPLIT_DIRECTIONS.contains(&dir) {
+            return Err(format!("split: direction `{}` is not right or down", clip(dir)).into());
+        }
+        record(&s, Effect::Split(dir.to_string()))
+    });
+    let s = sh.clone();
+    e.register_fn("new_tab", move || -> Res { record(&s, Effect::NewTab) });
+    let s = sh.clone();
+    e.register_fn("set_profile", move |name: &str| -> Res {
+        if !valid_name(name) {
+            return Err("set_profile: invalid profile name".into());
+        }
+        record(&s, Effect::SetProfile(name.to_string()))
+    });
+    let s = sh.clone();
+    e.register_fn("open_layout", move |name: &str| -> Res {
+        if !valid_name(name) {
+            return Err("open_layout: invalid layout name".into());
+        }
+        record(&s, Effect::OpenLayout(name.to_string()))
+    });
+    // Read-only facts about the pane the event comes from (set by the runtime before each call).
+    let s = sh.clone();
+    e.register_fn("pane_id", move || -> i64 { s.ctx.borrow().pane_id });
+    let s = sh.clone();
+    e.register_fn("cwd", move || -> String { s.ctx.borrow().cwd.clone() });
+    let s = sh.clone();
+    e.register_fn("title", move || -> String { s.ctx.borrow().title.clone() });
+    let s = sh.clone();
+    e.register_fn("profile", move || -> String { s.ctx.borrow().profile.clone() });
     e
 }
 

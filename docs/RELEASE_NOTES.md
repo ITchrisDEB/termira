@@ -5,6 +5,83 @@
 test, and must come with a versioned migration (`version = N` in the file, backup `NAME.bak-vN` before rewriting) and a line
 in the "Default value changes" section below. Added settings keep the previous behavior by default.
 
+## 1.7.0 (2026-12-25)
+
+Added:
+- **Script events** (`.rhai` plugins): `on_pane_open(id)`, `on_pane_close(id, exit_code)`, `on_focus(id)`, `on_tab(index)`,
+  `on_cwd(path)`, `on_ssh(user, host)`, `on_ssh_end()`, and `on_output_line(line)` now delivered (finished lines, cut at
+  4096 bytes, at most 200 a second per window: the next ones are skipped, never queued). During a call, `pane_id()`,
+  `cwd()`, `title()` and `profile()` describe the pane the event comes from.
+- **Plugins attached to panes**: `profiles.NAME.scripts = ["watch"]` (also through `[auto_profile.override]`) and
+  `termira msg script-attach [--detach] NAME`: an attached plugin gets the events of its panes only, like kitty's
+  watchers; a plugin attached nowhere still gets every pane's events.
+- **New script effects**: `split("right" | "down")`, `new_tab()`, `set_profile(name)`, `open_layout(name)`. Only profiles and
+  layouts of the configuration, the profile's shell (never a command), at most 4 per call and 20 a minute per plugin.
+- **`[[auto_profile]]` conditions**: `local_host` (this machine), `os` (linux, macos, freebsd), `days` (`mon-fri`...) and
+  `hours` (`"08:00-18:00"`, `"22:00-06:00"` crosses midnight). Rules on the clock are checked again every minute.
+- **Status bar colours and clicks**: `status_bar_foreground` / `status_bar_background` in themes, overridden by
+  `window.status_bar.foreground` / `background`; `[window.status_bar.on_click]` gives a variable an action
+  (`git_branch = "run:lazygit"`, `cwd = "spawn:xdg-open ."`): its text is underlined, the cursor becomes a hand, and screen
+  readers see it as a button.
+- **Tools for scripts**: `termira plugin run FILE EVENT [ARG]...` runs one handler outside the window and prints the effects it
+  asks for; `termira plugin api` prints the API, also in [`PLUGIN_API.md`](PLUGIN_API.md) (generated, checked by a test).
+- **Tools in a pane** (like kitty's kittens): `[[plugins]] terminal = "split" | "tab" | "float"` runs the command in a split
+  below, a new tab, or a floating pane centred over the tab (one per tab, not saved in sessions); the pane closes when the
+  command ends. `terminal = "none"` (default) keeps the background behaviour.
+
+### Default value changes
+
+None: the new keys are empty or off (`profiles.*.scripts = []`, `window.status_bar.foreground/background = ""`, no
+`on_click`, `[[plugins]] terminal = "none"`), so nothing changes without a setting.
+
+Defaults checksum: `9ec4d89bb086931b` (FNV-1a 64 of `defaults_v2.toml`).
+
+## 1.6.5 (2026-12-24)
+
+Added:
+- **FreeBSD**: termira builds, passes its tests and runs on FreeBSD 14 (amd64). Each release now has a FreeBSD package,
+  `termira-<version>-x86_64-freebsd.pkg`. Without `/proc`, process names, command lines, working directories and mux
+  children come from `sysctl`; the PTY uses the BSD `openpty`. See [`FREEBSD.md`](FREEBSD.md).
+- CI: the `freebsd` job of `ci.yml` cross-compiles for FreeBSD from Linux (clippy, tests compiled, release build) with
+  `packaging/freebsd/cross.sh`; `packaging/freebsd/build.sh` builds the package on FreeBSD.
+
+Fixed:
+- **Security, file transfers (macOS, Linux ARM, BSD)**: received files were opened with Linux x86's `O_NOFOLLOW` value on
+  every system. On macOS and Linux ARM that value is another flag, so a symbolic link planted at the destination path was
+  followed instead of refused. Each system now uses its own value, and a test checks that a link is refused.
+  Linux x86_64 was not affected.
+
+## 1.6.4 (2026-12-24)
+
+Added:
+- **Tab title template** (`window.tab_title_template`, empty by default). Example: `"{index}: {cwd} {git_branch}"`. A title
+  given by hand (rename, `msg set-tab-title`, a layout, a script) still wins. The same label is used in the tab bar, the
+  command palette, the global search and for screen readers. With a template the tab bar no longer adds the number itself.
+- **Status bar** (`[window.status_bar]`, off by default): one line at the bottom, or at the top under the tab bar, with a
+  left and a right template for the focused pane (the right part is kept whole, the left one cut with "…"). Action
+  `toggle-status-bar` (no default key), `termira msg set-status --left/--right/--clear`, the Settings window (Window page),
+  and an AT-SPI `status bar` node read politely by screen readers. No timer runs unless a template shows the time.
+- **More template variables**, the same in every template (pane title, tab title, status bar, badge): `{host}`, `{user}`,
+  `{git_branch}`, `{exit}`, `{profile}`, `{index}`, `{panes}`, `{time}`, `{date}`. `{git_branch}` is read from `.git/HEAD`
+  in the background (no `git` process). Unknown names stay visible; values are cleaned of control and invisible characters.
+- **Scripts**: `set_title(text)`, `set_tab_title(text)`, `set_status(left, right)`; `toggle-status-bar` is allowed in
+  `run_action`.
+- **API / MCP**: `list_panes` gives each pane's `tab_title`, `get_state` the status bar text (`null` when hidden).
+- **Import**: kitty's `tab_title_template` is converted; WezTerm's `format-tab-title` / `update-status` handlers point to
+  the new options.
+- `termira msg overlay-key` also drives the Settings window (handy for tests without a keyboard).
+
+Changed:
+- Badges accept every template variable (before: `{title}`, `{cwd}`, `{profile}` only), with the same cleaning.
+
+Fixed:
+- musl (Alpine): termira is now linked dynamically (`.cargo/config.toml`). A static musl binary could not load
+  libxkbcommon or the GPU driver, so no window could open.
+- Pane title bar: the badges (`ZOOM`, `RO`, `BC`…) no longer touch the close cross.
+- Tests that failed on AlmaLinux 10, Rocky Linux 9 and Alpine (weekly `distros.yml` run of 2026-12-21; termira itself
+  was not at fault): `sleep` run through the coreutils multi-call binary, busybox `ash` asking for the cursor position at
+  each prompt, busybox `cat -v` holding its output until a newline, busybox picking its applet from the program name.
+
 ## 1.6.3 (2026-12-10)
 
 Fixed:
@@ -116,7 +193,11 @@ Changed:
 
 ### Default value changes
 
-Defaults checksum: `c8bf42ff83414ebc` (FNV-1a 64 of `defaults_v2.toml`).
+Defaults checksum: `2c80fa8fe48ac2c1` (FNV-1a 64 of `defaults_v2.toml`).
+
+1.6.4: new keys `window.tab_title_template = ""` and `[window.status_bar]` (`enabled = false`, `position = "bottom"`,
+`left = "{cwd}"`, `right = "{git_branch}  {time}"`, `refresh_ms = 1000`). Nothing changes on screen: an empty tab template
+keeps the title of the focused pane, and the status bar is off. No migration: the keys are new.
 
 1.6.2: new key `session.restore_cwd = false`. With `session.restore = true`, the restored panes start in their profile's
 directory instead of their last one; set `restore_cwd = true` to keep the old behavior. No migration: the key is new, and only

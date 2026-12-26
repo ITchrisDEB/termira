@@ -67,7 +67,15 @@ mod tests {
 
     #[test]
     fn libc_is_loadable() {
-        assert!(can_load("libc.so.6"));
+        // The C library under its file name: glibc, musl (Alpine; the binary must be dynamically linked) or FreeBSD.
+        let libc = if cfg!(target_env = "musl") {
+            format!("libc.musl-{}.so.1", std::env::consts::ARCH)
+        } else if cfg!(target_os = "freebsd") {
+            "libc.so.7".into()
+        } else {
+            "libc.so.6".into()
+        };
+        assert!(can_load(&libc), "{libc}");
         assert!(!can_load("libtermira-does-not-exist.so.9"));
     }
 }

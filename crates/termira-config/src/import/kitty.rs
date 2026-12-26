@@ -341,8 +341,18 @@ pub fn from_kitty_with(text: &str, resolve: Option<Resolver>) -> Imported {
                     c.rep.converted(k, "default behaviour (auto)");
                 }
             }
-            "tab_bar_edge" | "tab_bar_margin_width" | "tab_bar_margin_height" | "tab_bar_align" | "tab_title_template"
-            | "active_tab_title_template" | "tab_switch_strategy" | "tab_fade" | "tab_separator" | "tab_powerline_style"
+            "tab_title_template" => match kitty_tab_template(v) {
+                (t, true) => {
+                    c.cfg.window.tab_title_template = t;
+                    c.rep.converted(k, v);
+                }
+                (t, false) => {
+                    c.cfg.window.tab_title_template = t;
+                    c.rep.approximated(k, "styling ({fmt...}, symbols) and Python expressions dropped; fields mapped to {index} {title} {panes} {cwd} {command}");
+                }
+            },
+            "active_tab_title_template" => c.rep.unmapped(k, "one template for every tab (window.tab_title_template)"),
+            "tab_bar_edge" | "tab_bar_margin_width" | "tab_bar_margin_height" | "tab_bar_align" | "tab_switch_strategy" | "tab_fade" | "tab_separator" | "tab_powerline_style"
             | "tab_activity_symbol" | "tab_title_max_length" | "active_tab_font_style" | "inactive_tab_font_style" => {
                 c.rep.unmapped(k, "tab bar styling is not configurable")
             }
@@ -397,6 +407,47 @@ pub fn from_kitty_with(text: &str, resolve: Option<Resolver>) -> Imported {
     }
     c.profile().bell = bell;
     c.finish()
+}
+
+/// kitty `tab_title_template` (a Python format string) as a termira template, and whether nothing was lost. Fields with a
+/// termira equivalent are kept, styling fields (`{fmt.fg.red}`, `{bell_symbol}`...) dropped, anything else (expressions,
+/// slices) dropped and reported. kitty's default (`{title}` with styling only) gives "" (termira's default).
+pub fn kitty_tab_template(v: &str) -> (String, bool) {
+    let v = v.trim();
+    let v = v.strip_prefix('"').and_then(|x| x.strip_suffix('"')).or_else(|| v.strip_prefix('\'').and_then(|x| x.strip_suffix('\''))).unwrap_or(v);
+    let (mut out, mut exact) = (String::new(), true);
+    let mut rest = v;
+    while let Some(i) = rest.find('{') {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + 1..];
+        if let Some(stripped) = after.strip_prefix('{') {
+            out.push('{');
+            rest = stripped;
+            continue;
+        }
+        let Some(j) = after.find('}') else {
+            exact = false;
+            rest = "";
+            break;
+        };
+        let field = after[..j].trim();
+        match field {
+            "title" | "index" => {
+                out.push('{');
+                out.push_str(field);
+                out.push('}');
+            }
+            "num_windows" | "num_window_groups" => out.push_str("{panes}"),
+            "tab.active_wd" => out.push_str("{cwd}"),
+            "tab.active_exe" => out.push_str("{command}"),
+            f if f.starts_with("fmt.") || matches!(f, "bell_symbol" | "activity_symbol" | "keyboard_mode") => {}
+            _ => exact = false,
+        }
+        rest = &after[j + 1..];
+    }
+    out.push_str(&rest.replace("}}", "}"));
+    let out = crate::template::clean(out.trim());
+    (if out == "{title}" { String::new() } else { out }, exact)
 }
 
 fn handle_unmapped(c: &mut Ctx, k: &str, _v: &str) {

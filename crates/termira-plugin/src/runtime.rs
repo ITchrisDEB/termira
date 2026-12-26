@@ -9,7 +9,7 @@ use std::time::{Duration, Instant, SystemTime};
 use rhai::{AST, CallFnOptions, Dynamic, Engine, Scope};
 
 use crate::engine::{self, Shared, describe, to_dynamic};
-use crate::{Effect, MAX_FILE, MAX_TEXT};
+use crate::{Effect, MAX_FILE, MAX_LINE, MAX_SPAWN_PER_MINUTE, MAX_TEXT};
 
 /// Resource limits of one handler call (and of the script's top level when it is loaded).
 #[derive(Debug, Clone)]
@@ -46,34 +46,130 @@ pub enum Event {
     Title(String),
     /// `on_bell()`.
     Bell,
-    /// `on_output_line(line)`.
+    /// `on_output_line(line)`: a finished line of output.
     OutputLine(String),
+    /// `on_pane_open(id)`: a pane was created.
+    PaneOpen(i64),
+    /// `on_pane_close(id, exit_code)`: a pane was closed (`exit_code` -1 when unknown).
+    PaneClose { id: i64, code: i64 },
+    /// `on_focus(id)`: another pane got the focus.
+    Focus(i64),
+    /// `on_tab(index)`: another tab became active (1 for the first).
+    Tab(i64),
+    /// `on_cwd(path)`: the directory of the pane changed (OSC 7).
+    Cwd(String),
+    /// `on_ssh(user, host)`: the foreground program became `ssh` (`user` empty when not given).
+    Ssh { user: String, host: String },
+    /// `on_ssh_end()`: the foreground program is no longer `ssh`.
+    SshEnd,
 }
+
+/// All handler names a plugin may define, with their arity, in the order of the documentation.
+pub const HANDLERS: &[(&str, usize)] = &[
+    ("on_start", 0),
+    ("on_command_end", 3),
+    ("on_title", 1),
+    ("on_bell", 0),
+    ("on_output_line", 1),
+    ("on_pane_open", 1),
+    ("on_pane_close", 2),
+    ("on_focus", 1),
+    ("on_tab", 1),
+    ("on_cwd", 1),
+    ("on_ssh", 2),
+    ("on_ssh_end", 0),
+];
 
 impl Event {
     /// Name of the script function and number of parameters.
     pub fn handler(&self) -> (&'static str, usize) {
-        match self {
-            Event::Start => ("on_start", 0),
-            Event::CommandEnd { .. } => ("on_command_end", 3),
-            Event::Title(_) => ("on_title", 1),
-            Event::Bell => ("on_bell", 0),
-            Event::OutputLine(_) => ("on_output_line", 1),
-        }
+        let name = match self {
+            Event::Start => "on_start",
+            Event::CommandEnd { .. } => "on_command_end",
+            Event::Title(_) => "on_title",
+            Event::Bell => "on_bell",
+            Event::OutputLine(_) => "on_output_line",
+            Event::PaneOpen(_) => "on_pane_open",
+            Event::PaneClose { .. } => "on_pane_close",
+            Event::Focus(_) => "on_focus",
+            Event::Tab(_) => "on_tab",
+            Event::Cwd(_) => "on_cwd",
+            Event::Ssh { .. } => "on_ssh",
+            Event::SshEnd => "on_ssh_end",
+        };
+        let arity = HANDLERS.iter().find(|(n, _)| *n == name).map_or(0, |(_, a)| *a);
+        (name, arity)
     }
 
     fn args(&self) -> Vec<Dynamic> {
         let cut = |s: &str| -> String { s.chars().take(MAX_TEXT * 4).collect() };
         match self {
-            Event::Start | Event::Bell => vec![],
+            Event::Start | Event::Bell | Event::SshEnd => vec![],
             Event::CommandEnd { command, ok, seconds } => vec![to_dynamic(cut(command)), to_dynamic(*ok), to_dynamic(*seconds)],
-            Event::Title(t) | Event::OutputLine(t) => vec![to_dynamic(cut(t))],
+            Event::Title(t) | Event::Cwd(t) => vec![to_dynamic(cut(t))],
+            Event::OutputLine(t) => vec![to_dynamic(cut_bytes(t, MAX_LINE).to_string())],
+            Event::PaneOpen(n) | Event::Focus(n) | Event::Tab(n) => vec![to_dynamic(*n)],
+            Event::PaneClose { id, code } => vec![to_dynamic(*id), to_dynamic(*code)],
+            Event::Ssh { user, host } => vec![to_dynamic(cut(user)), to_dynamic(cut(host))],
         }
+    }
+
+    /// Builds an event from a handler name and its arguments as text (`termira plugin run FILE on_title vim`).
+    pub fn parse(name: &str, args: &[String]) -> Result<Event, String> {
+        let Some((_, arity)) = HANDLERS.iter().find(|(n, _)| *n == name) else {
+            let all: Vec<&str> = HANDLERS.iter().map(|(n, _)| *n).collect();
+            return Err(format!("unknown event `{name}` (one of: {})", all.join(", ")));
+        };
+        if args.len() != *arity {
+            return Err(format!("{name} takes {arity} argument(s), {} given", args.len()));
+        }
+        let int = |i: usize| args[i].trim().parse::<i64>().map_err(|_| format!("{name}: argument {} must be a number", i + 1));
+        let s = |i: usize| args[i].clone();
+        Ok(match name {
+            "on_start" => Event::Start,
+            "on_command_end" => {
+                let ok = match args[1].as_str() {
+                    "true" | "ok" | "0" => true,
+                    "false" | "fail" | "1" => false,
+                    _ => return Err(format!("{name}: argument 2 must be true or false")),
+                };
+                Event::CommandEnd { command: s(0), ok, seconds: int(2)? }
+            }
+            "on_title" => Event::Title(s(0)),
+            "on_bell" => Event::Bell,
+            "on_output_line" => Event::OutputLine(s(0)),
+            "on_pane_open" => Event::PaneOpen(int(0)?),
+            "on_pane_close" => Event::PaneClose { id: int(0)?, code: int(1)? },
+            "on_focus" => Event::Focus(int(0)?),
+            "on_tab" => Event::Tab(int(0)?),
+            "on_cwd" => Event::Cwd(s(0)),
+            "on_ssh" => Event::Ssh { user: s(0), host: s(1) },
+            _ => Event::SshEnd,
+        })
     }
 }
 
-/// All handler names a plugin may define, with their arity.
-pub const HANDLERS: [(&str, usize); 5] = [("on_start", 0), ("on_command_end", 3), ("on_title", 1), ("on_bell", 0), ("on_output_line", 1)];
+/// `s` cut to at most `max` bytes, on a character boundary.
+pub(crate) fn cut_bytes(s: &str, max: usize) -> &str {
+    if s.len() <= max {
+        return s;
+    }
+    let mut end = max;
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
+/// The pane an event comes from, as the read-only host functions `pane_id()`, `cwd()`, `title()` and `profile()` show it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PaneContext {
+    /// -1 when the event belongs to no pane.
+    pub pane_id: i64,
+    pub cwd: String,
+    pub title: String,
+    pub profile: String,
+}
 
 /// An error of a plugin (load or call), reported to the user and never fatal.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,6 +206,8 @@ struct Plugin {
     handlers: Vec<&'static str>,
     failures: u32,
     disabled: bool,
+    /// Times of the last pane-creating effects, for the per-minute cap.
+    spawns: Vec<Instant>,
 }
 
 /// The set of loaded plugins and the engine that runs them.
@@ -178,15 +276,23 @@ impl Runtime {
         self.plugins.iter().any(|p| p.handlers.contains(&name))
     }
 
-    /// Delivers `ev` to every plugin that handles it. Returns the effects to apply and the errors (a failing plugin does not stop
-    /// the others). Rescans the directory first when the last scan is old enough (hot reload).
+    /// Delivers `ev` to every plugin that handles it, with no pane context. See [`Runtime::fire_in`].
     pub fn fire(&mut self, ev: &Event) -> (Vec<Effect>, Vec<Report>) {
+        self.fire_in(ev, &PaneContext { pane_id: -1, ..PaneContext::default() }, &|_| true)
+    }
+
+    /// Delivers `ev`, raised in the pane described by `ctx`, to every plugin that handles it and that `accept` takes (by name:
+    /// the application keeps a plugin attached to some panes away from the others). Returns the effects to apply and the
+    /// errors (a failing plugin does not stop the others). Rescans the directory first when the last scan is old enough (hot reload).
+    pub fn fire_in(&mut self, ev: &Event, ctx: &PaneContext, accept: &dyn Fn(&str) -> bool) -> (Vec<Effect>, Vec<Report>) {
         let mut reports = Vec::new();
         let scanned = self.scan(false);
         let mut effects = std::mem::take(&mut self.pending);
         let (name, _) = ev.handler();
+        *self.shared.ctx.borrow_mut() = ctx.clone();
+        let now = Instant::now();
         for p in &mut self.plugins {
-            if p.disabled || !p.handlers.contains(&name) {
+            if p.disabled || !p.handlers.contains(&name) || !accept(&p.name) {
                 continue;
             }
             self.shared.effects.borrow_mut().clear();
@@ -195,8 +301,20 @@ impl Runtime {
             let r = guard(|| engine.call_fn_with_options::<Dynamic>(CallFnOptions::new().eval_ast(false).rewind_scope(true), &mut p.scope, &p.ast, name, ev.args()).map_err(|e| describe(&e)));
             self.shared.deadline.set(None);
             // Effects recorded before an error are kept: they were valid host calls.
+            let mut capped = false;
+            p.spawns.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
             for e in self.shared.effects.borrow_mut().drain(..) {
+                if e.creates_panes() {
+                    if p.spawns.len() >= MAX_SPAWN_PER_MINUTE {
+                        capped = true;
+                        continue;
+                    }
+                    p.spawns.push(now);
+                }
                 effects.push(tag(&p.name, e));
+            }
+            if capped {
+                reports.push(Report { plugin: p.name.clone(), message: format!("{name}: more than {MAX_SPAWN_PER_MINUTE} split/new_tab/open_layout in a minute, the next ones are dropped") });
             }
             match r.and_then(|r| r) {
                 Ok(_) => p.failures = 0,
@@ -210,9 +328,36 @@ impl Runtime {
                 }
             }
         }
+        *self.shared.ctx.borrow_mut() = PaneContext::default();
         let mut all = scanned;
         all.extend(self.dedupe(reports));
         (effects, all)
+    }
+
+    /// Whether a plugin of this name is loaded.
+    pub fn has(&self, name: &str) -> bool {
+        self.plugins.iter().any(|p| p.name == name)
+    }
+
+    /// `termira plugin run`: loads one file, runs its top level then the handler of `ev` with `ctx`, and returns every effect asked
+    /// for (top level first), without applying anything. Error when the file is invalid, does not handle `ev` or fails.
+    pub fn run_once(&mut self, path: &Path, ev: &Event, ctx: &PaneContext) -> Result<Vec<Effect>, String> {
+        let (mut p, mut effects) = self.compile_file(path).map_err(|e| e.message)?;
+        let (name, _) = ev.handler();
+        if !p.handlers.contains(&name) {
+            let h = if p.handlers.is_empty() { "none".to_string() } else { p.handlers.join(", ") };
+            return Err(format!("the plugin does not define {name} with {} parameter(s) (it handles: {h})", ev.handler().1));
+        }
+        *self.shared.ctx.borrow_mut() = ctx.clone();
+        self.shared.effects.borrow_mut().clear();
+        self.shared.deadline.set(Some(Instant::now() + self.limits.timeout));
+        let engine = &self.engine;
+        let r = guard(|| engine.call_fn_with_options::<Dynamic>(CallFnOptions::new().eval_ast(false).rewind_scope(true), &mut p.scope, &p.ast, name, ev.args()).map_err(|e| describe(&e)));
+        self.shared.deadline.set(None);
+        *self.shared.ctx.borrow_mut() = PaneContext::default();
+        effects.extend(self.shared.effects.borrow_mut().drain(..).map(|e| tag(&p.name, e)));
+        r.and_then(|r| r).map(|_| ()).map_err(|m| format!("{name}: {m}"))?;
+        Ok(effects)
     }
 
     /// Drops the reports already given in the last 30 seconds (same plugin and message).
@@ -246,7 +391,7 @@ impl Runtime {
         let fx: Vec<Effect> = self.shared.effects.borrow_mut().drain(..).map(|e| tag(&name, e)).collect();
         r.and_then(|r| r).map_err(fail)?;
         let handlers = handlers_of(&ast);
-        Ok((Plugin { name, path: path.to_path_buf(), stamp: st, ast, scope, handlers, failures: 0, disabled: false }, fx))
+        Ok((Plugin { name, path: path.to_path_buf(), stamp: st, ast, scope, handlers, failures: 0, disabled: false, spawns: vec![] }, fx))
     }
 
     /// Rescans the directory: loads new or changed files, forgets removed ones.

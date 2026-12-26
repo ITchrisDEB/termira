@@ -82,7 +82,7 @@ impl App {
         let items: Vec<Item> = (0..self.ws.tabs.len())
             .map(|i| {
                 let t = &self.ws.tabs[i];
-                let title = t.title.clone().unwrap_or_else(|| self.display_title(t.focus));
+                let title = self.tab_label(t);
                 Item::new(format!("{}  {title}", i + 1), format!("{} pane(s)", t.root.count()), Cmd::GotoTab(i))
             })
             .collect();
@@ -185,7 +185,7 @@ impl App {
             Cmd::ImportConfig(f) => self.settings_import(&f),
             Cmd::Wizard(step, v) => self.wizard_answer(step, &v),
             Cmd::EditShortcut(a) => self.shortcut_edit(a),
-            Cmd::Plugin(c) => self.run_plugin(&c),
+            Cmd::Plugin(c, t) => self.launch_plugin(&c, t),
             Cmd::Connect(title, launch) => self.connect(title, launch),
             Cmd::SetGroup(g) => self.set_focused_group(g),
             Cmd::DetachPane(id) => self.drop_outside_at(crate::app::Dragged::Pane(id), None),

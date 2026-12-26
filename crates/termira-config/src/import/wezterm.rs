@@ -843,7 +843,12 @@ pub fn from_wezterm(text: &str) -> Imported {
         key_entry(&mut c, i, entry, leader.is_some());
     }
     for ev in &sc.events {
-        c.rep.unmapped(&format!("wezterm.on('{ev}')"), "Lua event handlers are not translated");
+        let why = match ev.as_str() {
+            "format-tab-title" => "Lua event handlers are not translated; for tab titles see window.tab_title_template",
+            "update-status" | "update-right-status" => "Lua event handlers are not translated; for a status line see [window.status_bar]",
+            _ => "Lua event handlers are not translated",
+        };
+        c.rep.unmapped(&format!("wezterm.on('{ev}')"), why);
     }
     for m in &sc.requires {
         c.rep.unmapped(&format!("require '{m}'"), "Lua modules are not followed: import what they set by hand");

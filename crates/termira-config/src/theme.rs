@@ -70,6 +70,9 @@ pub struct Theme {
     pub background_layout: Option<crate::BackgroundLayout>,
     pub background_opacity: Option<f32>,
     pub background_tint: Option<f32>,
+    /// Colours of the status bar; `None` = derived from the background and foreground (as before 1.7).
+    pub status_bar_foreground: Option<Rgb>,
+    pub status_bar_background: Option<Rgb>,
 }
 
 impl termira_toml::FromToml for Rgb {
@@ -90,6 +93,7 @@ impl termira_toml::ToToml for Rgb {
 termira_toml::toml_struct!(Theme {
     foreground: Rgb, background: Rgb, cursor: Rgb, selection_bg: Rgb, selection_fg: Option<Rgb>, palette: Vec<Rgb>,
     background_image: Option<String>, background_layout: Option<crate::BackgroundLayout>, background_opacity: Option<f32>, background_tint: Option<f32>,
+    status_bar_foreground: Option<Rgb>, status_bar_background: Option<Rgb>,
 });
 
 fn t(fg: &str, bg: &str, cur: &str, sel: &str, pal: [&str; 16]) -> Theme {
@@ -105,6 +109,8 @@ fn t(fg: &str, bg: &str, cur: &str, sel: &str, pal: [&str; 16]) -> Theme {
         background_layout: None,
         background_opacity: None,
         background_tint: None,
+        status_bar_foreground: None,
+        status_bar_background: None,
     }
 }
 

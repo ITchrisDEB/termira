@@ -41,6 +41,18 @@ shader = ""
 ui_font_size = 11.0
 width = 1000
 height = 640
+tab_title_template = ""
+
+[window.status_bar]
+enabled = false
+position = "bottom"
+left = "{cwd}"
+right = "{git_branch}  {time}"
+refresh_ms = 1000
+foreground = ""
+background = ""
+
+[window.status_bar.on_click]
 
 [broadcast]
 paste_confirm = "multiline"
@@ -138,6 +150,7 @@ background_image = ""
 background_layout = "fill"
 background_opacity = 1.0
 background_tint = 0.5
+scripts = []
 
 [profiles.default.env]
 

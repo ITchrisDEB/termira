@@ -5,7 +5,7 @@
 %global _build_id_links none
 
 Name:           termira
-Version:        %{?pkgver}%{!?pkgver:1.6.3}
+Version:        %{?pkgver}%{!?pkgver:1.7.0}
 Release:        1%{?dist}
 Summary:        Tiling terminal emulator written in Rust
 License:        MIT
@@ -72,6 +72,16 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/termira.desktop
 %{_datadir}/terminfo/t/termira*
 %dir %{_datadir}/terminfo
 %changelog
+* Fri Dec 25 2026 termira contributors <noreply@example.invalid> - 1.7.0-1
+- 1.7.0: script events and attached plugins, new script effects, auto_profile by machine/OS/day/hour,
+  status bar colours and clickable zones, plugin run/api, plugin tools in a split, tab or floating pane.
+
+* Thu Dec 24 2026 termira contributors <noreply@example.invalid> - 1.6.5-1
+- 1.6.5: FreeBSD support and package; file transfers refuse symbolic links on every system (O_NOFOLLOW per system).
+
+* Thu Dec 24 2026 termira contributors <noreply@example.invalid> - 1.6.4-1
+- 1.6.4: tab title template, optional status bar, more title variables ({git_branch}, {exit}, {host}, {time}...).
+
 * Thu Dec 10 2026 termira contributors <noreply@example.invalid> - 1.6.3-1
 - 1.6.3: a session restore no longer shows a frozen copy of the program that was running when termira closed.
 

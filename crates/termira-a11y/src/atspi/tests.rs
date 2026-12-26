@@ -439,3 +439,21 @@ fn events_for_the_drawn_interface() {
     let ev = diff_events(&new, &renamed, ":1.5");
     assert!(ev.iter().any(|(p, _, m, _)| *p == ui_path(100) && *m == "PropertyChange"), "{ev:?}");
 }
+
+#[test]
+fn the_status_bar_is_a_polite_live_region() {
+    let mut s = snap();
+    s.ui = vec![node(2, None, UiRole::StatusBar, "~/projet — main 10:25")];
+    assert_eq!(ask(&s, &ui_path(2), A, "GetRole", vec![]).body, vec![Value::U32(ROLE_STATUS_BAR)]);
+    assert_eq!(ask(&s, &ui_path(2), A, "GetRoleName", vec![]).body, vec![Value::Str("status bar".into())]);
+    let attrs = format!("{:?}", ask(&s, &ui_path(2), A, "GetAttributes", vec![]).body);
+    assert!(attrs.contains("\"live\"") && attrs.contains("\"polite\"") && attrs.contains("container-live"), "{attrs}");
+    // Other objects keep an empty attribute set.
+    let none = format!("{:?}", ask(&s, &pane_path(7), A, "GetAttributes", vec![]).body);
+    assert!(!none.contains("polite"), "{none}");
+    // A new text is announced as a name change of that node.
+    let mut later = s.clone();
+    later.ui[0].name = "~/projet — main 10:26".into();
+    let ev = diff_events(&s, &later, ":1.5");
+    assert!(ev.iter().any(|(p, _, m, b)| *p == ui_path(2) && *m == "PropertyChange" && b[0] == Value::Str("accessible-name".into())), "{ev:?}");
+}

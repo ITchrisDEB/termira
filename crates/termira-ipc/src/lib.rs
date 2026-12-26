@@ -60,6 +60,8 @@ pub enum Request {
     /// Attaches a tmux session in control mode (each tmux window becomes a tab).
     /// Runs a `[[plugins]]` plugin by name, with the active pane's context.
     Plugin { name: String },
+    /// Attaches a script plugin (`.rhai`) to panes, or detaches it: an attached plugin gets the events of its panes only.
+    ScriptAttach { #[serde(default)] target: Target, name: String, #[serde(default)] detach: bool },
     TmuxAttach { #[serde(default)] session: Option<String> },
     Broadcast { mode: BroadcastMode },
     Readonly { #[serde(default)] target: Target, on: bool },
@@ -70,6 +72,8 @@ pub enum Request {
     SetTabTitle { title: String },
     /// Set the window title (empty = automatic).
     SetWindowTitle { title: String },
+    /// Set the text of the status bar per side (`None` = unchanged); `clear` first goes back to the templates.
+    SetStatus { #[serde(default)] left: Option<String>, #[serde(default)] right: Option<String>, #[serde(default)] clear: bool },
     /// Move a pane into a tab of its own.
     MovePaneToNewTab { #[serde(default)] target: Target },
     /// Move the divider next to a pane by `cells` cells in a direction.
@@ -111,6 +115,12 @@ pub struct PaneInfo {
     /// Agent tracked in this pane, `type:state` (for example `claude:blocked`), with `[agents] enabled = true`.
     #[serde(default)]
     pub agent: Option<String>,
+    /// Label of the pane's tab as shown (manual title, else `window.tab_title_template`, else the focused pane's title).
+    #[serde(default)]
+    pub tab_title: String,
+    /// Text of the status bar (left, right), on the focused pane only, when the bar is shown.
+    #[serde(default)]
+    pub status: Option<(String, String)>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -179,6 +189,20 @@ mod tests {
         let r = decode_request(r#"{"cmd":"send-text","text":"ls\n"}"#).unwrap();
         assert_eq!(r, Request::SendText { target: Target::Focused, text: "ls\n".into() });
         assert!(decode_request(r#"{"cmd":"nope"}"#).is_err());
+    }
+
+    #[test]
+    fn set_status_and_new_pane_fields() {
+        let r = decode_request(r#"{"cmd":"set-status","left":"x"}"#).unwrap();
+        assert_eq!(r, Request::SetStatus { left: Some("x".into()), right: None, clear: false });
+        let r = Request::SetStatus { left: None, right: Some("y".into()), clear: true };
+        assert_eq!(decode_request(&encode(&r)).unwrap(), r);
+        // A 1.6.3 answer (without tab_title and status) is still read.
+        let old = r#"{"status":"panes","panes":[{"id":1,"tab":0,"title":"t","cwd":null,"group":null,"focused":true,"size":[80,24],"running":true}]}"#;
+        match serde_json::from_str::<Response>(old).unwrap() {
+            Response::Panes { panes } => assert_eq!((panes[0].tab_title.as_str(), panes[0].status.clone()), ("", None)),
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]

@@ -1034,3 +1034,27 @@ fn terminator_report_renders_three_sections() {
     let text = terminator().report.render();
     assert!(text.contains("converted (") && text.contains("approximated (") && text.contains("unmapped ("));
 }
+
+#[test]
+fn kitty_tab_title_template() {
+    let conv = |line: &str| from_kitty(line);
+    // Fields with an equivalent are kept, styling dropped.
+    let i = conv("tab_title_template \"{fmt.fg.red}{bell_symbol}{activity_symbol}{fmt.fg.tab}{index}: {title}\"\n");
+    assert_eq!(i.config.window.tab_title_template, "{index}: {title}");
+    assert!(has(&i, Status::Converted, "tab_title_template"));
+    assert_valid(&i);
+    // kitty's default is termira's default: no template.
+    let i = conv("tab_title_template \"{fmt.fg.red}{bell_symbol}{activity_symbol}{fmt.fg.tab}{title}\"\n");
+    assert_eq!(i.config.window.tab_title_template, "");
+    // Other fields renamed.
+    let i = conv("tab_title_template {index} [{num_windows}] {tab.active_wd} {tab.active_exe}\n");
+    assert_eq!(i.config.window.tab_title_template, "{index} [{panes}] {cwd} {command}");
+    // Python expressions are dropped and reported as approximated.
+    let i = conv("tab_title_template \"{index}:{title[:10]}{'*' if layout_name == 'stack' else ''}\"\n");
+    assert_eq!(i.config.window.tab_title_template, "{index}:");
+    assert!(has(&i, Status::Approximated, "tab_title_template"));
+    assert_valid(&i);
+    let i = conv("active_tab_title_template \"{title}*\"\n");
+    assert!(has(&i, Status::Unmapped, "active_tab_title_template"));
+    assert_eq!(i.config.window.tab_title_template, "");
+}

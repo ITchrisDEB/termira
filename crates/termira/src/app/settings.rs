@@ -29,11 +29,13 @@ const PROFILE_SECTIONS: &[(&str, &[&str])] = &[
     ("Scrolling", &["scrollback_lines", "scroll_on_output", "scroll_on_keystroke"]),
     ("Selection and clipboard", &["copy_on_select", "copy_rich", "paste_on_middle_click", "word_chars", "osc52_write", "osc52_read"]),
     ("Bell", &["bell"]),
+    ("Script plugins", &["scripts"]),
 ];
 
 /// Sections of the Window page (keys after `window.`).
 const WINDOW_SECTIONS: &[(&str, &[&str])] = &[
-    ("Tabs and panes", &["tab_bar", "pane_titlebars", "separator_width", "separator_color", "ui_font_size"]),
+    ("Tabs and panes", &["tab_bar", "tab_title_template", "pane_titlebars", "separator_width", "separator_color", "ui_font_size"]),
+    ("Status bar", &["status_bar.enabled", "status_bar.position", "status_bar.left", "status_bar.right", "status_bar.refresh_ms", "status_bar.foreground", "status_bar.background"]),
     ("Window", &["width", "height", "borderless", "blur"]),
     ("Rendering", &["renderer", "gpu", "text_engine", "shader"]),
 ];
@@ -249,13 +251,15 @@ impl App {
     /// Rows of `keys` (paths under `prefix`, e.g. `window.` or `profiles.work.`) grouped in `sections`; leftovers under "Other".
     fn sectioned_rows(&self, prefix: &str, pattern: &str, sections: &[(&str, &[&str])]) -> Vec<Row> {
         let keys: Vec<&Key> = schema::KEYS.iter().filter(|k| of_table(k, pattern) || (k.path.starts_with(pattern) && plain(k))).collect();
-        let last = |k: &Key| k.path.rsplit('.').next().unwrap_or(k.path).to_string();
+        // Path under the page (`font_size`, `status_bar.enabled`): a nested table keeps its name, so two keys with the same
+        // last word never take each other's place.
+        let last = |k: &Key| k.path.strip_prefix(pattern).unwrap_or(k.path).to_string();
         let mut rows = Vec::new();
         let mut placed: Vec<String> = Vec::new();
         for (title, names) in sections {
             for n in *names {
                 if let Some(k) = keys.iter().find(|k| last(k) == *n) {
-                    rows.push(self.setting_row(k, format!("{prefix}{n}"), human(n), (*title).to_string()));
+                    rows.push(self.setting_row(k, format!("{prefix}{n}"), human(&n.replace('.', "_")), (*title).to_string()));
                     placed.push(n.to_string());
                 }
             }
@@ -263,7 +267,7 @@ impl App {
         for k in keys {
             let n = last(k);
             if !placed.contains(&n) {
-                rows.push(self.setting_row(k, format!("{prefix}{n}"), human(&n), "Other".into()));
+                rows.push(self.setting_row(k, format!("{prefix}{n}"), human(&n.replace('.', "_")), "Other".into()));
             }
         }
         rows
@@ -750,6 +754,18 @@ mod tests {
         assert_eq!(human("agents"), "Agents");
         assert_eq!(human("ui_font_size"), "UI font size");
         assert_eq!(human("scan_interval_ms"), "Scan interval ms");
+        // A nested table keeps its name in the label (search results mix pages).
+        assert_eq!(human(&"status_bar.left".replace('.', "_")), "Status bar left");
         assert!(is_theme_key("profiles.dev.dark_theme") && is_theme_key("profiles.dev.theme") && !is_theme_key("profiles.dev.padding"));
+    }
+
+    #[test]
+    fn every_window_key_has_a_section() {
+        let names: Vec<&str> = WINDOW_SECTIONS.iter().flat_map(|(_, n)| n.iter().copied()).collect();
+        for k in schema::KEYS.iter().filter(|k| k.path.starts_with("window.") && plain(k)) {
+            let rel = k.path.strip_prefix("window.").unwrap();
+            assert!(names.contains(&rel), "{} is not placed on the Window page", k.path);
+        }
+        assert!(names.contains(&"status_bar.enabled") && names.contains(&"tab_title_template"));
     }
 }

@@ -44,6 +44,10 @@ pub enum PluginCmd {
     List,
     /// Compile a plugin file and run its top level under the sandbox limits, without installing it.
     Check { file: PathBuf },
+    /// Run one handler of a plugin file and print the effects it asks for.
+    Run { file: PathBuf, event: String, args: Vec<String>, cwd: Option<String>, title: Option<String>, profile: Option<String> },
+    /// Print the plugin API as Markdown.
+    Api,
 }
 
 #[derive(Debug, Clone)]
@@ -173,6 +177,15 @@ impl Sub {
                     cmd: match n {
                         "list" => PluginCmd::List,
                         "check" => PluginCmd::Check { file: path(sm, "file").ok_or_else(|| Error::new(ErrorKind::MissingRequired, "error: `plugin check` needs FILE\n".into()))? },
+                        "run" => PluginCmd::Run {
+                            file: path(sm, "file").ok_or_else(|| Error::new(ErrorKind::MissingRequired, "error: `plugin run` needs FILE\n".into()))?,
+                            event: text(sm, "event")?,
+                            args: ["arg1", "arg2", "arg3"].iter().filter_map(|a| string(sm, a)).collect(),
+                            cwd: string(sm, "cwd"),
+                            title: string(sm, "title"),
+                            profile: string(sm, "profile"),
+                        },
+                        "api" => PluginCmd::Api,
                         other => return Err(Error::new(ErrorKind::UnknownSubcommand, format!("error: unrecognized subcommand '{other}'\n"))),
                     },
                 }

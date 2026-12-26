@@ -69,6 +69,15 @@ ships `termira.desktop`). Freedesktop 24.08 runtime + `rust-stable` extension, o
 `flatpak-cargo-generator.py` (flatpak-builder-tools, MIT). **Prepared, not built** (no flatpak-builder here). Known limit: a terminal in a sandbox runs the
 sandbox's shell; the manifest grants `--talk-name=org.freedesktop.Flatpak` so the shell can be `flatpak-spawn --host <shell>`. Not done: AppStream metainfo (required by Flathub), Flathub submission.
 
+## FreeBSD (`.pkg`)
+
+`packaging/freebsd/build.sh`, run on FreeBSD 14 from the repository root, builds `dist/termira-<ver>-x86_64-freebsd.pkg` with
+`pkg create` from a staged tree under `/usr/local`: binary (build paths remapped), `.desktop`, hicolor icons, man pages (gzipped),
+bash/zsh/fish/elvish completions, compiled terminfo `termira` and its source, licences. Dependencies: `vulkan-loader`, `libxkbcommon`,
+`wayland`, `fontconfig` (the versions of the build host). The binary itself links only base-system libraries.
+`packaging/freebsd/cross.sh <cargo args>` compiles for FreeBSD from Linux (CI job `freebsd`); it cannot run the tests or build the
+package. Details and what was checked: [`FREEBSD.md`](FREEBSD.md).
+
 ## Homebrew
 
 `packaging/homebrew/termira.rb` (Linux and macOS, `cargo install` through `std_cargo_args`, man pages, completions, terminfo; Linux also gets the desktop file and icons).

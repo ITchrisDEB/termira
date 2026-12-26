@@ -35,11 +35,14 @@ mod search;
 mod sessions;
 mod shortcuts;
 mod state;
+mod status_bar;
+mod templates;
 mod tmux;
 mod wizard;
 pub(crate) mod triggers;
 mod triggers_run;
 mod translucency;
+pub(crate) use templates::CwdForm;
 pub(crate) use translucency::effective_contrast;
 
 pub use state::*;

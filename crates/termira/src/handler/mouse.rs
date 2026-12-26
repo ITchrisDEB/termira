@@ -19,7 +19,8 @@ use crate::ui::{Hit, Overlay, SearchBtn};
 impl App {
     pub(crate) fn pane_at(&self, x: f32, y: f32) -> Option<(u64, bool)> {
         let tab = self.ws.tabs.get(self.ws.active)?;
-        for id in tab.panes() {
+        // Last first: the floating pane is over the others.
+        for id in tab.panes().into_iter().rev() {
             if let Some((t, c)) = self.pane_boxes.get(&id) {
                 if t.contains(x, y) && t.h > 0 {
                     return Some((id, true));
@@ -147,6 +148,14 @@ impl App {
                     }
                     Hit::TabClose(i) => {
                         self.close_tab_request(i, false);
+                        return;
+                    }
+                    Hit::StatusVar(i) => {
+                        if button == MouseButton::Left
+                            && let Some((name, _)) = termira_config::template::VARIABLES.get(i)
+                        {
+                            self.status_click(name);
+                        }
                         return;
                     }
                     Hit::NewTab => {

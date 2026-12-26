@@ -27,6 +27,7 @@ mod gpu_tests;
 mod handler;
 mod ime;
 mod config_cmd;
+mod git_head;
 mod gpu_cmd;
 mod plugin_cmd;
 mod ipc_server;

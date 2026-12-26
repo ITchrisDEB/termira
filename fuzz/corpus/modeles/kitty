@@ -1,0 +1,1 @@
+"{fmt.fg.red}{bell_symbol}{index}: {title[:10]}{num_windows}"

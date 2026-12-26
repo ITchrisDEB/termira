@@ -228,3 +228,22 @@ pub fn toml_json(data: &[u8]) {
     let _ = termira_toml::parse(&String::from_utf8_lossy(data));
     let _ = termira_json::parse_bytes(data);
 }
+
+/// Title and status bar templates: expansion never panics, never returns a control, invisible or direction-changing
+/// character, stays within `MAX_CHARS`, and gives the same text again for a template without variables. The values are
+/// taken from the data too (hostile window titles, directories, branches). Also the kitty `tab_title_template` converter.
+pub fn modeles(data: &[u8]) {
+    use termira_config::template::{clean, expand, is_variable, uses, MAX_CHARS};
+    let text = String::from_utf8_lossy(data);
+    let (tpl, value) = text.split_once('\0').unwrap_or((&text, "x\u{1b}]0;\u{202e}y"));
+    let out = expand(tpl, |n| is_variable(n).then(|| value.to_string()));
+    assert!(out.chars().count() <= MAX_CHARS, "result longer than the bound");
+    assert!(!out.chars().any(termira_unicode::is_hostile), "hostile character in the result");
+    let none = expand(tpl, |_| None);
+    assert_eq!(none, clean(tpl).chars().take(MAX_CHARS).collect::<String>(), "without values the template is kept (cleaned)");
+    for v in ["title", "git_branch", "time"] {
+        let _ = uses(tpl, v);
+    }
+    let (k, _) = termira_config::import::kitty::kitty_tab_template(tpl);
+    assert!(!k.chars().any(termira_unicode::is_hostile), "hostile character in a converted kitty template");
+}

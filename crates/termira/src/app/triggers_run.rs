@@ -53,7 +53,7 @@ impl App {
     }
 
     fn trigger_fire(&mut self, id: u64, rule: &TriggerRule, matched: &str, line: &str) {
-        let background = self.ws.tabs.get(self.ws.active).is_none_or(|t| !t.root.contains(id));
+        let background = self.ws.tabs.get(self.ws.active).is_none_or(|t| !t.contains(id));
         let msg = || render_message(rule.message.as_deref().unwrap_or(""), &rule.name, matched);
         match rule.action {
             TriggerAction::Highlight => {}

@@ -26,8 +26,10 @@ impl App {
             Request::Ping => Response::Pong { version: env!("CARGO_PKG_VERSION").into() },
             Request::List => {
                 let focus = self.focused_id();
+                let status = self.status_bar_visible().then(|| self.status_text());
                 let mut out = vec![];
                 for (ti, t) in self.ws.tabs.iter().enumerate() {
+                    let tab_title = self.tab_label(t);
                     for id in t.panes() {
                         if let Some(p) = self.panes.get(&id) {
                             out.push(PaneInfo {
@@ -42,6 +44,8 @@ impl App {
                                 profile: p.profile.clone(),
                                 rules: p.auto_matched.clone(),
                                 agent: self.agent_label(id),
+                                tab_title: tab_title.clone(),
+                                status: status.clone().filter(|_| focus == Some(id)),
                             });
                         }
                     }
@@ -142,9 +146,9 @@ impl App {
                 }
                 Err(e) => e,
             },
-            Request::Plugin { name } => match self.cfg.plugins.iter().find(|p| p.name == name).map(|p| p.command.clone()) {
-                Some(cmd) => {
-                    self.run_plugin(&cmd);
+            Request::Plugin { name } => match self.cfg.plugins.iter().find(|p| p.name == name).map(|p| (p.command.clone(), p.terminal)) {
+                Some((cmd, term)) => {
+                    self.launch_plugin(&cmd, term);
                     Response::Ok
                 }
                 None => Response::err(format!("no plugin `{name}` in [[plugins]]")),
@@ -165,6 +169,18 @@ impl App {
                 self.broadcast = mode;
                 Response::Ok
             }
+            Request::ScriptAttach { target, name, detach } => match need(self.resolve(&target)) {
+                Ok(v) => {
+                    let mut err = None;
+                    for id in v {
+                        if let Err(e) = self.script_attach(id, &name, detach) {
+                            err = Some(e);
+                        }
+                    }
+                    err.map_or(Response::Ok, Response::err)
+                }
+                Err(e) => e,
+            },
             Request::Readonly { target, on } => match need(self.resolve(&target)) {
                 Ok(v) => {
                     for id in v {
@@ -189,6 +205,15 @@ impl App {
             },
             Request::SetTabTitle { title } => {
                 self.ws.tab_mut().title = Some(title).filter(|t| !t.is_empty());
+                Response::Ok
+            }
+            Request::SetStatus { left, right, clear } => {
+                if clear {
+                    self.clear_status();
+                }
+                if left.is_some() || right.is_some() {
+                    self.set_status(left.as_deref(), right.as_deref());
+                }
                 Response::Ok
             }
             Request::SetWindowTitle { title } => {

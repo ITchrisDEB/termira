@@ -89,9 +89,9 @@ cursor_shape     = "block"      # block | beam | underline
 cursor_blink     = false        # blink the cursor
 
 # ---- Decorations of the pane -------------------------------------------------
-badge            = "{profile}"  # small label in a corner; {title}, {cwd} and {profile} are replaced ("" = none)
+badge            = "{profile}"  # small label in a corner; template variables, see CONFIG.md ("" = none)
 badge_style      = "tag"        # tag (small label) | watermark (large faint text, top right)
-title_template   = "{title}"    # pane title; placeholders: {title} {cwd} {command} {id}
+title_template   = "{title}"    # pane title; {title} {cwd} {command} {git_branch} {exit}… (CONFIG.md)
 bell             = "visual"     # none | visual | urgent | both
 
 # ---- Behaviour (not colours, but often set together) ------------------------

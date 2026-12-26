@@ -2,3 +2,6 @@
 dist/
 crates/*/target/
 .DS_Store
+
+# Working plan: local only, never published
+/plan.md

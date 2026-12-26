@@ -24,8 +24,10 @@ pub const ROLE_MENU: u32 = 33;
 pub const ROLE_MENU_ITEM: u32 = 35;
 pub const ROLE_PAGE_TAB: u32 = 37;
 pub const ROLE_PAGE_TAB_LIST: u32 = 38;
+pub const ROLE_PUSH_BUTTON: u32 = 43;
 pub const ROLE_POPUP_MENU: u32 = 41;
 pub const ROLE_SEPARATOR: u32 = 50;
+pub const ROLE_STATUS_BAR: u32 = 54;
 pub const ROLE_ENTRY: u32 = 79;
 pub const ROLE_TERMINAL: u32 = 60;
 pub const ROLE_APPLICATION: u32 = 75;
@@ -92,6 +94,10 @@ pub enum UiRole {
     Prompt,
     /// A confirmation or a message: read once when it appears.
     Alert,
+    /// The status bar: a polite live region (its changes are read when the screen reader is idle).
+    StatusBar,
+    /// A clickable part of the status bar.
+    PushButton,
 }
 
 impl UiRole {
@@ -107,6 +113,8 @@ impl UiRole {
             UiRole::ListItem => ROLE_LIST_ITEM,
             UiRole::Prompt => ROLE_DIALOG,
             UiRole::Alert => ROLE_ALERT,
+            UiRole::StatusBar => ROLE_STATUS_BAR,
+            UiRole::PushButton => ROLE_PUSH_BUTTON,
         }
     }
 
@@ -122,6 +130,8 @@ impl UiRole {
             UiRole::ListItem => "list item",
             UiRole::Prompt => "dialog",
             UiRole::Alert => "alert",
+            UiRole::StatusBar => "status bar",
+            UiRole::PushButton => "push button",
         }
     }
 }
@@ -677,7 +687,13 @@ pub fn dispatch(s: &Snapshot, unique: &str, registry: &(String, String), call: &
             let m = states(s, o);
             ret(vec![Value::Array(Type::U32, vec![Value::U32(m as u32), Value::U32((m >> 32) as u32)])])
         }
-        (I_ACCESSIBLE, "GetAttributes") => ret(vec![Value::Array(Type::Dict(Box::new(Type::Str), Box::new(Type::Str)), vec![])]),
+        (I_ACCESSIBLE, "GetAttributes") => {
+            // The status bar is a polite live region: its text changes are read without interrupting.
+            let live = matches!(o, Obj::Ui(i) if s.ui[i].role == UiRole::StatusBar);
+            let attrs = if live { vec![("live", "polite"), ("container-live", "polite")] } else { vec![] };
+            let items = attrs.into_iter().map(|(k, v)| Value::DictEntry(Box::new(Value::Str(k.into())), Box::new(Value::Str(v.into())))).collect();
+            ret(vec![Value::Array(Type::Dict(Box::new(Type::Str), Box::new(Type::Str)), items)])
+        }
         (I_ACCESSIBLE, "GetApplication") => ret(vec![oref(unique, ROOT_PATH)]),
         (I_ACCESSIBLE, "GetInterfaces") => {
             let mut v: Vec<&str> = interfaces(s, o).to_vec();

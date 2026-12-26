@@ -81,8 +81,8 @@ refused.
 
 | Tool | Arguments | Result (`structuredContent`) | Write |
 |---|---|---|---|
-| `list_panes` | – | `{panes:[{id,tab,title,cwd,group,focused,cols,rows,running}]}` (authorized panes only) | no |
-| `get_state` | – | `{version,panes,tabs,focused,permissions:{tools,allow_write,writes_used,max_writes}}` | no |
+| `list_panes` | – | `{panes:[{id,tab,title,tab_title,cwd,group,focused,cols,rows,running}]}` (authorized panes only) | no |
+| `get_state` | – | `{version,panes,tabs,focused,status,permissions:{tools,allow_write,writes_used,max_writes}}`; `status` is `{left,right}` of the status bar, `null` when it is hidden or the focused pane is not authorized | no |
 | `read_screen` | `pane?` | `{pane,text,truncated,untrusted}` | no |
 | `read_lines` | `lines` (1..`max_read_lines`), `pane?` | same (the last N lines of the history) | no |
 | `read_last_output` | `pane?` | same (output of the last command block) | no |

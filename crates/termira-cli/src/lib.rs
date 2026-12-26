@@ -336,6 +336,21 @@ mod tests {
     }
 
     #[test]
+    fn set_status_forms() {
+        let req = |args: &[&str]| match parse(args).subcommand.unwrap() {
+            Sub::Msg(m) => m.command.to_request(),
+            _ => panic!(),
+        };
+        assert_eq!(req(&["msg", "set-status", "--left", "L"]), Request::SetStatus { left: Some("L".into()), right: None, clear: false });
+        assert_eq!(req(&["msg", "set-status", "--right", "R", "--left", ""]), Request::SetStatus { left: Some(String::new()), right: Some("R".into()), clear: false });
+        assert_eq!(req(&["msg", "set-status", "--clear"]), Request::SetStatus { left: None, right: None, clear: true });
+        assert_eq!(req(&["msg", "script-attach", "watch", "--pane", "4"]), Request::ScriptAttach { target: Target::Id(4), name: "watch".into(), detach: false });
+        assert_eq!(req(&["msg", "script-attach", "--detach", "watch", "--all"]), Request::ScriptAttach { target: Target::All, name: "watch".into(), detach: true });
+        // Nothing to do is an error, not a silent no-op.
+        assert!(Cli::try_parse_from(["termira", "msg", "set-status"]).is_err());
+    }
+
+    #[test]
     fn target_conflicts() {
         assert!(Cli::try_parse_from(["termira", "msg", "close", "--pane", "1", "--all"]).is_err());
     }

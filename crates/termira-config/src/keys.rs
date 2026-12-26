@@ -211,6 +211,7 @@ actions! {
     FontReset => "font-reset", "Reset the font size";
     ToggleFullscreen => "toggle-fullscreen", "Toggle full screen";
     ToggleTabBar => "toggle-tab-bar", "Show/hide the tab bar";
+    ToggleStatusBar => "toggle-status-bar", "Show/hide the status bar ([window.status_bar])";
     ToggleTitlebars => "toggle-titlebars", "Show/hide pane title bars";
     ToggleReadonly => "toggle-readonly", "Make the focused pane read-only (ignore keyboard input)";
     BroadcastAll => "broadcast-all", "Broadcast typed input to all panes of the window";
@@ -511,6 +512,11 @@ pub enum Bound {
     SplitRight(String),
     /// Same, in a new pane below (`split-down:COMMAND`).
     SplitDown(String),
+}
+
+/// What a binding text means (`new-tab`, `run:COMMAND`, `spawn:COMMAND`...), as in `[keybindings]`.
+pub fn parse_binding(name: &str) -> Result<Bound, String> {
+    parse_bound(name)
 }
 
 fn parse_bound(name: &str) -> Result<Bound, String> {

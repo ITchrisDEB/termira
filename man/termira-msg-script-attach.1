@@ -1,0 +1,48 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-MSG-SCRIPT-ATTACH 1 "December 2026" "termira-msg-script-attach 1.7.0" "User Commands"
+.SH NAME
+termira\-msg\-script\-attach \- Attach a script plugin (.rhai) to panes: it then gets the events of those panes only (\-\-detach: undo)
+.SH SYNOPSIS
+\fBtermira msg script\-attach\fR [\fB\-\-detach\fR] [\fB\-\-pane\fR] [\fB\-\-pane\-title\fR] [\fB\-\-in\-group\fR] [\fB\-\-all\fR] [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-\-timeout\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fINAME\fR>
+.SH DESCRIPTION
+Attach a script plugin (.rhai) to panes: it then gets the events of those panes only (\-\-detach: undo)
+.SH OPTIONS
+.TP
+\fB\-\-detach\fR
+Detach the plugin instead (it gets every pane\*(Aqs events again when no pane or profile keeps it)
+.TP
+\fB\-\-pane\fR \fI<ID>\fR
+Pane id (see \fBmsg list\fR; inside a pane, $TERMIRA_PANE is the default)
+.TP
+\fB\-\-pane\-title\fR \fI<TITLE>\fR
+Pane whose title matches exactly
+.TP
+\fB\-\-in\-group\fR \fI<GROUP>\fR
+Every pane of this broadcast group
+.TP
+\fB\-\-all\fR
+Every pane of every tab
+.TP
+\fB\-\-timeout\fR \fI<SECONDS>\fR [default: 5]
+Seconds to wait for the instance to answer
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.TP
+<\fINAME\fR>
+Plugin name: its file name without .rhai (see \fBtermira plugin list\fR)
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH VERSION
+v1.7.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

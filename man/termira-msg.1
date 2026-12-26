@@ -1,6 +1,6 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH TERMIRA-MSG 1 "December 2026" "termira-msg 1.6.3" "User Commands"
+.TH TERMIRA-MSG 1 "December 2026" "termira-msg 1.7.0" "User Commands"
 .SH NAME
 termira\-msg \- Control a running termira instance (list panes, split, send text, read output...)
 .SH SYNOPSIS
@@ -74,6 +74,9 @@ Run a file of msg commands, one per line (# comments, \fBsleep SECONDS\fR, quote
 termira\-msg\-plugin(1)
 Run a plugin from [[plugins]] by name, with the context of the active pane
 .TP
+termira\-msg\-script\-attach(1)
+Attach a script plugin (.rhai) to panes: it then gets the events of those panes only (\-\-detach: undo)
+.TP
 termira\-msg\-tmux\-attach(1)
 Attach a tmux session in control mode: each tmux window becomes a tab
 .TP
@@ -90,10 +93,13 @@ termira\-msg\-readonly(1)
 Make a pane read\-only (ignore keyboard input) or writable again
 .TP
 termira\-msg\-overlay\-key(1)
-Send one key to the open global search overlay (text:abc, enter, escape, down, up, pagedown, pageup, backspace, alt+c, alt+r); prints its state, no keyboard needed
+Send one key to the open global search overlay, context menu or settings window (text:abc, enter, escape, down, up, pagedown, pageup, backspace, alt+c, alt+r); prints its state, no keyboard needed
 .TP
 termira\-msg\-set\-tab\-title(1)
 Set the title of the active tab (omit TITLE for automatic titles)
+.TP
+termira\-msg\-set\-status(1)
+Set the text of the status bar, replacing its template for that side (\-\-clear: back to the templates)
 .TP
 termira\-msg\-set\-window\-title(1)
 Set the window title (omit TITLE for automatic titles)
@@ -119,6 +125,6 @@ Save the session now
 termira\-msg\-quit(1)
 Quit the running instance
 .SH VERSION
-v1.6.3
+v1.7.0
 .SH SEE ALSO
 \fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

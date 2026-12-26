@@ -131,8 +131,8 @@ pub enum Cmd {
     Wizard(u8, String),
     /// Edit the shortcuts of an action.
     EditShortcut(termira_config::keys::Action),
-    /// Launch a plugin (background command).
-    Plugin(String),
+    /// Launch a plugin: its command, and where it runs (background, split, tab or floating pane).
+    Plugin(String, termira_config::PluginTerminal),
     /// Open a saved connection (title, what to launch).
     Connect(String, termira_conn::model::Launch),
     /// Put the focused pane in a group (`None`: out of any group).
@@ -499,6 +499,8 @@ pub enum Hit {
     SettingsSearch,
     /// Anywhere else inside the window (pushed last): a click there keeps the window open.
     SettingsPanel,
+    /// Text of a template variable in the status bar that has an `on_click` action (index in `template::VARIABLES`).
+    StatusVar(usize),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -520,6 +522,8 @@ pub fn pane_title_height(p: &Painter) -> i32 {
 
 pub struct TabInfo {
     pub label: String,
+    /// Put the tab number before the label (no `window.tab_title_template`: the template decides, `{index}` included).
+    pub numbered: bool,
     /// Something happened in a background pane (bell, notice, exit).
     pub activity: bool,
 }
@@ -542,7 +546,8 @@ pub fn draw_tab_bar(f: &mut Frame, p: &mut Painter, c: &Chrome, area: Px, tabs: 
             f.fill(Px::new(r.x, r.y + r.h - 2, r.w, 2), c.accent, 255);
         }
         let close_w = p.ui_cw as i32 * 2;
-        let label = p.fit(&format!("{} {}", i + 1, t.label), r.w - close_w - 8);
+        let label = if t.numbered { format!("{} {}", i + 1, t.label) } else { t.label.clone() };
+        let label = p.fit(&label, r.w - close_w - 8);
         let col = if is_active { c.fg } else { c.muted };
         p.text(f, r.x + 6, r.y + 4, &label, col, r);
         if t.activity && !is_active {
@@ -561,6 +566,96 @@ pub fn draw_tab_bar(f: &mut Frame, p: &mut Painter, c: &Chrome, area: Px, tabs: 
         let rr = Px::new(area.x + area.w - right_w, area.y + 2, right_w, area.h - 4);
         f.fill(rr, c.warn, 255);
         p.text(f, rr.x, rr.y + 2, &right_label, Rgb(255, 255, 255), rr);
+    }
+}
+
+/// Width in pixels given to the left and right texts of the status bar: the right one first (it holds the short facts: branch,
+/// time), the left one gets what remains, less a gap of two characters when both are shown.
+pub fn status_split(avail: i32, left_w: i32, right_w: i32, gap: i32) -> (i32, i32) {
+    let avail = avail.max(0);
+    let right = right_w.min(avail);
+    let left = if right > 0 { (avail - right - gap).max(0) } else { avail };
+    (left.min(left_w.max(0)).max(0).min(avail), right)
+}
+
+/// What the status bar shows: both texts with the place of their template variables, its colours (`None` = from the chrome),
+/// and the variables that do something when clicked.
+pub struct StatusView<'a> {
+    pub left: &'a str,
+    pub right: &'a str,
+    pub left_spans: &'a [termira_config::template::Span],
+    pub right_spans: &'a [termira_config::template::Span],
+    pub fg: Option<Rgb>,
+    pub bg: Option<Rgb>,
+    pub clickable: &'a dyn Fn(&str) -> bool,
+    pub top: bool,
+}
+
+#[cfg(test)]
+const NOT_CLICKABLE: &dyn Fn(&str) -> bool = &|_| false;
+
+#[cfg(test)]
+impl<'a> StatusView<'a> {
+    /// Two plain texts, theme colours, nothing clickable.
+    pub fn plain(left: &'a str, right: &'a str, top: bool) -> StatusView<'a> {
+        StatusView { left, right, left_spans: &[], right_spans: &[], fg: None, bg: None, clickable: NOT_CLICKABLE, top }
+    }
+}
+
+/// Rectangles of the clickable variables of `text` drawn at `x` as `shown` (`text` possibly cut with "…"): the visible part
+/// of each span only.
+pub fn span_rects(p: &Painter, text: &str, shown: &str, spans: &[termira_config::template::Span], x: i32, y: i32, h: i32) -> Vec<(Px, &'static str)> {
+    let visible = if shown == text { text.chars().count() } else { shown.chars().count().saturating_sub(1) };
+    let width_of = |n: usize| p.text_width(&text.chars().take(n).collect::<String>());
+    spans
+        .iter()
+        .filter(|s| s.start < visible)
+        .map(|s| {
+            let (a, b) = (width_of(s.start), width_of(s.end.min(visible)));
+            (Px::new(x + a, y, (b - a).max(1), h), s.name)
+        })
+        .collect()
+}
+
+/// Status bar: `left` from the left edge, `right` against the right edge, cut with "…" when they do not fit (left first).
+/// Same colours as the tab bar unless the theme or `[window.status_bar]` gives some. The text of a variable that has an
+/// `on_click` action is underlined and registered as a hit ([`Hit::StatusVar`]).
+pub fn draw_status_bar(f: &mut Frame, p: &mut Painter, c: &Chrome, area: Px, v: &StatusView<'_>, hits: &mut Vec<(Px, Hit)>) {
+    if area.w <= 0 || area.h <= 0 {
+        return;
+    }
+    let bg = v.bg.unwrap_or(c.bar);
+    let (fg_left, fg_right) = match v.fg {
+        Some(fg) => (fg, fg),
+        None => (c.fg, c.muted),
+    };
+    f.fill(area, bg, 255);
+    // Separation line on the side facing the panes.
+    let line_y = if v.top { area.y + area.h - 1 } else { area.y };
+    f.fill(Px::new(area.x, line_y, area.w, 1), c.border, 255);
+    let pad = p.ui_cw as i32;
+    let ty = area.y + (area.h - p.ui_ch as i32) / 2;
+    let (lw, rw) = status_split(area.w - pad * 2, p.text_width(v.left), p.text_width(v.right), p.ui_cw as i32 * 2);
+    let mut zones = Vec::new();
+    if rw > 0 {
+        let r = p.fit(v.right, rw);
+        let x = area.x + area.w - pad - p.text_width(&r);
+        p.text(f, x, ty, &r, fg_right, area);
+        zones.extend(span_rects(p, v.right, &r, v.right_spans, x, area.y, area.h).into_iter().map(|z| (z, fg_right)));
+    }
+    if lw >= p.ui_cw as i32 && !v.left.is_empty() {
+        let l = p.fit(v.left, lw);
+        p.text(f, area.x + pad, ty, &l, fg_left, area);
+        zones.extend(span_rects(p, v.left, &l, v.left_spans, area.x + pad, area.y, area.h).into_iter().map(|z| (z, fg_left)));
+    }
+    for ((r, name), col) in zones {
+        if !(v.clickable)(name) {
+            continue;
+        }
+        f.fill(Px::new(r.x, ty + p.ui_ch as i32 - 1, r.w, 1), col, 160);
+        if let Some(i) = termira_config::template::VARIABLES.iter().position(|(n, _)| *n == name) {
+            hits.push((r, Hit::StatusVar(i)));
+        }
     }
 }
 
@@ -590,7 +685,8 @@ pub fn draw_pane_title(f: &mut Frame, p: &mut Painter, c: &Chrome, area: Px, id:
     let close_w = p.ui_cw as i32 * 2;
     p.text(f, right - close_w, area.y + 2, "×", c.muted, area);
     hits.push((Px::new(right - close_w - 2, area.y, close_w + 2, area.h), Hit::PaneClose(id)));
-    right -= close_w;
+    // A small gap so that the badges never touch the close cross.
+    right -= close_w + 4;
     let badge = |p: &mut Painter, f: &mut Frame, s: &str, col: Rgb, right: &mut i32| {
         let w = p.text_width(s) + 6;
         let r = Px::new(*right - w, area.y + 2, w, area.h - 4);
@@ -859,6 +955,83 @@ pub fn hint_labels(n: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn status_bar_draws_right_text_against_the_edge_and_cuts_the_left() {
+        let Ok(mut p) = Painter::new("monospace", 12.0, 11.0, 1.0, 1.0) else { return };
+        let theme = termira_config::theme::builtin("default-dark").unwrap();
+        let c = Chrome::from_theme(&theme);
+        let (w, h) = (p.ui_cw as i32 * 30, tab_bar_height(&p));
+        let mut f = Frame::new(w as usize, h as usize);
+        let long = "L".repeat(100);
+        draw_status_bar(&mut f, &mut p, &c, Px::new(0, 0, w, h), &StatusView::plain(&long, "RIGHT", false), &mut Vec::new());
+        let ink = |x0: i32, x1: i32, col: Rgb| (0..h).any(|y| (x0..x1).any(|x| f.pix[(y * w + x) as usize] & 0xffffff == ((col.0 as u32) << 16 | (col.1 as u32) << 8 | col.2 as u32)));
+        let cw = p.ui_cw as i32;
+        // The right text ends one character before the edge and is drawn whole (5 cells) in the muted colour…
+        assert!(ink(w - cw * 6, w - cw, c.muted), "right text missing");
+        // …the left one starts after the padding, in the text colour, and stops before the gap.
+        assert!(ink(cw, cw * 3, c.fg), "left text missing");
+        assert!(!ink(w - cw * 8, w - cw * 6, c.fg), "left text runs into the right one");
+        // The separation line faces the panes: at the top for a bottom bar.
+        assert!((0..w).all(|x| f.pix[x as usize] & 0xffffff == ((c.border.0 as u32) << 16 | (c.border.1 as u32) << 8 | c.border.2 as u32)));
+        // Nothing drawn in an empty rectangle.
+        let mut g = Frame::new(4, 4);
+        draw_status_bar(&mut g, &mut p, &c, Px::new(0, 0, 0, 0), &StatusView::plain("a", "b", true), &mut Vec::new());
+        assert!(g.pix.iter().all(|x| *x == 0));
+    }
+
+    #[test]
+    fn status_bar_colours_and_clickable_variables() {
+        let Ok(mut p) = Painter::new("monospace", 12.0, 11.0, 1.0, 1.0) else { return };
+        let theme = termira_config::theme::builtin("default-dark").unwrap();
+        let c = Chrome::from_theme(&theme);
+        let (w, h) = (p.ui_cw as i32 * 40, tab_bar_height(&p));
+        let cw = p.ui_cw as i32;
+        let (fg, bg) = (Rgb(0x10, 0x20, 0x30), Rgb(0xf0, 0xe0, 0xd0));
+        let (left, ls) = termira_config::template::expand_spans("dir {cwd}", |_| Some("src".into()));
+        let (right, rs) = termira_config::template::expand_spans("{git_branch} {time}", |n| Some(if n == "time" { "10:25".into() } else { "main".into() }));
+        let clickable = |n: &str| n == "git_branch" || n == "cwd";
+        let v = StatusView { left: &left, right: &right, left_spans: &ls, right_spans: &rs, fg: Some(fg), bg: Some(bg), clickable: &clickable, top: false };
+        let mut f = Frame::new(w as usize, h as usize);
+        let mut hits = Vec::new();
+        draw_status_bar(&mut f, &mut p, &c, Px::new(0, 0, w, h), &v, &mut hits);
+        let px = |x: i32, y: i32| f.pix[(y * w + x) as usize] & 0xffffff;
+        let rgb = |c: Rgb| (c.0 as u32) << 16 | (c.1 as u32) << 8 | c.2 as u32;
+        assert_eq!(px(w / 2, h / 2), rgb(bg), "background colour");
+        assert!((0..h).any(|y| (cw..cw * 4).any(|x| px(x, y) == rgb(fg))), "text colour");
+        // `{cwd}` is the 3 cells after "dir ", `{git_branch}` the 4 cells starting 10 cells before the right edge.
+        let zones: Vec<(i32, i32, &str)> = hits
+            .iter()
+            .map(|(r, h)| match h {
+                Hit::StatusVar(i) => (r.x, r.w, termira_config::template::VARIABLES[*i].0),
+                _ => panic!("{h:?}"),
+            })
+            .collect();
+        assert!(zones.contains(&(cw * 5, cw * 3, "cwd")), "{zones:?}");
+        assert!(zones.contains(&(w - cw - cw * 10, cw * 4, "git_branch")), "{zones:?}");
+        assert_eq!(zones.len(), 2, "{{time}} is not clickable");
+        // A cut text keeps only the visible part of a zone.
+        let shown = p.fit("abcdefghij", cw * 5);
+        let spans = [termira_config::template::Span { name: "title", start: 2, end: 9 }, termira_config::template::Span { name: "cwd", start: 9, end: 10 }];
+        let r = span_rects(&p, "abcdefghij", &shown, &spans, 0, 0, 10);
+        assert_eq!(r.len(), 1, "the second span is cut away");
+        assert_eq!((r[0].0.x, r[0].0.w), (cw * 2, cw * 2), "\"ab\" + 2 visible cells, then the ellipsis");
+    }
+
+    #[test]
+    fn status_bar_gives_the_right_part_first() {
+        // Both fit.
+        assert_eq!(status_split(100, 30, 20, 4), (30, 20));
+        // Short of room: the left is cut, the right is whole.
+        assert_eq!(status_split(50, 80, 20, 4), (26, 20));
+        // Right wider than the bar: it takes everything, the left nothing.
+        assert_eq!(status_split(50, 80, 70, 4), (0, 50));
+        // No right part: no gap.
+        assert_eq!(status_split(50, 80, 0, 4), (50, 0));
+        assert_eq!(status_split(50, 0, 0, 4), (0, 0));
+        // Negative space (tiny window) never gives negative widths.
+        assert_eq!(status_split(-10, 30, 20, 4), (0, 0));
+    }
 
     #[test]
     fn fuzzy_matching() {

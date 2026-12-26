@@ -191,3 +191,27 @@ pub(crate) fn set_custom_baud(fd: libc::c_int, baud: u32) -> io::Result<()> {
 fn custom_baud(_fd: libc::c_int) -> io::Result<Option<u32>> {
     Ok(None)
 }
+
+/// FreeBSD: `speed_t` is the rate itself, so any rate goes through `cfsetspeed`.
+#[cfg(target_os = "freebsd")]
+pub(crate) fn set_custom_baud(fd: libc::c_int, baud: u32) -> io::Result<()> {
+    // SAFETY: termios is plain data; tcgetattr/tcsetattr get valid pointers.
+    unsafe {
+        let mut t: libc::termios = std::mem::zeroed();
+        if libc::tcgetattr(fd, &mut t) != 0 || libc::cfsetspeed(&mut t, baud as libc::speed_t) != 0 || libc::tcsetattr(fd, libc::TCSANOW, &t) != 0 {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok(())
+}
+
+/// FreeBSD: the output speed read from `termios` is already the rate.
+#[cfg(target_os = "freebsd")]
+fn custom_baud(fd: libc::c_int) -> io::Result<Option<u32>> {
+    // SAFETY: see set_custom_baud.
+    let mut t: libc::termios = unsafe { std::mem::zeroed() };
+    if unsafe { libc::tcgetattr(fd, &mut t) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(Some(unsafe { libc::cfgetospeed(&t) } as u32).filter(|&b| b > 0))
+}

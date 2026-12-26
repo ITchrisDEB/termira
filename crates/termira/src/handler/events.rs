@@ -24,10 +24,12 @@ impl App {
                 self.triggers_observe(id);
                 self.command_done_check(id);
                 self.script_command_end(id);
+                self.script_output_lines(id);
+                self.script_ssh_check(id);
                 self.auto_profile_check(id);
                 self.agents_observe(id);
                 self.replay_capture(id);
-                if self.ws.tabs.get(self.ws.active).is_some_and(|t| t.root.contains(id)) {
+                if self.ws.tabs.get(self.ws.active).is_some_and(|t| t.contains(id)) {
                     self.request_redraw();
                 }
             }
@@ -46,7 +48,7 @@ impl App {
             PaneEvent::Bell => {
                 self.script_fire(id, termira_plugin::Event::Bell);
                 let mode = self.profile_of(id).bell;
-                let background = self.ws.tabs.get(self.ws.active).is_none_or(|t| !t.root.contains(id));
+                let background = self.ws.tabs.get(self.ws.active).is_none_or(|t| !t.contains(id));
                 if let Some(p) = self.panes.get_mut(&id) {
                     if background {
                         p.noticed = true;
@@ -70,7 +72,10 @@ impl App {
                     }
                 }
             }
-            PaneEvent::Cwd(_) => self.auto_profile_check(id),
+            PaneEvent::Cwd(path) => {
+                self.script_cwd(id, &path);
+                self.auto_profile_check(id);
+            }
             PaneEvent::Notify(body) => self.osc_notify(id, &body),
             PaneEvent::Announce(text) => {
                 // Only the focused pane may speak (a background pane must not interrupt the reader); rate-limited in `Handle`.
@@ -82,6 +87,7 @@ impl App {
             }
             PaneEvent::FileTransfer(body) => self.on_file_transfer(id, &body),
             PaneEvent::Exited(code) => {
+                self.script_exit_code(id, code);
                 let policy = self.profile_of(id).close_on_exit;
                 let keep = match policy {
                     termira_config::CloseOnExit::Always => false,
@@ -197,6 +203,11 @@ impl App {
             UserEvent::Tmux(e) => self.on_tmux_event(e),
             UserEvent::Assistant(_, r) => self.assistant_done(r),
             UserEvent::Mux => self.on_mux_event(),
+            UserEvent::Git => {
+                if self.git.borrow_mut().collect() {
+                    self.request_redraw();
+                }
+            }
             UserEvent::FileDrop { x, y, text, .. } => self.on_file_drop(x, y, text),
             UserEvent::Ipc(req, tx) => {
                 let r = self.handle_ipc(req);
@@ -253,7 +264,13 @@ impl App {
         if let Some(t) = self.expire_chain(now) {
             want(t, &mut next);
         }
+        if let Some(t) = self.status_tick(now) {
+            want(t, &mut next);
+        }
         self.wizard_tick();
+        if let Some(t) = self.script_tick() {
+            want(t, &mut next);
+        }
         if let Some(t) = self.a11y_tick(now) {
             want(t, &mut next);
         }

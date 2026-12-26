@@ -49,10 +49,10 @@ impl Pty {
         let mut slave: RawFd = -1;
         let mut ws = winsize(cfg.cols, cfg.rows, cfg.cell_width, cfg.cell_height);
         // SAFETY: openpty fills the two descriptors; the pointers are valid for the call.
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
         cvt(unsafe { libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), std::ptr::null(), &ws) })?;
         // The BSD prototype takes mutable pointers for the termios and winsize arguments.
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
         cvt(unsafe { libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), std::ptr::null_mut(), &mut ws) })?;
         let _ = &mut ws;
         // SAFETY: the descriptors were just created by openpty and are owned by nobody else.
@@ -60,7 +60,8 @@ impl Pty {
         set_cloexec(master.as_raw_fd())?;
         set_cloexec(slave.as_raw_fd())?;
 
-        // UTF-8 line discipline (so that backspace erases whole characters).
+        // UTF-8 line discipline (so that backspace erases whole characters). FreeBSD has no IUTF8 flag.
+        #[cfg(not(target_os = "freebsd"))]
         // SAFETY: termios is plain data; tcgetattr/tcsetattr get valid pointers.
         unsafe {
             let mut t: libc::termios = std::mem::zeroed();
@@ -171,13 +172,13 @@ impl Pty {
 }
 
 /// Name of a process (from /proc), if readable.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
 pub fn process_name(pid: i32) -> Option<String> {
     std::fs::read_to_string(format!("/proc/{pid}/comm")).ok().map(|s| s.trim().to_string())
 }
 
 /// Command line of a process (from /proc, arguments separated by a space), if readable.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
 pub fn process_cmdline(pid: i32) -> Option<String> {
     let raw = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?;
     let words: Vec<String> = raw.split(|b| *b == 0).filter(|w| !w.is_empty()).map(|w| String::from_utf8_lossy(w).into_owned()).collect();
@@ -185,9 +186,62 @@ pub fn process_cmdline(pid: i32) -> Option<String> {
 }
 
 /// Working directory of a process (from /proc), if readable.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
 pub fn process_cwd(pid: u32) -> Option<PathBuf> {
     std::fs::read_link(format!("/proc/{pid}/cwd")).ok()
+}
+
+// FreeBSD: no /proc by default. sysctl KERN_PROC_* instead.
+
+/// Reads a `kern.proc.<what>.<pid>` sysctl into a buffer.
+#[cfg(target_os = "freebsd")]
+fn kern_proc(what: libc::c_int, pid: i32) -> Option<Vec<u8>> {
+    let mib = [libc::CTL_KERN, libc::KERN_PROC, what, pid];
+    let mut size: libc::size_t = 0;
+    // SAFETY: first call only asks for the required size.
+    if unsafe { libc::sysctl(mib.as_ptr(), 4, std::ptr::null_mut(), &mut size, std::ptr::null(), 0) } != 0 || size == 0 {
+        return None;
+    }
+    let mut buf = vec![0u8; size];
+    // SAFETY: the buffer is `size` bytes long.
+    if unsafe { libc::sysctl(mib.as_ptr(), 4, buf.as_mut_ptr().cast(), &mut size, std::ptr::null(), 0) } != 0 {
+        return None;
+    }
+    buf.truncate(size);
+    Some(buf)
+}
+
+/// Name of a process (file name of its executable, `KERN_PROC_PATHNAME`), if readable.
+#[cfg(target_os = "freebsd")]
+pub fn process_name(pid: i32) -> Option<String> {
+    let path = kern_proc(libc::KERN_PROC_PATHNAME, pid)?;
+    let path = path.split(|b| *b == 0).next()?;
+    let name = path.rsplit(|b| *b == b'/').next()?;
+    (!name.is_empty()).then(|| String::from_utf8_lossy(name).into_owned())
+}
+
+/// Command line of a process (`KERN_PROC_ARGS`, NUL-separated), if readable.
+#[cfg(target_os = "freebsd")]
+pub fn process_cmdline(pid: i32) -> Option<String> {
+    let raw = kern_proc(libc::KERN_PROC_ARGS, pid)?;
+    let words: Vec<String> = raw.split(|b| *b == 0).filter(|w| !w.is_empty()).map(|w| String::from_utf8_lossy(w).into_owned()).collect();
+    (!words.is_empty()).then(|| words.join(" "))
+}
+
+/// Working directory of a process (`KERN_PROC_CWD`, one `kinfo_file`), if readable.
+#[cfg(target_os = "freebsd")]
+pub fn process_cwd(pid: u32) -> Option<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    let raw = kern_proc(libc::KERN_PROC_CWD, pid as i32)?;
+    if raw.len() < std::mem::size_of::<libc::kinfo_file>() {
+        return None;
+    }
+    // SAFETY: the kernel filled at least one whole kinfo_file; read_unaligned copes with the Vec alignment.
+    let kf: libc::kinfo_file = unsafe { std::ptr::read_unaligned(raw.as_ptr().cast()) };
+    // SAFETY: kf_path is a fixed array of c_char.
+    let bytes: &[u8] = unsafe { std::slice::from_raw_parts(kf.kf_path.as_ptr().cast::<u8>(), kf.kf_path.len()) };
+    let end = bytes.iter().position(|b| *b == 0)?;
+    (end > 0).then(|| PathBuf::from(std::ffi::OsStr::from_bytes(&bytes[..end])))
 }
 
 // macOS: no /proc. libproc and sysctl instead (run on macOS 27, see docs/MACOS.md).

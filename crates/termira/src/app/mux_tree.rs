@@ -70,7 +70,7 @@ fn workspace_of(win: &Workspace, base: u64) -> (Workspace, HashMap<u64, u64>) {
         }
         let (Some(root), Some(focus)) = (map_node(&t.root, &|d| map.get(&d).copied()), map.get(&t.focus).copied()) else { continue };
         let zoomed = t.zoomed.and_then(|z| map.get(&z).copied());
-        ws.push_tab(Tab { root, focus, zoomed, title: t.title.clone() });
+        ws.push_tab(Tab { root, focus, zoomed, title: t.title.clone(), floating: None, floating_from: None });
     }
     ws.active = win.active.min(ws.tabs.len().saturating_sub(1));
     (ws, map)
@@ -466,8 +466,17 @@ mod tests {
         d
     }
 
+    /// Test shell: `/bin/sh`, except where it is busybox `ash` (Alpine) and bash is installed. `ash` asks the
+    /// terminal for the cursor position (`ESC[6n`) at every prompt and the daemon answers at once; a test that
+    /// types the next command in the same instant races with that answer and loses the start of its line
+    /// (a person never types that fast). The tests are about the daemon, not about `ash`.
+    fn test_shell() -> String {
+        let busybox = std::fs::canonicalize("/bin/sh").is_ok_and(|p| p.ends_with("busybox"));
+        if busybox && std::path::Path::new("/bin/bash").exists() { "/bin/bash".into() } else { "/bin/sh".into() }
+    }
+
     fn sh() -> SpawnSpec {
-        SpawnSpec { argv: vec!["/bin/sh".into()], cwd: Some("/".into()), env: vec![("PS1".into(), "$ ".into())], cols: 80, rows: 24 }
+        SpawnSpec { argv: vec![test_shell()], cwd: Some("/".into()), env: vec![("PS1".into(), "$ ".into())], cols: 80, rows: 24 }
     }
 
     fn client(base: &Path) -> Client {

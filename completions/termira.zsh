@@ -77,7 +77,7 @@ _termira() {
                 'completions:Print a shell completion script'
                 'keeper:Persistent terminals\: shells that keep running when the window closes or SSH drops'
                 'mux:Multiplexer daemon\: sessions that outlive the window, local or over SSH'
-                'plugin:Script plugins (.rhai) of the in-process sandboxed runtime\: list, check'
+                'plugin:Script plugins (.rhai) of the in-process sandboxed runtime\: list, check, run, api'
                 'shell-integration:Print the shell snippet that enables prompt navigation (OSC 133), `copy-last-output` and directory tracking (OSC 7). Add `eval "$(termira shell-integration bash)"` to your shell start-up file'
                 'man:Generate the man pages (termira.1, termira-msg.1, termira.toml.5, ...)'
                 'config:Inspect and edit the configuration file (validate, show, diff, get, set, path, init, import, list-*)'
@@ -140,13 +140,15 @@ _termira__msg() {
                 'zoom:Toggle zoom of a pane'
                 'script:Run a file of msg commands, one per line (# comments, `sleep SECONDS`, quotes allowed); stops at the first failure'
                 'plugin:Run a plugin from [[plugins]] by name, with the context of the active pane'
+                'script-attach:Attach a script plugin (.rhai) to panes\: it then gets the events of those panes only (--detach\: undo)'
                 'tmux-attach:Attach a tmux session in control mode\: each tmux window becomes a tab'
                 'connect:Open a saved connection (SSH, serial or command, from connections.toml) in a new tab'
                 'layout:Open a named layout from the configuration in new tab(s)'
                 'broadcast:Choose where typed input is broadcast'
                 'readonly:Make a pane read-only (ignore keyboard input) or writable again'
-                'overlay-key:Send one key to the open global search overlay (text\:abc, enter, escape, down, up, pagedown, pageup, backspace, alt+c, alt+r); prints its state, no keyboard needed'
+                'overlay-key:Send one key to the open global search overlay, context menu or settings window (text\:abc, enter, escape, down, up, pagedown, pageup, backspace, alt+c, alt+r); prints its state, no keyboard needed'
                 'set-tab-title:Set the title of the active tab (omit TITLE for automatic titles)'
+                'set-status:Set the text of the status bar, replacing its template for that side (--clear\: back to the templates)'
                 'set-window-title:Set the window title (omit TITLE for automatic titles)'
                 'move-pane-to-new-tab:Move a pane into a tab of its own'
                 'adjust-pane-size:Move the divider next to a pane, like WezTerm'\''s `cli adjust-pane-size`'
@@ -176,6 +178,7 @@ _termira__msg() {
                 zoom) _termira__msg__zoom && ret=0 ;;
                 script) _termira__msg__script && ret=0 ;;
                 plugin) _termira__msg__plugin && ret=0 ;;
+                script-attach) _termira__msg__script_attach && ret=0 ;;
                 tmux-attach) _termira__msg__tmux_attach && ret=0 ;;
                 connect) _termira__msg__connect && ret=0 ;;
                 layout) _termira__msg__layout && ret=0 ;;
@@ -183,6 +186,7 @@ _termira__msg() {
                 readonly) _termira__msg__readonly && ret=0 ;;
                 overlay-key) _termira__msg__overlay_key && ret=0 ;;
                 set-tab-title) _termira__msg__set_tab_title && ret=0 ;;
+                set-status) _termira__msg__set_status && ret=0 ;;
                 set-window-title) _termira__msg__set_window_title && ret=0 ;;
                 move-pane-to-new-tab) _termira__msg__move_pane_to_new_tab && ret=0 ;;
                 adjust-pane-size) _termira__msg__adjust_pane_size && ret=0 ;;
@@ -505,6 +509,27 @@ _termira__msg__plugin() {
         ':NAME:_default'
 }
 
+_termira__msg__script_attach() {
+    local context state state_descr line
+    typeset -A opt_args
+
+    _arguments -s \
+        '--detach[Detach the plugin instead (it gets every pane'\''s events again when no pane or profile keeps it)]' \
+        '--pane=[Pane id (see `msg list`; inside a pane, $TERMIRA_PANE is the default)]:ID:_default' \
+        '--pane-title=[Pane whose title matches exactly]:TITLE:_default' \
+        '--in-group=[Every pane of this broadcast group]:GROUP:_default' \
+        '--all[Every pane of every tab]' \
+        '-g+[Use this configuration file instead of ~/.config/termira/config.toml]:FILE:_files' \
+        '--config=[Use this configuration file instead of ~/.config/termira/config.toml]:FILE:_files' \
+        '--socket=[Control socket path (default\: $XDG_RUNTIME_DIR/termira.sock)]:PATH:_files' \
+        '--timeout=[Seconds to wait for the instance to answer]:SECONDS:_default' \
+        '-h[Print help]' \
+        '--help[Print help]' \
+        '-V[Print version]' \
+        '--version[Print version]' \
+        ':NAME:_default'
+}
+
 _termira__msg__tmux_attach() {
     local context state state_descr line
     typeset -A opt_args
@@ -620,6 +645,24 @@ _termira__msg__set_tab_title() {
         '-V[Print version]' \
         '--version[Print version]' \
         '::TITLE:_default'
+}
+
+_termira__msg__set_status() {
+    local context state state_descr line
+    typeset -A opt_args
+
+    _arguments -s \
+        '--left=[Text of the left part]:TEXT:_default' \
+        '--right=[Text of the right part]:TEXT:_default' \
+        '--clear[Use the templates of \[window.status_bar\] again for both sides]' \
+        '-g+[Use this configuration file instead of ~/.config/termira/config.toml]:FILE:_files' \
+        '--config=[Use this configuration file instead of ~/.config/termira/config.toml]:FILE:_files' \
+        '--socket=[Control socket path (default\: $XDG_RUNTIME_DIR/termira.sock)]:PATH:_files' \
+        '--timeout=[Seconds to wait for the instance to answer]:SECONDS:_default' \
+        '-h[Print help]' \
+        '--help[Print help]' \
+        '-V[Print version]' \
+        '--version[Print version]'
 }
 
 _termira__msg__set_window_title() {
@@ -1093,6 +1136,8 @@ _termira__plugin() {
             cmds=(
                 'list:List the plugins of the plugin directory with the events they handle'
                 'check:Compile a plugin file and run its top level under the sandbox limits (exit status 2 on error)'
+                'run:Run one event handler of a plugin file outside the window and print the effects it asks for (nothing is applied)'
+                'api:Print the plugin API (events, host functions, limits) as Markdown'
             )
             _describe -t commands 'termira plugin command' cmds && ret=0
             ;;
@@ -1100,6 +1145,8 @@ _termira__plugin() {
             case $line[1] in
                 list) _termira__plugin__list && ret=0 ;;
                 check) _termira__plugin__check && ret=0 ;;
+                run) _termira__plugin__run && ret=0 ;;
+                api) _termira__plugin__api && ret=0 ;;
             esac
             ;;
     esac
@@ -1133,6 +1180,42 @@ _termira__plugin__check() {
         '-V[Print version]' \
         '--version[Print version]' \
         ':FILE:_files'
+}
+
+_termira__plugin__run() {
+    local context state state_descr line
+    typeset -A opt_args
+
+    _arguments -s \
+        '--cwd=[What cwd() returns during the call]:DIR:_files -/' \
+        '--title=[What title() returns during the call]:TEXT:_default' \
+        '--profile=[What profile() returns during the call (default\: default)]:NAME:_default' \
+        '-g+[Use this configuration file instead of ~/.config/termira/config.toml]:FILE:_files' \
+        '--config=[Use this configuration file instead of ~/.config/termira/config.toml]:FILE:_files' \
+        '--socket=[Control socket path (default\: $XDG_RUNTIME_DIR/termira.sock)]:PATH:_files' \
+        '-h[Print help]' \
+        '--help[Print help]' \
+        '-V[Print version]' \
+        '--version[Print version]' \
+        ':FILE:_files' \
+        ':EVENT:_default' \
+        '::ARG:_default' \
+        '::ARG:_default' \
+        '::ARG:_default'
+}
+
+_termira__plugin__api() {
+    local context state state_descr line
+    typeset -A opt_args
+
+    _arguments -s \
+        '-g+[Use this configuration file instead of ~/.config/termira/config.toml]:FILE:_files' \
+        '--config=[Use this configuration file instead of ~/.config/termira/config.toml]:FILE:_files' \
+        '--socket=[Control socket path (default\: $XDG_RUNTIME_DIR/termira.sock)]:PATH:_files' \
+        '-h[Print help]' \
+        '--help[Print help]' \
+        '-V[Print version]' \
+        '--version[Print version]'
 }
 
 _termira__shell_integration() {

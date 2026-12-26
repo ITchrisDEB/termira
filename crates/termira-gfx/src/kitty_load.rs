@@ -236,10 +236,10 @@ mod tests {
         assert!(load(&cmd("t=t,f=100"), tb.as_bytes(), &lim).is_ok());
         assert!(!t.exists(), "the temporary file must be deleted");
         assert_eq!(load(&cmd("t=f,f=100"), b"L25vbi9leGlzdGU=", &lim), Err(LoadError::FileNotFound));
-        // No /proc on macOS: a /dev node is refused by the same rule.
-        #[cfg(not(target_os = "macos"))]
+        // No /proc on macOS nor (by default) on FreeBSD: a /dev node is refused by the same rule.
+        #[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
         let proc = base64::encode(b"/proc/self/status");
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
         let proc = base64::encode(b"/dev/null");
         assert_eq!(load(&cmd("t=f,f=100"), proc.as_bytes(), &lim), Err(LoadError::FileNotAllowed));
         let _ = std::fs::remove_file(p);

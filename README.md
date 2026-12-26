@@ -7,7 +7,7 @@
   <b>A tiling terminal emulator, written in Rust.</b><br>
   Tabs, splits, several windows, input broadcast, persistent sessions, readable configuration —<br>
   with a core that depends only on <code>libc</code>.<br>
-  Packages for Debian/Ubuntu, Fedora, Arch Linux, AppImage and macOS in every <a href="https://github.com/ITchrisDEB/termira/releases/latest">release</a>.
+  Packages for Debian/Ubuntu, Fedora, Arch Linux, AppImage, macOS and FreeBSD in every <a href="https://github.com/ITchrisDEB/termira/releases/latest">release</a>.
 </p>
 
 <p align="center">
@@ -54,6 +54,8 @@ selection, sessions that survive the window closing, per-profile configuration f
 | **Accessibility** | AT-SPI: readable by screen readers |
 | **Memory** | About 160 bytes per scrollback line; 90 MiB and 0% CPU at idle |
 | **Rendering** | GPU (Vulkan, OpenGL ES, Metal) with a CPU fallback; translucent window, blur |
+| **Titles** | Templates for pane and tab titles and an optional status bar (colours, clickable zones): directory, git branch, exit code, host, time… |
+| **Scripts** | Sandboxed Rhai plugins reacting to panes, directories, ssh and output; tools in a split, tab or floating pane; automatic profiles by host, OS, day and hour |
 | **Settings** | Settings window (`ctrl+comma`) with search; import from WezTerm, Alacritty, Ghostty, kitty or Terminator |
 
 <p align="center">
@@ -69,8 +71,8 @@ selection, sessions that survive the window closing, per-profile configuration f
 ## Installation
 
 **Every release ships ready-to-install packages**: a `.deb` for Debian and Ubuntu, an `.rpm` for Fedora and the
-RHEL family, a package for Arch Linux, an AppImage and a binary archive for any other Linux distribution, and a
-`.dmg` for macOS. No Rust toolchain is needed to install them.
+RHEL family, a package for Arch Linux, an AppImage and a binary archive for any other Linux distribution, a
+`.dmg` for macOS and a `.pkg` for FreeBSD. No Rust toolchain is needed to install them.
 
 Download the file for your system from the [latest release](https://github.com/ITchrisDEB/termira/releases/latest)
 (`SHA256SUMS` lists the checksums). Linux packages are x86_64 and need glibc 2.36 or newer (Debian 12, Ubuntu 22.10, Fedora 37 and later).
@@ -83,6 +85,7 @@ Download the file for your system from the [latest release](https://github.com/I
 | Any Linux | `termira-<version>-x86_64.AppImage` | `chmod +x termira-*.AppImage && ./termira-*.AppImage` |
 | Any Linux | `termira-<version>-x86_64-linux.tar.gz` | extract, then `./install.sh` (in `~/.local`, no root) |
 | macOS (Apple Silicon and Intel) | `Termira-<version>.dmg` | open it and drag Termira into Applications |
+| FreeBSD 14 (amd64) | `termira-<version>-x86_64-freebsd.pkg` | `sudo pkg add ./termira-*-x86_64-freebsd.pkg` (dependencies: [`docs/FREEBSD.md`](docs/FREEBSD.md)) |
 
 The macOS build is signed ad hoc, not notarized: the first time, right-click the app → **Open**.
 The AppImage needs a monospace font on the host.
@@ -95,7 +98,8 @@ cargo build --release -p termira               # target/release/termira
 cargo run -p xtask -- install /usr/local       # binary, man pages, completions, .desktop
 ```
 
-Building the packages yourself: [`docs/PACKAGING.md`](docs/PACKAGING.md) and, for macOS, [`docs/MACOS.md`](docs/MACOS.md).
+Building the packages yourself: [`docs/PACKAGING.md`](docs/PACKAGING.md), for macOS [`docs/MACOS.md`](docs/MACOS.md) and for
+FreeBSD [`docs/FREEBSD.md`](docs/FREEBSD.md).
 
 Optional tools: `fc-match` (font choice), Noto Color Emoji, `wl-clipboard` or `xclip` (clipboard), `xdg-open` (links),
 `ssh` and `sftp` (connections).

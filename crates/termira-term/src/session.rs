@@ -940,6 +940,9 @@ mod tests {
         };
         // Live: the queries are answered once, and `cat -v` prints the answer.
         let s1 = Session::attach(opts(1), &name, sink.clone()).unwrap();
+        // A newline once the answers are in: busybox `cat -v` (Alpine) keeps its output until the end of a line.
+        std::thread::sleep(Duration::from_millis(300));
+        s1.write(b"\n");
         wait_for(&s1, 1);
         std::thread::sleep(Duration::from_millis(300));
         assert_eq!(answers(&s1), 1, "{}", s1.all_text(None));

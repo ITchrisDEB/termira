@@ -26,6 +26,7 @@ _termira() {
             'termira__msg:zoom') cmd='termira__msg__zoom' ;;
             'termira__msg:script') cmd='termira__msg__script' ;;
             'termira__msg:plugin') cmd='termira__msg__plugin' ;;
+            'termira__msg:script-attach') cmd='termira__msg__script_attach' ;;
             'termira__msg:tmux-attach') cmd='termira__msg__tmux_attach' ;;
             'termira__msg:connect') cmd='termira__msg__connect' ;;
             'termira__msg:layout') cmd='termira__msg__layout' ;;
@@ -33,6 +34,7 @@ _termira() {
             'termira__msg:readonly') cmd='termira__msg__readonly' ;;
             'termira__msg:overlay-key') cmd='termira__msg__overlay_key' ;;
             'termira__msg:set-tab-title') cmd='termira__msg__set_tab_title' ;;
+            'termira__msg:set-status') cmd='termira__msg__set_status' ;;
             'termira__msg:set-window-title') cmd='termira__msg__set_window_title' ;;
             'termira__msg:move-pane-to-new-tab') cmd='termira__msg__move_pane_to_new_tab' ;;
             'termira__msg:adjust-pane-size') cmd='termira__msg__adjust_pane_size' ;;
@@ -58,6 +60,7 @@ _termira() {
             'termira__remote:zoom') cmd='termira__remote__zoom' ;;
             'termira__remote:script') cmd='termira__remote__script' ;;
             'termira__remote:plugin') cmd='termira__remote__plugin' ;;
+            'termira__remote:script-attach') cmd='termira__remote__script_attach' ;;
             'termira__remote:tmux-attach') cmd='termira__remote__tmux_attach' ;;
             'termira__remote:connect') cmd='termira__remote__connect' ;;
             'termira__remote:layout') cmd='termira__remote__layout' ;;
@@ -65,6 +68,7 @@ _termira() {
             'termira__remote:readonly') cmd='termira__remote__readonly' ;;
             'termira__remote:overlay-key') cmd='termira__remote__overlay_key' ;;
             'termira__remote:set-tab-title') cmd='termira__remote__set_tab_title' ;;
+            'termira__remote:set-status') cmd='termira__remote__set_status' ;;
             'termira__remote:set-window-title') cmd='termira__remote__set_window_title' ;;
             'termira__remote:move-pane-to-new-tab') cmd='termira__remote__move_pane_to_new_tab' ;;
             'termira__remote:adjust-pane-size') cmd='termira__remote__adjust_pane_size' ;;
@@ -92,6 +96,8 @@ _termira() {
             'termira:plugin') cmd='termira__plugin' ;;
             'termira__plugin:list') cmd='termira__plugin__list' ;;
             'termira__plugin:check') cmd='termira__plugin__check' ;;
+            'termira__plugin:run') cmd='termira__plugin__run' ;;
+            'termira__plugin:api') cmd='termira__plugin__api' ;;
             'termira:shell-integration') cmd='termira__shell_integration' ;;
             'termira:man') cmd='termira__man' ;;
             'termira:config') cmd='termira__config' ;;
@@ -229,6 +235,12 @@ _termira() {
         'termira__msg__plugin:--config'|'termira__msg__plugin:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__msg__plugin:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__msg__plugin:--timeout') COMPREPLY=(); return 0 ;;
+        'termira__msg__script_attach:--pane') COMPREPLY=(); return 0 ;;
+        'termira__msg__script_attach:--pane-title') COMPREPLY=(); return 0 ;;
+        'termira__msg__script_attach:--in-group') COMPREPLY=(); return 0 ;;
+        'termira__msg__script_attach:--config'|'termira__msg__script_attach:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
+        'termira__msg__script_attach:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
+        'termira__msg__script_attach:--timeout') COMPREPLY=(); return 0 ;;
         'termira__msg__tmux_attach:--config'|'termira__msg__tmux_attach:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__msg__tmux_attach:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__msg__tmux_attach:--timeout') COMPREPLY=(); return 0 ;;
@@ -253,6 +265,11 @@ _termira() {
         'termira__msg__set_tab_title:--config'|'termira__msg__set_tab_title:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__msg__set_tab_title:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__msg__set_tab_title:--timeout') COMPREPLY=(); return 0 ;;
+        'termira__msg__set_status:--left') COMPREPLY=(); return 0 ;;
+        'termira__msg__set_status:--right') COMPREPLY=(); return 0 ;;
+        'termira__msg__set_status:--config'|'termira__msg__set_status:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
+        'termira__msg__set_status:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
+        'termira__msg__set_status:--timeout') COMPREPLY=(); return 0 ;;
         'termira__msg__set_window_title:--config'|'termira__msg__set_window_title:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__msg__set_window_title:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__msg__set_window_title:--timeout') COMPREPLY=(); return 0 ;;
@@ -381,6 +398,12 @@ _termira() {
         'termira__remote__plugin:--config'|'termira__remote__plugin:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__remote__plugin:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__remote__plugin:--timeout') COMPREPLY=(); return 0 ;;
+        'termira__remote__script_attach:--pane') COMPREPLY=(); return 0 ;;
+        'termira__remote__script_attach:--pane-title') COMPREPLY=(); return 0 ;;
+        'termira__remote__script_attach:--in-group') COMPREPLY=(); return 0 ;;
+        'termira__remote__script_attach:--config'|'termira__remote__script_attach:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
+        'termira__remote__script_attach:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
+        'termira__remote__script_attach:--timeout') COMPREPLY=(); return 0 ;;
         'termira__remote__tmux_attach:--config'|'termira__remote__tmux_attach:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__remote__tmux_attach:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__remote__tmux_attach:--timeout') COMPREPLY=(); return 0 ;;
@@ -405,6 +428,11 @@ _termira() {
         'termira__remote__set_tab_title:--config'|'termira__remote__set_tab_title:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__remote__set_tab_title:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__remote__set_tab_title:--timeout') COMPREPLY=(); return 0 ;;
+        'termira__remote__set_status:--left') COMPREPLY=(); return 0 ;;
+        'termira__remote__set_status:--right') COMPREPLY=(); return 0 ;;
+        'termira__remote__set_status:--config'|'termira__remote__set_status:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
+        'termira__remote__set_status:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
+        'termira__remote__set_status:--timeout') COMPREPLY=(); return 0 ;;
         'termira__remote__set_window_title:--config'|'termira__remote__set_window_title:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__remote__set_window_title:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__remote__set_window_title:--timeout') COMPREPLY=(); return 0 ;;
@@ -491,6 +519,13 @@ _termira() {
         'termira__plugin__list:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__plugin__check:--config'|'termira__plugin__check:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__plugin__check:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
+        'termira__plugin__run:--cwd') COMPREPLY=($(compgen -d -- "$cur")); return 0 ;;
+        'termira__plugin__run:--title') COMPREPLY=(); return 0 ;;
+        'termira__plugin__run:--profile') COMPREPLY=(); return 0 ;;
+        'termira__plugin__run:--config'|'termira__plugin__run:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
+        'termira__plugin__run:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
+        'termira__plugin__api:--config'|'termira__plugin__api:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
+        'termira__plugin__api:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__shell_integration:--config'|'termira__shell_integration:-g') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__shell_integration:--socket') COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
         'termira__man:--dir'|'termira__man:-o') COMPREPLY=($(compgen -d -- "$cur")); return 0 ;;
@@ -536,7 +571,7 @@ _termira() {
 
     case "$cmd" in
         'termira') opts='-m --maximise -f --fullscreen -b --borderless -H --hidden --always-on-top --quake -T --title --geometry -r --role -c --classname -i --icon --opacity -p --profile -l --layout -s --select-layout -t --new-tab --split -e --command --working-directory --group --broadcast --restore --no-restore --persistent --domain --session --theme --color-mode --font --font-size -g --config -u --no-ipc --socket -d --debug --log-file --software-rendering -h --help -V --version'; words='msg remote completions keeper mux plugin shell-integration man config terminfo gpu' ;;
-        'termira__msg') opts='--timeout -g --config --socket -h --help -V --version'; words='ping list new-tab new-window split focus focus-direction send-text get-text set-title set-group close close-tab zoom script plugin tmux-attach connect layout broadcast readonly overlay-key set-tab-title set-window-title move-pane-to-new-tab adjust-pane-size notice action reload-config save-session quit' ;;
+        'termira__msg') opts='--timeout -g --config --socket -h --help -V --version'; words='ping list new-tab new-window split focus focus-direction send-text get-text set-title set-group close close-tab zoom script plugin script-attach tmux-attach connect layout broadcast readonly overlay-key set-tab-title set-status set-window-title move-pane-to-new-tab adjust-pane-size notice action reload-config save-session quit' ;;
         'termira__msg__ping') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__msg__list') opts='--json -g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__msg__new_tab') opts='-p --profile --cwd -e --cmd -T --title --group -g --config --socket --timeout -h --help -V --version'; words='' ;;
@@ -553,6 +588,7 @@ _termira() {
         'termira__msg__zoom') opts='--pane --pane-title --in-group --all -g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__msg__script') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__msg__plugin') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
+        'termira__msg__script_attach') opts='--detach --pane --pane-title --in-group --all -g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__msg__tmux_attach') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__msg__connect') opts='--sftp -g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__msg__layout') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
@@ -560,6 +596,7 @@ _termira() {
         'termira__msg__readonly') opts='--pane --pane-title --in-group --all -g --config --socket --timeout -h --help -V --version'; words='on off' ;;
         'termira__msg__overlay_key') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__msg__set_tab_title') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
+        'termira__msg__set_status') opts='--left --right --clear -g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__msg__set_window_title') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__msg__move_pane_to_new_tab') opts='--pane --pane-title --in-group --all -g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__msg__adjust_pane_size') opts='--amount --pane --pane-title --in-group --all -g --config --socket --timeout -h --help -V --version'; words='up down left right' ;;
@@ -568,7 +605,7 @@ _termira() {
         'termira__msg__reload_config') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__msg__save_session') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__msg__quit') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
-        'termira__remote') opts='--timeout -g --config --socket -h --help -V --version'; words='ping list new-tab new-window split focus focus-direction send-text get-text set-title set-group close close-tab zoom script plugin tmux-attach connect layout broadcast readonly overlay-key set-tab-title set-window-title move-pane-to-new-tab adjust-pane-size notice action reload-config save-session quit' ;;
+        'termira__remote') opts='--timeout -g --config --socket -h --help -V --version'; words='ping list new-tab new-window split focus focus-direction send-text get-text set-title set-group close close-tab zoom script plugin script-attach tmux-attach connect layout broadcast readonly overlay-key set-tab-title set-status set-window-title move-pane-to-new-tab adjust-pane-size notice action reload-config save-session quit' ;;
         'termira__remote__ping') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__remote__list') opts='--json -g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__remote__new_tab') opts='-p --profile --cwd -e --cmd -T --title --group -g --config --socket --timeout -h --help -V --version'; words='' ;;
@@ -585,6 +622,7 @@ _termira() {
         'termira__remote__zoom') opts='--pane --pane-title --in-group --all -g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__remote__script') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__remote__plugin') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
+        'termira__remote__script_attach') opts='--detach --pane --pane-title --in-group --all -g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__remote__tmux_attach') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__remote__connect') opts='--sftp -g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__remote__layout') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
@@ -592,6 +630,7 @@ _termira() {
         'termira__remote__readonly') opts='--pane --pane-title --in-group --all -g --config --socket --timeout -h --help -V --version'; words='on off' ;;
         'termira__remote__overlay_key') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__remote__set_tab_title') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
+        'termira__remote__set_status') opts='--left --right --clear -g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__remote__set_window_title') opts='-g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__remote__move_pane_to_new_tab') opts='--pane --pane-title --in-group --all -g --config --socket --timeout -h --help -V --version'; words='' ;;
         'termira__remote__adjust_pane_size') opts='--amount --pane --pane-title --in-group --all -g --config --socket --timeout -h --help -V --version'; words='up down left right' ;;
@@ -616,9 +655,11 @@ _termira() {
         'termira__mux__peers') opts='-g --config --socket -h --help -V --version'; words='' ;;
         'termira__mux__revoke') opts='-g --config --socket -h --help -V --version'; words='' ;;
         'termira__mux__join') opts='--tls --pin --accept-new --ssh -g --config --socket -h --help -V --version'; words='' ;;
-        'termira__plugin') opts='-g --config --socket -h --help -V --version'; words='list check' ;;
+        'termira__plugin') opts='-g --config --socket -h --help -V --version'; words='list check run api' ;;
         'termira__plugin__list') opts='-g --config --socket -h --help -V --version'; words='' ;;
         'termira__plugin__check') opts='-g --config --socket -h --help -V --version'; words='' ;;
+        'termira__plugin__run') opts='--cwd --title --profile -g --config --socket -h --help -V --version'; words='' ;;
+        'termira__plugin__api') opts='-g --config --socket -h --help -V --version'; words='' ;;
         'termira__shell_integration') opts='-g --config --socket -h --help -V --version'; words='bash zsh fish' ;;
         'termira__man') opts='-o --dir -g --config --socket -h --help -V --version'; words='' ;;
         'termira__config') opts='-g --config --socket -h --help -V --version'; words='validate show diff get set path init import list-profiles list-layouts list-actions list-fonts list-themes list-keys' ;;

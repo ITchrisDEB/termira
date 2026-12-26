@@ -225,7 +225,7 @@ mod tests {
     use super::*;
 
     fn pane(id: u64, title: &str, group: Option<&str>) -> PaneInfo {
-        PaneInfo { id, tab: 0, title: title.into(), cwd: None, group: group.map(Into::into), focused: false, size: (80, 24), running: true, profile: String::new(), rules: vec![], agent: None }
+        PaneInfo { id, tab: 0, title: title.into(), cwd: None, group: group.map(Into::into), focused: false, size: (80, 24), running: true, profile: String::new(), rules: vec![], agent: None, tab_title: String::new(), status: None }
     }
 
     #[test]

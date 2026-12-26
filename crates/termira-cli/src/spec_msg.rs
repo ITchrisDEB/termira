@@ -100,6 +100,12 @@ pub fn msg() -> Command {
         .subcommand(c("zoom", "Toggle zoom of a pane").args(target()))
         .subcommand(c("script", "Run a file of msg commands, one per line (# comments, `sleep SECONDS`, quotes allowed); stops at the first failure").arg(Arg::new("file").positional().required().help("File of msg commands, one per line").hint(ValueHint::File)))
         .subcommand(c("plugin", "Run a plugin from [[plugins]] by name, with the context of the active pane").arg(Arg::new("name").positional().required().help("Name of the plugin in [[plugins]]")))
+        .subcommand(
+            c("script-attach", "Attach a script plugin (.rhai) to panes: it then gets the events of those panes only (--detach: undo)")
+                .arg(Arg::new("name").positional().required().help("Plugin name: its file name without .rhai (see `termira plugin list`)"))
+                .arg(Arg::new("detach").long("detach").help("Detach the plugin instead (it gets every pane's events again when no pane or profile keeps it)"))
+                .args(target()),
+        )
         .subcommand(c("tmux-attach", "Attach a tmux session in control mode: each tmux window becomes a tab").arg(Arg::new("session").positional().value_name("SESSION").help("tmux session to attach; omit for the default session")))
         .subcommand(
             c("connect", "Open a saved connection (SSH, serial or command, from connections.toml) in a new tab")
@@ -119,12 +125,18 @@ pub fn msg() -> Command {
                 .args(target()),
         )
         .subcommand(
-            c("overlay-key", "Send one key to the open global search overlay (text:abc, enter, escape, down, up, pagedown, pageup, backspace, alt+c, alt+r); prints its state, no keyboard needed")
+            c("overlay-key", "Send one key to the open global search overlay, context menu or settings window (text:abc, enter, escape, down, up, pagedown, pageup, backspace, alt+c, alt+r); prints its state, no keyboard needed")
                 .arg(Arg::new("key").positional().required().help("Key to send: text:abc, enter, escape, down, up, pagedown, pageup, backspace, alt+c, alt+r")),
         )
         .subcommand(
             c("set-tab-title", "Set the title of the active tab (omit TITLE for automatic titles)")
                 .arg(Arg::new("title").positional().help("Tab title; omit for an automatic title")),
+        )
+        .subcommand(
+            c("set-status", "Set the text of the status bar, replacing its template for that side (--clear: back to the templates)")
+                .arg(Arg::new("left").long("left").value().value_name("TEXT").help("Text of the left part"))
+                .arg(Arg::new("right").long("right").value().value_name("TEXT").help("Text of the right part"))
+                .arg(Arg::new("clear").long("clear").help("Use the templates of [window.status_bar] again for both sides")),
         )
         .subcommand(
             c("set-window-title", "Set the window title (omit TITLE for automatic titles)").arg(Arg::new("title").positional().help("Window title; omit for automatic titles")),

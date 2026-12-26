@@ -1,6 +1,6 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH TERMIRA 1 "December 2026" "termira 1.6.3" "User Commands"
+.TH TERMIRA 1 "December 2026" "termira 1.7.0" "User Commands"
 .SH NAME
 termira \- A tiling terminal emulator written in pure Rust
 .SH SYNOPSIS
@@ -174,7 +174,7 @@ termira\-mux(1)
 Multiplexer daemon: sessions that outlive the window, local or over SSH
 .TP
 termira\-plugin(1)
-Script plugins (.rhai) of the in\-process sandboxed runtime: list, check
+Script plugins (.rhai) of the in\-process sandboxed runtime: list, check, run, api
 .TP
 termira\-shell\-integration(1)
 Print the shell snippet that enables prompt navigation (OSC 133), \fBcopy\-last\-output\fR and directory tracking (OSC 7). Add \fBeval "$(termira shell\-integration bash)"\fR to your shell start\-up file
@@ -595,6 +595,6 @@ Print the last 50 lines of pane 3.
 \fBtermira config validate\fR
 Validate the configuration; exit status 2 on error.
 .SH VERSION
-v1.6.3
+v1.7.0
 .SH SEE ALSO
 \fBtermira.toml\fR(5), \fBtermira-msg\fR(1), \fBterminator\fR(1)

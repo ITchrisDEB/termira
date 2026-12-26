@@ -1,0 +1,51 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-PLUGIN-RUN 1 "December 2026" "termira-plugin-run 1.7.0" "User Commands"
+.SH NAME
+termira\-plugin\-run \- Run one event handler of a plugin file outside the window and print the effects it asks for (nothing is applied)
+.SH SYNOPSIS
+\fBtermira plugin run\fR [\fB\-\-cwd\fR] [\fB\-\-title\fR] [\fB\-\-profile\fR] [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIFILE\fR> <\fIEVENT\fR> [\fIARG\fR] [\fIARG\fR] [\fIARG\fR]
+.SH DESCRIPTION
+Run one event handler of a plugin file outside the window and print the effects it asks for (nothing is applied)
+.SH OPTIONS
+.TP
+\fB\-\-cwd\fR \fI<DIR>\fR
+What cwd() returns during the call
+.TP
+\fB\-\-title\fR \fI<TEXT>\fR
+What title() returns during the call
+.TP
+\fB\-\-profile\fR \fI<NAME>\fR
+What profile() returns during the call (default: default)
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.TP
+<\fIFILE\fR>
+Plugin file
+.TP
+<\fIEVENT\fR>
+Handler to call: on_start, on_title, on_cwd... (see \fBtermira plugin api\fR)
+.TP
+[\fIARG\fR]
+First argument of the handler
+.TP
+[\fIARG\fR]
+Second argument
+.TP
+[\fIARG\fR]
+Third argument
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH VERSION
+v1.7.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

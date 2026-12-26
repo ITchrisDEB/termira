@@ -79,7 +79,7 @@ set edit:completion:arg-completer[termira] = {|@words|
             candidate 'completions' 'Print a shell completion script'
             candidate 'keeper' 'Persistent terminals: shells that keep running when the window closes or SSH drops'
             candidate 'mux' 'Multiplexer daemon: sessions that outlive the window, local or over SSH'
-            candidate 'plugin' 'Script plugins (.rhai) of the in-process sandboxed runtime: list, check'
+            candidate 'plugin' 'Script plugins (.rhai) of the in-process sandboxed runtime: list, check, run, api'
             candidate 'shell-integration' 'Print the shell snippet that enables prompt navigation (OSC 133), `copy-last-output` and directory tracking (OSC 7). Add `eval "$(termira shell-integration bash)"` to your shell start-up file'
             candidate 'man' 'Generate the man pages (termira.1, termira-msg.1, termira.toml.5, ...)'
             candidate 'config' 'Inspect and edit the configuration file (validate, show, diff, get, set, path, init, import, list-*)'
@@ -111,13 +111,15 @@ set edit:completion:arg-completer[termira] = {|@words|
             candidate 'zoom' 'Toggle zoom of a pane'
             candidate 'script' 'Run a file of msg commands, one per line (# comments, `sleep SECONDS`, quotes allowed); stops at the first failure'
             candidate 'plugin' 'Run a plugin from [[plugins]] by name, with the context of the active pane'
+            candidate 'script-attach' 'Attach a script plugin (.rhai) to panes: it then gets the events of those panes only (--detach: undo)'
             candidate 'tmux-attach' 'Attach a tmux session in control mode: each tmux window becomes a tab'
             candidate 'connect' 'Open a saved connection (SSH, serial or command, from connections.toml) in a new tab'
             candidate 'layout' 'Open a named layout from the configuration in new tab(s)'
             candidate 'broadcast' 'Choose where typed input is broadcast'
             candidate 'readonly' 'Make a pane read-only (ignore keyboard input) or writable again'
-            candidate 'overlay-key' 'Send one key to the open global search overlay (text:abc, enter, escape, down, up, pagedown, pageup, backspace, alt+c, alt+r); prints its state, no keyboard needed'
+            candidate 'overlay-key' 'Send one key to the open global search overlay, context menu or settings window (text:abc, enter, escape, down, up, pagedown, pageup, backspace, alt+c, alt+r); prints its state, no keyboard needed'
             candidate 'set-tab-title' 'Set the title of the active tab (omit TITLE for automatic titles)'
+            candidate 'set-status' 'Set the text of the status bar, replacing its template for that side (--clear: back to the templates)'
             candidate 'set-window-title' 'Set the window title (omit TITLE for automatic titles)'
             candidate 'move-pane-to-new-tab' 'Move a pane into a tab of its own'
             candidate 'adjust-pane-size' 'Move the divider next to a pane, like WezTerm'\''s `cli adjust-pane-size`'
@@ -354,6 +356,21 @@ set edit:completion:arg-completer[termira] = {|@words|
             candidate '-V' 'Print version'
             candidate '--version' 'Print version'
         }
+        &'termira;msg;script-attach'= {
+            candidate '--detach' 'Detach the plugin instead (it gets every pane'\''s events again when no pane or profile keeps it)'
+            candidate '--pane' 'Pane id (see `msg list`; inside a pane, $TERMIRA_PANE is the default)'
+            candidate '--pane-title' 'Pane whose title matches exactly'
+            candidate '--in-group' 'Every pane of this broadcast group'
+            candidate '--all' 'Every pane of every tab'
+            candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'
+            candidate '--config' 'Use this configuration file instead of ~/.config/termira/config.toml'
+            candidate '--socket' 'Control socket path (default: $XDG_RUNTIME_DIR/termira.sock)'
+            candidate '--timeout' 'Seconds to wait for the instance to answer'
+            candidate '-h' 'Print help'
+            candidate '--help' 'Print help'
+            candidate '-V' 'Print version'
+            candidate '--version' 'Print version'
+        }
         &'termira;msg;tmux-attach'= {
             candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'
             candidate '--config' 'Use this configuration file instead of ~/.config/termira/config.toml'
@@ -426,6 +443,19 @@ set edit:completion:arg-completer[termira] = {|@words|
             candidate '--version' 'Print version'
         }
         &'termira;msg;set-tab-title'= {
+            candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'
+            candidate '--config' 'Use this configuration file instead of ~/.config/termira/config.toml'
+            candidate '--socket' 'Control socket path (default: $XDG_RUNTIME_DIR/termira.sock)'
+            candidate '--timeout' 'Seconds to wait for the instance to answer'
+            candidate '-h' 'Print help'
+            candidate '--help' 'Print help'
+            candidate '-V' 'Print version'
+            candidate '--version' 'Print version'
+        }
+        &'termira;msg;set-status'= {
+            candidate '--left' 'Text of the left part'
+            candidate '--right' 'Text of the right part'
+            candidate '--clear' 'Use the templates of [window.status_bar] again for both sides'
             candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'
             candidate '--config' 'Use this configuration file instead of ~/.config/termira/config.toml'
             candidate '--socket' 'Control socket path (default: $XDG_RUNTIME_DIR/termira.sock)'
@@ -560,13 +590,15 @@ set edit:completion:arg-completer[termira] = {|@words|
             candidate 'zoom' 'Toggle zoom of a pane'
             candidate 'script' 'Run a file of msg commands, one per line (# comments, `sleep SECONDS`, quotes allowed); stops at the first failure'
             candidate 'plugin' 'Run a plugin from [[plugins]] by name, with the context of the active pane'
+            candidate 'script-attach' 'Attach a script plugin (.rhai) to panes: it then gets the events of those panes only (--detach: undo)'
             candidate 'tmux-attach' 'Attach a tmux session in control mode: each tmux window becomes a tab'
             candidate 'connect' 'Open a saved connection (SSH, serial or command, from connections.toml) in a new tab'
             candidate 'layout' 'Open a named layout from the configuration in new tab(s)'
             candidate 'broadcast' 'Choose where typed input is broadcast'
             candidate 'readonly' 'Make a pane read-only (ignore keyboard input) or writable again'
-            candidate 'overlay-key' 'Send one key to the open global search overlay (text:abc, enter, escape, down, up, pagedown, pageup, backspace, alt+c, alt+r); prints its state, no keyboard needed'
+            candidate 'overlay-key' 'Send one key to the open global search overlay, context menu or settings window (text:abc, enter, escape, down, up, pagedown, pageup, backspace, alt+c, alt+r); prints its state, no keyboard needed'
             candidate 'set-tab-title' 'Set the title of the active tab (omit TITLE for automatic titles)'
+            candidate 'set-status' 'Set the text of the status bar, replacing its template for that side (--clear: back to the templates)'
             candidate 'set-window-title' 'Set the window title (omit TITLE for automatic titles)'
             candidate 'move-pane-to-new-tab' 'Move a pane into a tab of its own'
             candidate 'adjust-pane-size' 'Move the divider next to a pane, like WezTerm'\''s `cli adjust-pane-size`'
@@ -803,6 +835,21 @@ set edit:completion:arg-completer[termira] = {|@words|
             candidate '-V' 'Print version'
             candidate '--version' 'Print version'
         }
+        &'termira;remote;script-attach'= {
+            candidate '--detach' 'Detach the plugin instead (it gets every pane'\''s events again when no pane or profile keeps it)'
+            candidate '--pane' 'Pane id (see `msg list`; inside a pane, $TERMIRA_PANE is the default)'
+            candidate '--pane-title' 'Pane whose title matches exactly'
+            candidate '--in-group' 'Every pane of this broadcast group'
+            candidate '--all' 'Every pane of every tab'
+            candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'
+            candidate '--config' 'Use this configuration file instead of ~/.config/termira/config.toml'
+            candidate '--socket' 'Control socket path (default: $XDG_RUNTIME_DIR/termira.sock)'
+            candidate '--timeout' 'Seconds to wait for the instance to answer'
+            candidate '-h' 'Print help'
+            candidate '--help' 'Print help'
+            candidate '-V' 'Print version'
+            candidate '--version' 'Print version'
+        }
         &'termira;remote;tmux-attach'= {
             candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'
             candidate '--config' 'Use this configuration file instead of ~/.config/termira/config.toml'
@@ -875,6 +922,19 @@ set edit:completion:arg-completer[termira] = {|@words|
             candidate '--version' 'Print version'
         }
         &'termira;remote;set-tab-title'= {
+            candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'
+            candidate '--config' 'Use this configuration file instead of ~/.config/termira/config.toml'
+            candidate '--socket' 'Control socket path (default: $XDG_RUNTIME_DIR/termira.sock)'
+            candidate '--timeout' 'Seconds to wait for the instance to answer'
+            candidate '-h' 'Print help'
+            candidate '--help' 'Print help'
+            candidate '-V' 'Print version'
+            candidate '--version' 'Print version'
+        }
+        &'termira;remote;set-status'= {
+            candidate '--left' 'Text of the left part'
+            candidate '--right' 'Text of the right part'
+            candidate '--clear' 'Use the templates of [window.status_bar] again for both sides'
             candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'
             candidate '--config' 'Use this configuration file instead of ~/.config/termira/config.toml'
             candidate '--socket' 'Control socket path (default: $XDG_RUNTIME_DIR/termira.sock)'
@@ -1176,6 +1236,8 @@ set edit:completion:arg-completer[termira] = {|@words|
             candidate '--version' 'Print version'
             candidate 'list' 'List the plugins of the plugin directory with the events they handle'
             candidate 'check' 'Compile a plugin file and run its top level under the sandbox limits (exit status 2 on error)'
+            candidate 'run' 'Run one event handler of a plugin file outside the window and print the effects it asks for (nothing is applied)'
+            candidate 'api' 'Print the plugin API (events, host functions, limits) as Markdown'
         }
         &'termira;plugin;list'= {
             candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'
@@ -1187,6 +1249,27 @@ set edit:completion:arg-completer[termira] = {|@words|
             candidate '--version' 'Print version'
         }
         &'termira;plugin;check'= {
+            candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'
+            candidate '--config' 'Use this configuration file instead of ~/.config/termira/config.toml'
+            candidate '--socket' 'Control socket path (default: $XDG_RUNTIME_DIR/termira.sock)'
+            candidate '-h' 'Print help'
+            candidate '--help' 'Print help'
+            candidate '-V' 'Print version'
+            candidate '--version' 'Print version'
+        }
+        &'termira;plugin;run'= {
+            candidate '--cwd' 'What cwd() returns during the call'
+            candidate '--title' 'What title() returns during the call'
+            candidate '--profile' 'What profile() returns during the call (default: default)'
+            candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'
+            candidate '--config' 'Use this configuration file instead of ~/.config/termira/config.toml'
+            candidate '--socket' 'Control socket path (default: $XDG_RUNTIME_DIR/termira.sock)'
+            candidate '-h' 'Print help'
+            candidate '--help' 'Print help'
+            candidate '-V' 'Print version'
+            candidate '--version' 'Print version'
+        }
+        &'termira;plugin;api'= {
             candidate '-g' 'Use this configuration file instead of ~/.config/termira/config.toml'
             candidate '--config' 'Use this configuration file instead of ~/.config/termira/config.toml'
             candidate '--socket' 'Control socket path (default: $XDG_RUNTIME_DIR/termira.sock)'

@@ -128,8 +128,9 @@ impl App {
         }
         let save_text = self.cfg.session.save_scrollback;
         let max = self.cfg.session.max_saved_lines;
-        let panes: Vec<SavedPane> = self
-            .ws
+        // A floating tool pane ends with its program: it is not saved.
+        let ws = self.ws.without_floating();
+        let panes: Vec<SavedPane> = ws
             .all_panes()
             .into_iter()
             .filter_map(|id| {
@@ -146,7 +147,7 @@ impl App {
                 })
             })
             .collect();
-        let s = SavedSession { version: 1, workspace: self.ws.clone(), panes, mux_tree: self.mux_tree_name() };
+        let s = SavedSession { version: 1, workspace: ws, panes, mux_tree: self.mux_tree_name() };
         match s.to_toml() {
             Ok(t) => {
                 if let Err(e) = crate::session_file::write_atomic(&self.window_session_file(), &t) {
@@ -261,6 +262,10 @@ impl App {
         }
         if changed(&|p| format!("{:?}", p.scrollbar)) {
             self.scrollbar_forced = None;
+        }
+        // `toggle-status-bar` holds until the file changes `enabled`; the text set by `msg set-status` or a script stays.
+        if old.window.status_bar.enabled != self.cfg.window.status_bar.enabled {
+            self.status_forced = None;
         }
         let (a, n) = (&old.agents, &self.cfg.agents);
         if (a.enabled, a.sidebar) != (n.enabled, n.sidebar) {

@@ -1,0 +1,39 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TERMIRA-MSG-SET-STATUS 1 "December 2026" "termira-msg-set-status 1.7.0" "User Commands"
+.SH NAME
+termira\-msg\-set\-status \- Set the text of the status bar, replacing its template for that side (\-\-clear: back to the templates)
+.SH SYNOPSIS
+\fBtermira msg set\-status\fR [\fB\-\-left\fR] [\fB\-\-right\fR] [\fB\-\-clear\fR] [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-\-timeout\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR]
+.SH DESCRIPTION
+Set the text of the status bar, replacing its template for that side (\-\-clear: back to the templates)
+.SH OPTIONS
+.TP
+\fB\-\-left\fR \fI<TEXT>\fR
+Text of the left part
+.TP
+\fB\-\-right\fR \fI<TEXT>\fR
+Text of the right part
+.TP
+\fB\-\-clear\fR
+Use the templates of [window.status_bar] again for both sides
+.TP
+\fB\-\-timeout\fR \fI<SECONDS>\fR [default: 5]
+Seconds to wait for the instance to answer
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.SH CONFIGURATION
+.TP
+\fB\-g\fR, \fB\-\-config\fR \fI<FILE>\fR
+Use this configuration file instead of ~/.config/termira/config.toml [env: TERMIRA_CONFIG]
+.TP
+\fB\-\-socket\fR \fI<PATH>\fR
+Control socket path (default: $XDG_RUNTIME_DIR/termira.sock) [env: TERMIRA_SOCKET]
+.SH VERSION
+v1.7.0
+.SH SEE ALSO
+\fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)

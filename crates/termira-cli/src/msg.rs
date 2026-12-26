@@ -136,6 +136,8 @@ pub enum MsgCommand {
     TmuxAttach { session: Option<String> },
     /// Run a plugin from [[plugins]] by name.
     Plugin { name: String },
+    /// Attach a script plugin (.rhai) to panes, or detach it.
+    ScriptAttach { name: String, detach: bool, target: TargetArgs },
     /// Run a file of msg commands, one per line.
     Script { file: PathBuf },
     /// Choose where typed input is broadcast.
@@ -148,6 +150,8 @@ pub enum MsgCommand {
     SetTabTitle { title: Option<String> },
     /// Set the window title (omit TITLE for automatic titles).
     SetWindowTitle { title: Option<String> },
+    /// Set the text of the status bar (`clear`: back to the templates).
+    SetStatus { left: Option<String>, right: Option<String>, clear: bool },
     /// Move a pane into a tab of its own.
     MovePaneToNewTab(TargetArgs),
     /// Move the divider next to a pane.
@@ -194,6 +198,7 @@ impl MsgCommand {
             "zoom" => MsgCommand::Zoom(target()?),
             "layout" => MsgCommand::Layout { name: text(m, "name")? },
             "plugin" => MsgCommand::Plugin { name: text(m, "name")? },
+            "script-attach" => MsgCommand::ScriptAttach { name: text(m, "name")?, detach: m.flag("detach"), target: target()? },
             "script" => MsgCommand::Script { file: PathBuf::from(text(m, "file")?) },
             "tmux-attach" => MsgCommand::TmuxAttach { session: string(m, "session") },
             "connect" => MsgCommand::Connect { id: text(m, "id")?, sftp: m.flag("sftp") },
@@ -202,6 +207,13 @@ impl MsgCommand {
             "overlay-key" => MsgCommand::OverlayKey { key: text(m, "key")? },
             "set-tab-title" => MsgCommand::SetTabTitle { title: string(m, "title") },
             "set-window-title" => MsgCommand::SetWindowTitle { title: string(m, "title") },
+            "set-status" => {
+                let (left, right, clear) = (string(m, "left"), string(m, "right"), m.flag("clear"));
+                if !clear && left.is_none() && right.is_none() {
+                    return Err(Error::new(ErrorKind::MissingRequired, "error: set-status needs --left, --right or --clear\n".to_string()));
+                }
+                MsgCommand::SetStatus { left, right, clear }
+            }
             "move-pane-to-new-tab" => MsgCommand::MovePaneToNewTab(target()?),
             "adjust-pane-size" => MsgCommand::AdjustPaneSize {
                 direction: required(m, "direction")?,
@@ -248,6 +260,7 @@ impl MsgCommand {
             MsgCommand::Zoom(t) => Request::Zoom { target: t.target() },
             MsgCommand::Layout { name } => Request::Layout { name: name.clone() },
             MsgCommand::Plugin { name } => Request::Plugin { name: name.clone() },
+            MsgCommand::ScriptAttach { name, detach, target } => Request::ScriptAttach { target: target.target(), name: name.clone(), detach: *detach },
             // A script is not a request: `termira` runs it line by line (see `msg::run_script`).
             MsgCommand::Script { .. } => Request::Ping,
             MsgCommand::TmuxAttach { session } => Request::TmuxAttach { session: session.clone() },
@@ -258,6 +271,7 @@ impl MsgCommand {
             MsgCommand::OverlayKey { key } => Request::OverlayKey { key: key.clone() },
             MsgCommand::SetTabTitle { title } => Request::SetTabTitle { title: title.clone().unwrap_or_default() },
             MsgCommand::SetWindowTitle { title } => Request::SetWindowTitle { title: title.clone().unwrap_or_default() },
+            MsgCommand::SetStatus { left, right, clear } => Request::SetStatus { left: left.clone(), right: right.clone(), clear: *clear },
             MsgCommand::MovePaneToNewTab(t) => Request::MovePaneToNewTab { target: t.target() },
             MsgCommand::AdjustPaneSize { direction, amount, target } => {
                 Request::AdjustPaneSize { target: target.target(), direction: (*direction).into(), cells: *amount }

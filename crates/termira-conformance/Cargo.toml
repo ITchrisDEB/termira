@@ -15,3 +15,5 @@ termira-mux = { workspace = true }
 termira-gfx = { workspace = true }
 termira-toml = { workspace = true }
 termira-json = { workspace = true }
+termira-config = { workspace = true }
+termira-unicode = { workspace = true }

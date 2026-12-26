@@ -110,7 +110,7 @@ impl ThemeBuilder {
         if missing > 0 {
             rep.approximated("colors.palette", format!("{missing} of 16 ANSI colours missing, default-dark values used"));
         }
-        Theme { foreground: fg, background: bg, cursor, selection_bg, selection_fg: self.selection_fg, palette, background_image: None, background_layout: None, background_opacity: None, background_tint: None }
+        Theme { foreground: fg, background: bg, cursor, selection_bg, selection_fg: self.selection_fg, palette, background_image: None, background_layout: None, background_opacity: None, background_tint: None, status_bar_foreground: None, status_bar_background: None }
     }
 
     /// Assign a generically named colour. Returns `false` when the colour cannot be parsed.

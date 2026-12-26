@@ -1,12 +1,12 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH TERMIRA-PLUGIN 1 "December 2026" "termira-plugin 1.6.3" "User Commands"
+.TH TERMIRA-PLUGIN 1 "December 2026" "termira-plugin 1.7.0" "User Commands"
 .SH NAME
-termira\-plugin \- Script plugins (.rhai) of the in\-process sandboxed runtime: list, check
+termira\-plugin \- Script plugins (.rhai) of the in\-process sandboxed runtime: list, check, run, api
 .SH SYNOPSIS
 \fBtermira plugin\fR [\fB\-g\fR|\fB\-\-config\fR] [\fB\-\-socket\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-Script plugins (.rhai) of the in\-process sandboxed runtime: list, check
+Script plugins (.rhai) of the in\-process sandboxed runtime: list, check, run, api
 .SH OPTIONS
 .TP
 \fB\-h\fR, \fB\-\-help\fR
@@ -28,7 +28,13 @@ List the plugins of the plugin directory with the events they handle
 .TP
 termira\-plugin\-check(1)
 Compile a plugin file and run its top level under the sandbox limits (exit status 2 on error)
+.TP
+termira\-plugin\-run(1)
+Run one event handler of a plugin file outside the window and print the effects it asks for (nothing is applied)
+.TP
+termira\-plugin\-api(1)
+Print the plugin API (events, host functions, limits) as Markdown
 .SH VERSION
-v1.6.3
+v1.7.0
 .SH SEE ALSO
 \fBtermira\fR(1), \fBtermira-msg\fR(1), \fBtermira.toml\fR(5)
